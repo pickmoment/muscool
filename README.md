@@ -21,6 +21,14 @@ npm run preview
 
 `dist/`를 정적 호스팅에 배포하면 됩니다. 해시 경로를 사용하므로 하위 경로와 새로고침을 위한 별도 서버 라우팅 설정이 필요하지 않습니다. 브라우저 모듈과 IndexedDB를 사용하므로 HTML을 file://로 직접 열지 말고 HTTP(S)로 제공하세요.
 
+## GitHub Pages
+
+서비스 주소: https://pickmoment.github.io/muscool/
+
+`main` 브랜치에 변경 사항을 푸시하면 GitHub Actions가 포맷 검사·테스트·빌드를 수행하고 Pages에 배포합니다. Actions의 **Deploy GitHub Pages**에서 수동으로 다시 실행할 수도 있습니다. 저장소 Settings → Pages의 배포 소스는 **GitHub Actions**를 사용합니다.
+
+Vite의 상대 자산 경로(`base: './'`)와 해시 라우팅으로 `/muscool/` 하위 경로를 지원합니다. 수업 직접 주소 예시: https://pickmoment.github.io/muscool/#lessons
+
 ## 제공하는 경험
 
 - **첫 곡 코스**: 약 10분 동안 리듬 → 멜로디 → 끝음 변형 → 전체 A/B 비교 → 이름 붙여 저장. 단계별 음악 조건과 실제 끝까지 듣기를 확인하며 진도와 코스 작품을 자동 보관합니다. [코스 설계](docs/first-song.md)
