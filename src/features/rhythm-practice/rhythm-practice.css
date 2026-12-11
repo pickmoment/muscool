@@ -1,0 +1,1419 @@
+.daily-mode-nav {
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid #e0e6d6;
+  border-radius: 10px;
+  background: #f0f3e8;
+  margin-bottom: 24px;
+}
+.daily-mode-nav > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  flex: 1;
+  padding: 13px 14px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: #57694b;
+  white-space: nowrap;
+}
+.daily-mode-nav > button.active {
+  background: #fcfef7;
+  color: #294d32;
+  font-weight: 650;
+  box-shadow: 0 2px 7px #304c2210;
+}
+.daily-mode-nav > button:hover {
+  background: #e6edd9;
+}
+.daily-mode-nav > button.active:hover {
+  background: #fcfef7;
+}
+.rhythm-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: #edf1df;
+  border-radius: 13px;
+  border: 1px solid #e0e7d1;
+  padding: 30px 34px;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.rhythm-intro .eyebrow {
+  font-size: 8px;
+  color: #53683e;
+  letter-spacing: 1.6px;
+}
+.rhythm-intro h2 {
+  font-size: 30px;
+  line-height: 1.5;
+  font-weight: 650;
+  letter-spacing: -1.1px;
+  margin: 13px 0;
+}
+.rhythm-intro p {
+  font-size: 12px;
+  line-height: 1.95;
+  color: #586c49;
+}
+.rhythm-intro-art {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 230px;
+  flex-shrink: 0;
+  height: 190px;
+  color: #496c36;
+  isolation: isolate;
+}
+.rhythm-intro-art > span {
+  position: absolute;
+  height: 118px;
+  width: 118px;
+  border: 1px solid #bacba0;
+  border-radius: 50%;
+  background: #dbe6c550;
+  z-index: -1;
+}
+.rhythm-intro-art > span:nth-child(2) {
+  width: 165px;
+  height: 165px;
+  background: none;
+  border-color: #c3d1ad;
+}
+.rhythm-intro-art > span:nth-child(3) {
+  width: 212px;
+  height: 212px;
+  background: none;
+  border-color: #d2ddc0;
+}
+.rhythm-intro-art > i {
+  position: absolute;
+  bottom: -4px;
+  font-style: normal;
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: #536e3d;
+  background: #edf1df;
+  padding: 4px 12px;
+}
+.rhythm-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 22px;
+  align-items: start;
+}
+.rhythm-practice {
+  overflow: hidden;
+}
+.rhythm-practice > header {
+  padding: 25px 24px 21px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.rhythm-practice .section-kicker {
+  font-size: 8px;
+  color: #536a41;
+  line-height: 1.8;
+}
+.rhythm-practice h2 {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.5px;
+  line-height: 1.6;
+  margin-top: 8px;
+}
+.rhythm-calibration-badge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  white-space: nowrap;
+  color: #775b30;
+  padding: 6px 8px;
+  background: #f3eddf;
+  border: 1px solid #e3d8bd;
+  border-radius: 5px;
+}
+.rhythm-calibration-badge.applied {
+  color: #4c6c35;
+  background: #e9f1db;
+  border-color: #d5e2be;
+}
+.rhythm-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 0 24px 20px;
+}
+.rhythm-input-toggle {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  background: #f0f4e8;
+  border: 1px solid #e2e9d7;
+  border-radius: 7px;
+}
+.rhythm-input-toggle > button {
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  border-radius: 5px;
+  color: #566b46;
+  white-space: nowrap;
+}
+.rhythm-input-toggle > button.selected {
+  color: #36582a;
+  background: #fdfef8;
+  box-shadow: 0 1px 5px #294a2510;
+}
+.rhythm-settings > label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  color: #526840;
+  white-space: nowrap;
+}
+.rhythm-settings input {
+  width: 65px;
+}
+.rhythm-settings label > strong {
+  font-size: 18px;
+  font-weight: 500;
+  font-family: 'DM Sans Variable', sans-serif;
+  color: #496637;
+}
+.rhythm-settings label small {
+  font-size: 8px;
+  font-weight: 400;
+}
+.rhythm-pattern-select {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  padding: 0 24px 20px;
+}
+.rhythm-pattern-select > button {
+  text-align: left;
+  border: 1px solid #dce5cf;
+  border-radius: 7px;
+  background: #f7faf0;
+  padding: 12px;
+  min-width: 0;
+}
+.rhythm-pattern-select > button.selected {
+  background: #e6efd7;
+  border-color: #8aa66a;
+}
+.rhythm-pattern-select button > span {
+  font-size: 9px;
+  color: #56723f;
+  font-family: 'DM Sans Variable', sans-serif;
+}
+.rhythm-pattern-select strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  margin-top: 8px;
+  color: #3f5f2d;
+}
+.rhythm-pattern-select small {
+  display: block;
+  font-size: 9px;
+  line-height: 1.8;
+  color: #526941;
+  margin-top: 7px;
+}
+.rhythm-calibration-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  border-top: 1px solid #e4ead9;
+  border-bottom: 1px solid #e4ead9;
+  background: #f3f6eb;
+  padding: 17px 24px;
+  color: #526f3e;
+}
+.rhythm-calibration-help > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.rhythm-calibration-help p {
+  font-size: 11px;
+  line-height: 1.95;
+  color: #536a42;
+}
+.rhythm-stage {
+  padding: 23px 27px;
+  background: #fbfdf6;
+  border-top: 1px solid #e5ebdb;
+  text-align: center;
+}
+.rhythm-phase {
+  font-size: 12px;
+  color: #506b3c;
+  font-weight: 550;
+  line-height: 1.8;
+  min-height: 22px;
+}
+.rhythm-beat-counter {
+  height: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-family: 'DM Sans Variable', sans-serif;
+  font-size: 49px;
+  font-weight: 500;
+  line-height: 1;
+  color: #3e6230;
+}
+.rhythm-beat-counter small {
+  font-family: 'DM Sans Variable', 'Noto Sans KR Variable', sans-serif;
+  font-size: 9px;
+  font-weight: 450;
+  letter-spacing: 1px;
+  line-height: 1.6;
+  color: #526f3e;
+}
+.rhythm-beat-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0 0 22px;
+  min-height: 11px;
+  flex-wrap: wrap;
+}
+.rhythm-beat-dots > span {
+  width: 9px;
+  height: 9px;
+  border: 1px solid #cadbb4;
+  background: #e6eed9;
+  border-radius: 50%;
+  transition:
+    background 0.06s,
+    transform 0.06s;
+}
+.rhythm-beat-dots > span.warmup {
+  border-style: dashed;
+  background: #f6f8ef;
+}
+.rhythm-beat-dots > span.current {
+  background: #658e48;
+  border-color: #52793a;
+  transform: scale(1.28);
+}
+.rhythm-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 151px;
+  border: 1px solid #c6d7b0;
+  border-radius: 14px;
+  background: #e7f0d8;
+  color: #3e6131;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rhythm-pad.responding {
+  background: #28523a;
+  color: #edf6df;
+  border-color: #28523a;
+  box-shadow: 0 4px 20px #224a2c16;
+}
+.rhythm-pad strong {
+  font-size: 19px;
+  letter-spacing: -0.5px;
+  font-weight: 600;
+}
+.rhythm-pad small {
+  font-size: 10px;
+  line-height: 1.9;
+}
+.rhythm-pad:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+.rhythm-pad:active:not(:disabled) {
+  transform: none;
+}
+.rhythm-tap-flash {
+  position: absolute;
+  inset: 0;
+  background: #d7eeaa40;
+  pointer-events: none;
+  animation: tap-pulse 0.23s ease-out both;
+}
+.rhythm-progress {
+  height: 4px;
+  background: #e3ead7;
+  border-radius: 10px;
+  margin-top: 23px;
+  overflow: hidden;
+}
+.rhythm-progress > span {
+  display: block;
+  height: 100%;
+  background: #7c9a53;
+  border-radius: 10px;
+  transition: width 0.05s linear;
+}
+.rhythm-stage-note {
+  font-size: 10px;
+  line-height: 1.9;
+  color: #536a43;
+  margin-top: 13px;
+  text-align: left;
+}
+.rhythm-practice > footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 18px 24px;
+  background: #f5f8ee;
+  border-top: 1px solid #e4ebd9;
+}
+.rhythm-practice > footer > div {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.rhythm-practice > footer .text-button {
+  font-size: 10px;
+  color: #526d3f;
+}
+.rhythm-practice > footer > span {
+  font-size: 9px;
+  color: #536b43;
+  white-space: nowrap;
+}
+.rhythm-message {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 15px 24px;
+  font-size: 11px;
+  line-height: 1.9;
+  color: #735629;
+  background: #faf3e6;
+  border-top: 1px solid #e9dec8;
+}
+.rhythm-message > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.rhythm-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+.rhythm-tip {
+  padding: 23px;
+  background: #eef2e3;
+  border: 1px solid #dfe6d0;
+  border-radius: 11px;
+}
+.rhythm-tip > .section-kicker {
+  font-size: 8px;
+  line-height: 1.8;
+  color: #526940;
+}
+.rhythm-tip h3 {
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.6;
+  letter-spacing: -0.7px;
+  margin-top: 15px;
+}
+.rhythm-tip > p {
+  font-size: 11px;
+  line-height: 1.95;
+  color: #526942;
+  margin-top: 13px;
+  margin-bottom: 20px;
+}
+.rhythm-tip > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  border-top: 1px solid #d9e3c9;
+  padding: 16px 0;
+  color: #536e3e;
+}
+.rhythm-tip > div > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.rhythm-tip > div p {
+  font-size: 10px;
+  line-height: 1.9;
+  color: #526c3f;
+}
+.rhythm-tip .rhythm-tip-note {
+  font-size: 10px;
+  line-height: 1.9;
+  margin: 7px 0 0;
+  color: #526940;
+}
+.rhythm-tip > .text-button {
+  font-size: 9px;
+  white-space: normal;
+  text-align: left;
+  margin-top: 18px;
+  line-height: 1.8;
+}
+.rhythm-history {
+  padding: 19px;
+}
+.rhythm-history h3 {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.rhythm-history > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid #e3ead8;
+}
+.rhythm-history > div > span {
+  font-size: 10px;
+  color: #526940;
+  line-height: 1.8;
+}
+.rhythm-history > div > span > small {
+  display: block;
+  font-size: 9px;
+  color: #536943;
+}
+.rhythm-history strong {
+  font-family: 'DM Sans Variable', sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  color: #486834;
+  white-space: nowrap;
+}
+.rhythm-history strong > small {
+  font-size: 10px;
+  font-weight: 400;
+}
+.rhythm-result,
+.rhythm-calibration-result {
+  padding: 29px;
+  margin-top: 25px;
+}
+.rhythm-result .section-kicker,
+.rhythm-calibration-result .section-kicker {
+  color: #526b3f;
+  font-size: 8px;
+}
+.rhythm-result-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rhythm-result-top > span:last-child {
+  font-size: 10px;
+  color: #526a40;
+}
+.rhythm-result h2,
+.rhythm-calibration-result h2 {
+  font-size: 23px;
+  font-weight: 650;
+  line-height: 1.6;
+  letter-spacing: -0.7px;
+  margin: 13px 0;
+}
+.rhythm-result > p,
+.rhythm-calibration-result > p {
+  font-size: 12px;
+  line-height: 1.95;
+  color: #526943;
+}
+.rhythm-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+.rhythm-metrics > div {
+  background: #f1f5e9;
+  border: 1px solid #e1e9d5;
+  border-radius: 8px;
+  padding: 16px 14px;
+}
+.rhythm-metrics > div > span {
+  display: block;
+  font-size: 10px;
+  color: #526940;
+  line-height: 1.8;
+}
+.rhythm-metrics strong {
+  display: block;
+  font-family: 'DM Sans Variable', sans-serif;
+  font-size: 29px;
+  font-weight: 500;
+  line-height: 1.4;
+  margin-top: 8px;
+  color: #3f622e;
+  white-space: nowrap;
+}
+.rhythm-metrics small {
+  font-size: 12px;
+  font-weight: 450;
+  color: #526c3f;
+}
+.rhythm-result .rhythm-metric-note {
+  font-size: 10px;
+  line-height: 1.95;
+  color: #536b42;
+  margin-top: 13px;
+}
+.rhythm-timing-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 27px 0 15px;
+}
+.rhythm-timing-heading h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+.rhythm-timing-heading > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  color: #536942;
+  white-space: nowrap;
+}
+.rhythm-timing-heading i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-left: 7px;
+}
+.early {
+  --timing: #476a83;
+}
+.on-time {
+  --timing: #526e3e;
+}
+.late {
+  --timing: #86552f;
+}
+.missed {
+  --timing: #975344;
+}
+.rhythm-timing-heading i {
+  background: var(--timing);
+}
+.rhythm-timing-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.rhythm-timing-grid.short {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+.rhythm-timing-cell {
+  padding: 13px;
+  border: 1px solid #e1e7d7;
+  border-radius: 7px;
+  background: #fbfcf8;
+  min-width: 0;
+}
+.rhythm-timing-cell > strong {
+  font-size: 11px;
+  font-weight: 550;
+  color: #435a37;
+}
+.rhythm-timing-cell > small {
+  display: block;
+  font-size: 9px;
+  color: var(--timing);
+  line-height: 1.8;
+  margin-top: 8px;
+}
+.timing-track {
+  position: relative;
+  background: #e7ecdf;
+  height: 4px;
+  margin: 16px 0 12px;
+  border-radius: 5px;
+}
+.timing-center {
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  height: 15px;
+  top: -5px;
+  background: #a2b48c;
+}
+.timing-track > i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--timing);
+  transform: translate(-50%, -2px);
+}
+.timing-track > svg {
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  transform: translateX(-50%);
+  color: #975344;
+}
+.rhythm-counts {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-top: 16px;
+  flex-wrap: wrap;
+  font-size: 10px;
+  color: #526940;
+}
+.rhythm-counts b {
+  font-family: 'DM Sans Variable', sans-serif;
+  font-size: 14px;
+  margin-left: 4px;
+  font-weight: 600;
+  color: #3e5f2c;
+}
+.rhythm-quantized {
+  border-top: 1px solid #e1e8d5;
+  margin-top: 25px;
+  padding-top: 24px;
+}
+.rhythm-quantized > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+.rhythm-quantized h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+.rhythm-quantized > div:first-child > span {
+  font-size: 10px;
+  color: #526a3f;
+}
+.rhythm-pattern-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+}
+.rhythm-pattern-row > strong {
+  font-size: 10px;
+  font-weight: 500;
+  color: #50683e;
+  min-width: 41px;
+}
+.rhythm-pattern-row > div {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 4px;
+}
+.rhythm-pattern-row span {
+  height: 13px;
+  border-radius: 3px;
+  background: #edf1e4;
+  border: 1px solid #e2e9d6;
+}
+.rhythm-pattern-row span.beat {
+  border-color: #b8caa1;
+}
+.rhythm-pattern-row span.on {
+  background: #849f60;
+  border-color: #78944f;
+}
+.rhythm-pattern-row:nth-child(3) span.on {
+  background: #c6aa76;
+  border-color: #b69b68;
+}
+.rhythm-quantized > p {
+  font-size: 10px;
+  line-height: 1.9;
+  color: #536a42;
+  margin-top: 14px;
+}
+.rhythm-result-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+.rhythm-result-actions > .primary-button {
+  margin-left: auto;
+}
+.rhythm-result .rhythm-import-note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  margin-top: 13px;
+  line-height: 1.9;
+  color: #536c40;
+}
+.rhythm-calibration-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+  margin: 24px 0;
+}
+.rhythm-calibration-numbers > div {
+  background: #f0f5e7;
+  border: 1px solid #dfe8d0;
+  border-radius: 8px;
+  padding: 18px;
+}
+.rhythm-calibration-numbers > div > span {
+  font-size: 11px;
+  color: #526b3e;
+  line-height: 1.8;
+  display: block;
+}
+.rhythm-calibration-numbers strong {
+  display: block;
+  font-size: 31px;
+  font-family: 'DM Sans Variable', sans-serif;
+  font-weight: 500;
+  color: #3f622f;
+  line-height: 1.5;
+  margin-top: 8px;
+  white-space: nowrap;
+}
+.rhythm-calibration-numbers strong > small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.rhythm-calibration-result > div:last-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.rhythm-calibration-result .secondary-button,
+.rhythm-calibration-result .primary-button {
+  font-size: 11px;
+}
+@keyframes tap-pulse {
+  from {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+@media (max-width: 1200px) {
+  .rhythm-workspace {
+    grid-template-columns: minmax(0, 1fr) 210px;
+    gap: 17px;
+  }
+  .rhythm-practice > header {
+    padding: 22px 18px;
+  }
+  .rhythm-practice h2 {
+    font-size: 16px;
+  }
+  .rhythm-settings {
+    padding: 0 18px 18px;
+    flex-wrap: wrap;
+    gap: 13px;
+  }
+  .rhythm-settings > label {
+    margin-left: auto;
+  }
+  .rhythm-stage {
+    padding: 23px 20px;
+  }
+  .rhythm-practice > footer {
+    padding: 17px 18px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .rhythm-practice > footer > span {
+    margin-left: auto;
+  }
+  .rhythm-tip {
+    padding: 20px;
+  }
+  .rhythm-tip h3 {
+    font-size: 21px;
+  }
+  .rhythm-pattern-select {
+    padding: 0 18px 18px;
+    gap: 7px;
+  }
+  .rhythm-pattern-select > button {
+    padding: 11px 9px;
+  }
+  .rhythm-pattern-select small {
+    font-size: 9px;
+  }
+  .rhythm-calibration-help {
+    padding: 16px 18px;
+  }
+  .rhythm-metrics {
+    gap: 9px;
+  }
+  .rhythm-metrics > div {
+    padding: 14px 12px;
+  }
+  .rhythm-metrics strong {
+    font-size: 27px;
+  }
+  .rhythm-result,
+  .rhythm-calibration-result {
+    padding: 25px;
+  }
+  .rhythm-timing-heading {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .rhythm-intro h2 {
+    font-size: 28px;
+  }
+  .rhythm-intro-art {
+    width: 200px;
+  }
+  .rhythm-message {
+    padding: 15px 18px;
+  }
+}
+@media (max-width: 1020px) {
+  .rhythm-workspace {
+    grid-template-columns: 1fr;
+  }
+  .rhythm-aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    align-items: start;
+  }
+  .rhythm-tip {
+    padding: 22px;
+  }
+  .rhythm-tip h3 {
+    font-size: 22px;
+  }
+  .rhythm-tip h3 br {
+    display: none;
+  }
+  .rhythm-tip > p br {
+    display: none;
+  }
+  .rhythm-settings {
+    flex-wrap: nowrap;
+  }
+  .rhythm-settings > label {
+    margin-left: 0;
+  }
+  .rhythm-practice > footer {
+    flex-wrap: nowrap;
+  }
+  .rhythm-practice > footer > span {
+    margin-left: 0;
+  }
+  .rhythm-intro {
+    padding: 28px;
+  }
+  .rhythm-intro-art {
+    width: 150px;
+    opacity: 0.8;
+  }
+  .rhythm-intro-art > span {
+    width: 100px;
+    height: 100px;
+  }
+  .rhythm-intro-art > span:nth-child(2) {
+    width: 145px;
+    height: 145px;
+  }
+  .rhythm-intro-art > span:nth-child(3) {
+    width: 188px;
+    height: 188px;
+  }
+  .rhythm-intro-art > i {
+    font-size: 7px;
+    letter-spacing: 1.2px;
+  }
+  .rhythm-result-actions > .primary-button {
+    margin-left: 0;
+  }
+  .daily-mode-nav > button {
+    font-size: 11px;
+    padding: 12px 10px;
+    gap: 7px;
+  }
+}
+@media (max-width: 760px) {
+  .rhythm-intro-art {
+    width: 180px;
+  }
+  .rhythm-intro h2 {
+    font-size: 29px;
+  }
+  .rhythm-intro p {
+    font-size: 11px;
+  }
+  .rhythm-settings {
+    padding: 0 22px 21px;
+  }
+  .rhythm-practice > header {
+    padding: 23px 22px;
+  }
+  .rhythm-practice h2 {
+    font-size: 18px;
+  }
+  .rhythm-stage {
+    padding: 24px;
+  }
+  .rhythm-practice > footer {
+    padding: 18px 22px;
+  }
+  .rhythm-pad {
+    min-height: 160px;
+  }
+  .rhythm-result h2,
+  .rhythm-calibration-result h2 {
+    font-size: 22px;
+  }
+  .rhythm-metrics strong {
+    font-size: 28px;
+  }
+  .rhythm-result .section-kicker {
+    font-size: 7px;
+  }
+  .rhythm-calibration-help {
+    padding: 18px 22px;
+  }
+  .rhythm-pattern-select {
+    padding: 0 22px 21px;
+  }
+}
+@media (max-width: 540px) {
+  .daily-mode-nav {
+    gap: 3px;
+    padding: 4px;
+    margin-bottom: 21px;
+  }
+  .daily-mode-nav > button {
+    font-size: 10px;
+    padding: 11px 5px;
+    gap: 5px;
+    flex-direction: column;
+    line-height: 1.8;
+  }
+  .daily-mode-nav > button > svg {
+    width: 17px;
+  }
+  .rhythm-intro {
+    padding: 26px 22px;
+    position: relative;
+    min-height: 245px;
+  }
+  .rhythm-intro > div:first-child {
+    position: relative;
+    z-index: 2;
+  }
+  .rhythm-intro .eyebrow {
+    font-size: 7px;
+    letter-spacing: 1.1px;
+  }
+  .rhythm-intro h2 {
+    font-size: 27px;
+    letter-spacing: -1.2px;
+  }
+  .rhythm-intro p {
+    font-size: 10px;
+    max-width: 245px;
+  }
+  .rhythm-intro-art {
+    position: absolute;
+    right: -65px;
+    top: 36px;
+    width: 170px;
+    opacity: 0.3;
+  }
+  .rhythm-intro-art > i {
+    display: none;
+  }
+  .rhythm-practice > header {
+    padding: 22px 17px;
+    gap: 9px;
+  }
+  .rhythm-practice h2 {
+    font-size: 17px;
+  }
+  .rhythm-practice .section-kicker {
+    font-size: 7px;
+  }
+  .rhythm-calibration-badge {
+    font-size: 8px;
+    padding: 5px 6px;
+    gap: 3px;
+  }
+  .rhythm-calibration-badge > svg {
+    width: 11px;
+  }
+  .rhythm-settings {
+    padding: 0 17px 19px;
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+  .rhythm-input-toggle {
+    width: 100%;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px;
+  }
+  .rhythm-input-toggle > button {
+    flex: 1;
+    justify-content: center;
+    font-size: 11px;
+    padding: 10px 9px;
+  }
+  .rhythm-settings > label {
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 11px;
+  }
+  .rhythm-settings input {
+    flex: 1;
+    min-width: 0;
+  }
+  .rhythm-settings label > strong {
+    font-size: 20px;
+  }
+  .rhythm-settings label small {
+    font-size: 9px;
+  }
+  .rhythm-pattern-select {
+    padding: 0 17px 20px;
+    gap: 7px;
+  }
+  .rhythm-pattern-select > button {
+    padding: 11px 8px;
+  }
+  .rhythm-pattern-select strong {
+    font-size: 10px;
+    line-height: 1.8;
+    margin-top: 6px;
+  }
+  .rhythm-pattern-select small {
+    font-size: 9px;
+    line-height: 1.8;
+  }
+  .rhythm-stage {
+    padding: 23px 18px;
+  }
+  .rhythm-phase {
+    font-size: 11px;
+    min-height: 22px;
+  }
+  .rhythm-beat-counter {
+    height: 109px;
+    font-size: 45px;
+  }
+  .rhythm-beat-counter small {
+    font-size: 9px;
+  }
+  .rhythm-beat-dots {
+    gap: 6px;
+    margin-bottom: 22px;
+    min-height: 10px;
+  }
+  .rhythm-beat-dots > span {
+    height: 8px;
+    width: 8px;
+  }
+  .rhythm-pad {
+    min-height: 167px;
+    gap: 14px;
+  }
+  .rhythm-pad strong {
+    font-size: 20px;
+  }
+  .rhythm-pad small {
+    font-size: 10px;
+  }
+  .rhythm-progress {
+    margin-top: 23px;
+  }
+  .rhythm-stage-note {
+    font-size: 10px;
+    line-height: 1.95;
+  }
+  .rhythm-practice > footer {
+    padding: 17px;
+    flex-wrap: wrap;
+    gap: 13px;
+  }
+  .rhythm-practice > footer > div {
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .rhythm-practice > footer .primary-button {
+    font-size: 11px;
+    min-height: 43px;
+  }
+  .rhythm-practice > footer .text-button {
+    font-size: 10px;
+  }
+  .rhythm-practice > footer > span {
+    font-size: 9px;
+    line-height: 1.8;
+    margin-left: auto;
+  }
+  .rhythm-message {
+    padding: 15px 17px;
+    font-size: 10px;
+  }
+  .rhythm-aside {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+  .rhythm-tip {
+    padding: 22px;
+  }
+  .rhythm-tip h3 {
+    font-size: 22px;
+  }
+  .rhythm-tip > p {
+    font-size: 11px;
+  }
+  .rhythm-tip > div {
+    padding: 14px 0;
+  }
+  .rhythm-tip > div p {
+    font-size: 11px;
+  }
+  .rhythm-tip .rhythm-tip-note {
+    font-size: 10px;
+  }
+  .rhythm-history {
+    padding: 21px;
+  }
+  .rhythm-history h3 {
+    font-size: 13px;
+  }
+  .rhythm-history > div > span {
+    font-size: 11px;
+  }
+  .rhythm-history > div > span > small {
+    font-size: 10px;
+  }
+  .rhythm-result,
+  .rhythm-calibration-result {
+    padding: 23px 18px;
+    margin-top: 22px;
+  }
+  .rhythm-result-top {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .rhythm-result-top > .section-kicker {
+    font-size: 7px;
+  }
+  .rhythm-result-top > span:last-child {
+    font-size: 9px;
+  }
+  .rhythm-result h2,
+  .rhythm-calibration-result h2 {
+    font-size: 21px;
+    letter-spacing: -0.8px;
+    margin: 14px 0;
+  }
+  .rhythm-result > p,
+  .rhythm-calibration-result > p {
+    font-size: 11px;
+  }
+  .rhythm-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-top: 22px;
+  }
+  .rhythm-metrics > div {
+    padding: 15px;
+  }
+  .rhythm-metrics > div > span {
+    font-size: 10px;
+  }
+  .rhythm-metrics strong {
+    font-size: 29px;
+    margin-top: 8px;
+  }
+  .rhythm-metrics small {
+    font-size: 11px;
+  }
+  .rhythm-result .rhythm-metric-note {
+    font-size: 10px;
+    line-height: 1.95;
+  }
+  .rhythm-timing-heading {
+    gap: 12px;
+    margin-top: 25px;
+  }
+  .rhythm-timing-heading h3 {
+    font-size: 12px;
+  }
+  .rhythm-timing-heading > span {
+    font-size: 8px;
+    gap: 4px;
+  }
+  .rhythm-timing-heading i {
+    margin-left: 5px;
+    width: 5px;
+    height: 5px;
+  }
+  .rhythm-timing-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .rhythm-timing-grid.short {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rhythm-timing-cell {
+    padding: 14px;
+  }
+  .rhythm-timing-cell > strong {
+    font-size: 11px;
+  }
+  .rhythm-timing-cell > small {
+    font-size: 10px;
+  }
+  .rhythm-counts {
+    gap: 16px;
+    font-size: 10px;
+  }
+  .rhythm-quantized > div:first-child {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .rhythm-quantized h3 {
+    font-size: 12px;
+  }
+  .rhythm-quantized > div:first-child > span {
+    font-size: 9px;
+  }
+  .rhythm-pattern-row {
+    gap: 9px;
+  }
+  .rhythm-pattern-row > strong {
+    font-size: 9px;
+    min-width: 32px;
+  }
+  .rhythm-pattern-row > div {
+    gap: 3px;
+  }
+  .rhythm-pattern-row span {
+    height: 12px;
+    border-radius: 2px;
+  }
+  .rhythm-quantized > p {
+    font-size: 10px;
+  }
+  .rhythm-result-actions {
+    gap: 9px;
+  }
+  .rhythm-result-actions > .secondary-button {
+    flex: 1;
+    font-size: 10px;
+    min-height: 42px;
+  }
+  .rhythm-result-actions > .primary-button {
+    width: 100%;
+    margin-top: 3px;
+    font-size: 11px;
+    min-height: 44px;
+  }
+  .rhythm-result .rhythm-import-note {
+    font-size: 9px;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .rhythm-result .rhythm-import-note > svg {
+    margin-top: 3px;
+    flex-shrink: 0;
+  }
+  .rhythm-calibration-help {
+    padding: 16px 17px;
+    gap: 9px;
+  }
+  .rhythm-calibration-help p {
+    font-size: 10px;
+  }
+  .rhythm-calibration-numbers {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    margin: 21px 0;
+  }
+  .rhythm-calibration-numbers > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .rhythm-calibration-numbers > div > span {
+    font-size: 11px;
+  }
+  .rhythm-calibration-numbers strong {
+    font-size: 28px;
+    margin-top: 0;
+  }
+  .rhythm-calibration-numbers strong > small {
+    font-size: 11px;
+  }
+  .rhythm-calibration-result > div:last-child {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .rhythm-calibration-result > div:last-child > button {
+    width: 100%;
+    min-height: 43px;
+    font-size: 11px;
+  }
+}
+
+.rhythm-calibrate-link {
+  font-size: 11px;
+  color: #526a3f;
+  margin-top: 13px;
+}

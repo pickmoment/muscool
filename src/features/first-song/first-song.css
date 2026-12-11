@@ -1,0 +1,856 @@
+.first-song-entry {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 27px;
+  border: 1px solid #dce6cc;
+  background: #eef3e2;
+  border-radius: 12px;
+  margin-bottom: 23px;
+}
+.first-song-entry-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  background: #e0eacb;
+  border-radius: 15px;
+  color: #4a5f31;
+}
+.first-song-entry > div {
+  flex: 1;
+}
+.first-song-entry h2 {
+  font-size: 17px;
+  letter-spacing: -0.6px;
+  font-weight: 650;
+  margin: 7px 0 8px;
+  line-height: 1.6;
+}
+.first-song-entry p {
+  font-size: 12px;
+  color: #535f47;
+  line-height: 1.85;
+}
+.course-entry-meta {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 10px;
+  color: #4f5c42;
+  margin-top: 12px;
+}
+.first-song-entry > .primary-button {
+  flex-shrink: 0;
+}
+.first-song-entry .section-kicker {
+  color: #4f603c;
+  font-size: 9px;
+}
+.first-song-course {
+  padding: 26px 28px;
+  border: 1px solid #dce5cd;
+  background: #fdfef8;
+  border-radius: 13px;
+  margin-bottom: 25px;
+  box-shadow: 0 4px 16px #2b482608;
+}
+.first-song-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.first-song-topline .eyebrow {
+  font-size: 9px;
+  letter-spacing: 1.6px;
+}
+.first-song-topline .eyebrow > span {
+  font-size: 10px;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.first-song-topline > .text-button {
+  font-size: 10px;
+  color: #515e45;
+}
+.first-song-progress {
+  display: flex;
+  list-style: none;
+  padding: 0;
+  margin: 23px 0 28px;
+  gap: 0;
+}
+.first-song-progress > li {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 9px;
+  color: #545e48;
+  font-size: 11px;
+  position: relative;
+}
+.first-song-progress > li:not(:last-child):after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e0e7d4;
+  margin: 0 16px 0 3px;
+}
+.first-song-progress > li:last-child {
+  flex: 0 0 auto;
+}
+.first-song-progress > li > span {
+  height: 24px;
+  width: 24px;
+  display: grid;
+  place-items: center;
+  background: #f0f3e8;
+  border: 1px solid #dbe4cd;
+  border-radius: 50%;
+  font-family: 'DM Sans Variable', sans-serif;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.first-song-progress strong {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.first-song-progress .active {
+  color: #254c34;
+}
+.first-song-progress .active > span {
+  background: #254c34;
+  border-color: #254c34;
+  color: #eff6df;
+}
+.first-song-progress .active strong {
+  font-weight: 750;
+}
+.first-song-progress .done > span {
+  background: #dfeacb;
+  border-color: #d4e2bd;
+  color: #475f31;
+}
+.first-song-instruction {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 30px;
+  align-items: start;
+}
+.first-song-instruction .section-kicker {
+  font-size: 8px;
+  color: #4e5d3f;
+}
+.first-song-instruction h2 {
+  font-size: 24px;
+  line-height: 1.55;
+  font-weight: 650;
+  letter-spacing: -0.9px;
+  margin: 9px 0 11px;
+}
+.first-song-instruction > div > p {
+  font-size: 12px;
+  color: #4e5c44;
+  line-height: 1.95;
+  max-width: 600px;
+}
+.first-song-principle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #eff4e4;
+  border: 1px solid #e4ecd7;
+  border-radius: 8px;
+  padding: 16px;
+  margin-top: 15px;
+  color: #4a5f36;
+}
+.first-song-principle > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.first-song-principle > p {
+  font-size: 11px !important;
+  line-height: 1.9 !important;
+  color: #5b6e4c !important;
+}
+.course-auditions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 23px 0 10px;
+}
+.course-auditions > button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  border-radius: 8px;
+  border: 1px solid #d9e3cc;
+  background: #f6f9ef;
+  padding: 16px 19px;
+  min-height: 75px;
+  color: #4a613b;
+}
+.course-auditions > button:nth-child(2) {
+  background: #ecf2e0;
+  border-color: #d3dfbf;
+}
+.course-auditions > button:hover {
+  border-color: #8ba965;
+  background: #e6efda;
+}
+.course-auditions > button.active {
+  border-color: #6f8d4e;
+  box-shadow: 0 0 0 2px #91aa6c22;
+  background: #e6efda;
+}
+.audition-letter {
+  font-size: 28px;
+  font-family: 'DM Sans Variable', sans-serif;
+  font-weight: 450;
+  color: #4d6039;
+}
+.course-auditions > button > span:nth-child(2) {
+  flex: 1;
+}
+.course-auditions strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+.course-auditions small {
+  display: block;
+  font-size: 10px;
+  margin-top: 6px;
+  color: #4e5f3f;
+}
+.course-listening-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 10px;
+  color: #505f46;
+  line-height: 1.9;
+}
+.course-listening-note > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.course-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 19px;
+}
+.course-checklist > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 1.8;
+  color: #535c48;
+}
+.course-checklist > div > span {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #d6e1c6;
+  border-radius: 50%;
+  font-size: 9px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.course-checklist .done > span {
+  background: #6d8c4d;
+  color: white;
+  border-color: #6d8c4d;
+}
+.course-checklist .done p {
+  color: #466037;
+}
+.first-song-course-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: 19px;
+  margin-top: 21px;
+  border-top: 1px solid #e4eadb;
+}
+.first-song-course-footer > span {
+  font-size: 10px;
+  line-height: 1.8;
+  color: #4d5c42;
+  max-width: 45%;
+}
+.first-song-course-footer > div {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+}
+.first-song-course-footer .text-button {
+  font-size: 10px;
+}
+.first-song-course-footer .primary-button {
+  font-size: 11px;
+  min-height: 41px;
+}
+.course-reflection {
+  border: 0;
+  padding: 0;
+  margin: 22px 0 0;
+  min-width: 0;
+}
+.course-reflection legend {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.9;
+}
+.course-reflection legend > span {
+  font-weight: 400;
+  font-size: 10px;
+  color: #4e5c42;
+  margin-left: 7px;
+}
+.course-reflection > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 11px;
+}
+.course-reflection button {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  border: 1px solid #dbe4d0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 10px;
+  color: #4d5c40;
+  background: #f9fbf3;
+}
+.course-reflection button.selected {
+  border-color: #79975b;
+  background: #e6efd8;
+  color: #3e5b2c;
+}
+.course-reflection > p {
+  font-size: 11px;
+  line-height: 1.9;
+  color: #506042;
+  margin-top: 11px;
+}
+.course-editor-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 21px;
+  background: #eff5e3;
+  border-top: 1px solid #e3ebd6;
+  border-bottom: 1px solid #e3ebd6;
+  color: #4a6137;
+  font-size: 11px;
+  line-height: 1.9;
+}
+.course-editor-hint > svg {
+  flex-shrink: 0;
+}
+.course-editor-hint > span {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 10px;
+  color: #4f603f;
+}
+.guided-editor .editor-tabs {
+  padding-top: 15px;
+}
+.guided-editor .editor-tabs button:disabled {
+  opacity: 0.35;
+}
+.guided-editor .step.course-target {
+  outline: 2px dashed #829a61;
+  outline-offset: 2px;
+  z-index: 1;
+}
+.guided-editor .step.on.course-target {
+  outline-color: #5c7740;
+}
+.guided-play-hint {
+  font-size: 10px;
+  color: #4e5e3f;
+}
+.course-map .course-resume-note {
+  font-size: 10px;
+  line-height: 1.9;
+  color: #4f5c3f;
+  margin-top: 15px;
+}
+.course-map-bars {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin-top: 18px;
+}
+.course-map-bars > div {
+  border: 1px solid #d5dfc4;
+  border-radius: 6px;
+  padding: 10px;
+  background: #f5f8ed;
+}
+.course-map-bars > div.selected {
+  background: #e2ebd0;
+  border-color: #9db57b;
+}
+.course-map-bars span {
+  font-size: 9px;
+  display: block;
+  color: #4e5c3f;
+}
+.course-map-bars strong {
+  font-family: 'DM Sans Variable', sans-serif;
+  display: block;
+  font-size: 25px;
+  color: #485f32;
+  font-weight: 500;
+  margin: 5px 0;
+}
+.course-map-bars small {
+  font-size: 9px;
+  color: #505f42;
+}
+.first-song-complete {
+  display: flex;
+  gap: 25px;
+  align-items: flex-start;
+  padding: 33px;
+  background: #eaf2dc;
+  border: 1px solid #d6e3bf;
+  border-radius: 12px;
+  margin-bottom: 25px;
+}
+.completion-medal {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 66px;
+  height: 66px;
+  background: #dbe8bd;
+  border: 1px solid #cfdda9;
+  border-radius: 50%;
+  color: #4a602f;
+}
+.first-song-complete .section-kicker {
+  color: #4e5f39;
+  font-size: 9px;
+}
+.first-song-complete h2 {
+  font-size: 25px;
+  letter-spacing: -1px;
+  font-weight: 650;
+  margin: 10px 0 12px;
+  line-height: 1.6;
+}
+.first-song-complete p {
+  font-size: 12px;
+  color: #4c5e3f;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.completion-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 18px;
+}
+.completion-tags > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #dce8c7;
+  padding: 5px 9px;
+  border-radius: 5px;
+  font-size: 10px;
+  color: #486033;
+}
+.completion-actions {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  margin-top: 23px;
+}
+.completion-actions .text-button {
+  font-size: 11px;
+}
+.course-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 13px;
+  font-size: 11px;
+  color: #42602d;
+  padding: 0;
+  border-bottom: 1px solid #bdcca8;
+}
+@media (max-width: 1200px) {
+  .first-song-entry {
+    gap: 15px;
+    padding: 22px;
+  }
+  .first-song-entry h2 {
+    font-size: 15px;
+  }
+  .first-song-entry p {
+    font-size: 11px;
+  }
+  .first-song-entry-icon {
+    width: 42px;
+    height: 42px;
+  }
+  .first-song-entry .primary-button {
+    font-size: 10px;
+  }
+  .first-song-course-footer {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .first-song-course-footer > span {
+    max-width: 100%;
+  }
+  .first-song-course-footer > div {
+    margin-left: auto;
+  }
+  .first-song-instruction {
+    gap: 20px;
+  }
+  .first-song-instruction h2 {
+    font-size: 22px;
+  }
+  .course-editor-hint > span {
+    display: none;
+  }
+}
+@media (max-width: 1020px) {
+  .first-song-entry {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .first-song-entry > div {
+    min-width: 220px;
+  }
+  .first-song-entry > .primary-button {
+    margin-left: auto;
+  }
+  .first-song-instruction {
+    grid-template-columns: 1fr;
+  }
+  .first-song-principle {
+    margin-top: -4px;
+    padding: 13px;
+  }
+  .first-song-course {
+    padding: 23px;
+  }
+  .first-song-progress > li:not(:last-child):after {
+    margin: 0 9px;
+  }
+  .first-song-progress > li {
+    gap: 5px;
+    font-size: 10px;
+  }
+  .first-song-instruction h2 {
+    font-size: 23px;
+  }
+  .first-song-course-footer > div {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .first-song-complete {
+    padding: 26px;
+    gap: 19px;
+  }
+  .completion-medal {
+    width: 50px;
+    height: 50px;
+  }
+  .first-song-complete h2 {
+    font-size: 22px;
+  }
+  .course-map-bars {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .course-map-bars strong {
+    font-size: 22px;
+  }
+  .studio-aside .course-map {
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+  .studio-aside .course-map h3 br {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .first-song-entry {
+    padding: 22px;
+  }
+  .first-song-entry > div {
+    min-width: 0;
+  }
+  .first-song-entry h2 {
+    font-size: 17px;
+  }
+  .first-song-entry > .primary-button {
+    margin-left: 62px;
+  }
+  .first-song-entry-icon {
+    align-self: flex-start;
+    margin-top: 6px;
+  }
+  .first-song-course {
+    padding: 23px;
+  }
+  .first-song-instruction {
+    grid-template-columns: 1.5fr 1fr;
+  }
+  .first-song-principle {
+    margin-top: 17px;
+    padding: 14px;
+  }
+  .first-song-instruction h2 {
+    font-size: 21px;
+  }
+  .first-song-instruction > div > p {
+    font-size: 11px;
+  }
+  .first-song-principle > p {
+    font-size: 10px !important;
+  }
+  .first-song-course-footer > div {
+    width: auto;
+    margin-left: auto;
+    gap: 12px;
+  }
+  .first-song-course-footer .primary-button {
+    font-size: 10px;
+  }
+  .first-song-progress {
+    margin: 23px 0 24px;
+  }
+  .first-song-complete {
+    padding: 25px;
+  }
+  .completion-tags > span {
+    font-size: 9px;
+  }
+}
+@media (max-width: 540px) {
+  .first-song-instruction {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .first-song-principle {
+    margin-top: 0;
+  }
+  .first-song-entry h2 {
+    font-size: 16px;
+  }
+  .first-song-entry > div {
+    flex-basis: calc(100% - 60px);
+  }
+  .first-song-entry > .primary-button {
+    margin-left: 56px;
+  }
+  .first-song-entry p {
+    font-size: 11px;
+  }
+  .course-entry-meta {
+    font-size: 9px;
+    line-height: 1.8;
+    align-items: flex-start;
+  }
+  .course-entry-meta > svg {
+    margin-top: 3px;
+    flex-shrink: 0;
+  }
+  .first-song-entry-icon {
+    width: 37px;
+    height: 42px;
+  }
+  .first-song-entry {
+    gap: 13px;
+    padding: 21px 18px;
+  }
+  .first-song-course {
+    padding: 20px 17px;
+  }
+  .first-song-topline .eyebrow {
+    font-size: 8px;
+    letter-spacing: 1.1px;
+  }
+  .first-song-topline .eyebrow > span {
+    font-size: 9px;
+  }
+  .first-song-topline > .text-button {
+    font-size: 9px;
+  }
+  .first-song-progress > li {
+    gap: 5px;
+    font-size: 10px;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+  .first-song-progress > li:not(:last-child):after {
+    position: absolute;
+    height: 1px;
+    width: calc(100% - 32px);
+    left: calc(50% + 16px);
+    top: 12px;
+    margin: 0;
+  }
+  .first-song-progress > li:last-child {
+    flex: 1;
+  }
+  .first-song-progress > li > span {
+    width: 25px;
+    height: 25px;
+  }
+  .first-song-instruction h2 {
+    font-size: 22px;
+    letter-spacing: -0.9px;
+  }
+  .first-song-instruction > div > p {
+    font-size: 11px;
+  }
+  .course-auditions {
+    gap: 9px;
+    margin-top: 19px;
+  }
+  .course-auditions > button {
+    padding: 13px 11px;
+    gap: 9px;
+    min-height: 74px;
+  }
+  .audition-letter {
+    font-size: 24px;
+  }
+  .course-auditions strong {
+    font-size: 11px;
+  }
+  .course-auditions small {
+    font-size: 9px;
+    line-height: 1.6;
+  }
+  .course-auditions > button > svg {
+    width: 16px;
+  }
+  .course-listening-note {
+    font-size: 9px;
+    gap: 5px;
+  }
+  .course-checklist > div {
+    font-size: 10px;
+    gap: 7px;
+  }
+  .first-song-course-footer > span {
+    font-size: 10px;
+  }
+  .first-song-course-footer > div {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .first-song-course-footer .primary-button {
+    font-size: 10px;
+    padding: 12px;
+    min-height: 43px;
+  }
+  .first-song-course-footer .text-button {
+    font-size: 9px;
+  }
+  .course-reflection legend {
+    font-size: 11px;
+  }
+  .course-reflection legend > span {
+    display: block;
+    margin-left: 0;
+    font-size: 10px;
+  }
+  .course-reflection > div {
+    gap: 7px;
+  }
+  .course-reflection button {
+    font-size: 10px;
+    padding: 10px;
+  }
+  .course-reflection > p {
+    font-size: 10px;
+  }
+  .course-editor-hint {
+    padding: 12px 15px;
+    font-size: 10px;
+    gap: 7px;
+    align-items: flex-start;
+  }
+  .course-editor-hint > svg {
+    margin-top: 2px;
+  }
+  .guided-play-hint {
+    font-size: 9px;
+  }
+  .first-song-complete {
+    padding: 24px 20px;
+    display: block;
+  }
+  .completion-medal {
+    width: 51px;
+    height: 51px;
+    margin-bottom: 20px;
+  }
+  .first-song-complete h2 {
+    font-size: 22px;
+  }
+  .first-song-complete p {
+    font-size: 11px;
+  }
+  .completion-actions {
+    flex-wrap: wrap;
+    gap: 17px;
+  }
+  .completion-actions .text-button {
+    font-size: 10px;
+  }
+  .course-map-bars strong {
+    font-size: 23px;
+  }
+  .course-map-bars small {
+    font-size: 8px;
+  }
+  .course-map-bars > div {
+    padding: 9px 8px;
+  }
+  .course-jump {
+    font-size: 10px;
+  }
+}
+
+.course-scroll-hint {
+  display: none;
+}
+@media (max-width: 540px) {
+  .guided-editor .sequencer {
+    min-width: 580px;
+  }
+  .course-scroll-hint {
+    display: block;
+    font-size: 10px;
+    color: #52643e;
+    padding: 5px 15px 0;
+  }
+}
