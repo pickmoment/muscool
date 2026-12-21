@@ -17,8 +17,7 @@ export const rhythmBasics: LessonContent[] = [
     misconception:
       '소리 개수가 두 배라고 템포가 두 배인 것은 아니에요. 같은 박 안에 소리를 더 많이 넣을 수도 있어요.',
     question: '같은 한 마디에서 킥이 더 많이 들린 예시는?',
-    choices: ['A · 네 번', 'B · 두 번'],
-    answer: 0,
+    target: 'a',
     explanation:
       'A는 네 번, B는 두 번이지만 둘 다 90 BPM의 네 박이에요. 킥이 없는 2·4박도 속으로 세어보세요.',
     exercise: {
@@ -49,8 +48,7 @@ export const rhythmBasics: LessonContent[] = [
     ],
     misconception: '빠른 곡이 더 좋은 곡은 아니에요. 같은 리듬도 쓰임과 표현에 맞는 속도가 달라요.',
     question: '네 박을 더 짧은 시간에 연주한 것은?',
-    choices: ['A · 72 BPM', 'B · 108 BPM'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B는 박 간격이 더 짧아요. 킥의 개수나 순서가 아니라 전체 시간의 눈금이 달라진 거예요.',
     exercise: {
@@ -82,8 +80,7 @@ export const rhythmBasics: LessonContent[] = [
     misconception:
       '하이햇이 바빠져도 바탕의 박까지 빨라진 것은 아니에요. 킥에 맞춰 계속 같은 네 박을 세어보세요.',
     question: '각 박의 중간에도 하이햇이 있는 예시는?',
-    choices: ['A · 한 박마다', 'B · 반 박마다'],
-    answer: 1,
+    target: 'b',
     explanation: 'B는 한 마디에 하이햇이 여덟 번 나와요. 네 박을 각각 둘로 나누었기 때문이에요.',
     exercise: {
       parameter: '하이햇 간격',
@@ -113,8 +110,7 @@ export const rhythmBasics: LessonContent[] = [
     ],
     misconception: '빈칸이 많다고 덜 완성된 음악은 아니에요. 빽빽함과 여백은 서로 다른 표현이에요.',
     question: '하이햇 사이에 쉼이 더 많은 예시는?',
-    choices: ['A · 매 칸 하이햇', 'B · 한 칸씩 쉬기'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B는 하이햇이 없는 칸이 더 많아요. 나머지 파트를 유지하면 어떤 소리를 덜었는지 더 쉽게 들을 수 있어요.',
     exercise: {

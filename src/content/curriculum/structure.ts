@@ -17,8 +17,7 @@ export const structureLessons: LessonContent[] = [
     misconception:
       '대비를 만들 때 모든 요소를 동시에 바꿀 필요는 없어요. 리듬을 남기고 선율만 바꾸어도 달라져요.',
     question: '둘째 마디가 다른 선율로 이어지는 것은?',
-    choices: ['A · 같은 문장 반복', 'B · 새 선율로 대비'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B는 둘째 마디를 솔·라·솔·도로 바꿨어요. 드럼은 그대로여서 같은 곡 안의 변화로 비교할 수 있어요.',
     exercise: {
@@ -50,8 +49,7 @@ export const structureLessons: LessonContent[] = [
     misconception:
       '레로 끝나면 무조건 질문, 도로 끝나면 무조건 답이라는 공식은 없어요. 앞뒤 문맥 안에서 비교해요.',
     question: '둘째 마디만 도로 마무리하는 것은?',
-    choices: ['A · 같은 끝음 반복', 'B · 도로 응답'],
-    answer: 1,
+    target: 'b',
     explanation: 'B는 첫 마디의 레에 둘째 마디의 도로 응답해요. 첫 세 음과 리듬은 그대로예요.',
     exercise: {
       parameter: '응답의 끝음',
@@ -82,8 +80,7 @@ export const structureLessons: LessonContent[] = [
     misconception:
       'B구간은 반드시 완전히 다른 음악이어야 하는 것은 아니에요. 공통 리듬을 남겨도 구간의 대비를 만들 수 있어요.',
     question: '다섯째 마디부터 다른 선율의 구간이 나오는 것은?',
-    choices: ['A · A–A', 'B · A–B'],
-    answer: 1,
+    target: 'b',
     explanation: 'B는 처음 네 마디 뒤에 B구간으로 바뀌어요. A는 같은 A구간을 한 번 더 들어요.',
     exercise: {
       parameter: '두 번째 구간',
@@ -114,8 +111,7 @@ export const structureLessons: LessonContent[] = [
     misconception:
       '마지막에 갑자기 모든 소리를 끄는 것만이 마무리는 아니에요. 남길 소리와 마지막 음의 관계도 들어보세요.',
     question: '시작과 끝에서 파트가 줄어드는 것은?',
-    choices: ['A · 같은 두께 유지', 'B · 도입과 마무리 정리'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B는 A구간 첫 마디의 코드·베이스를 쉬고 B구간 마지막 마디의 하이햇·스네어를 덜어요. 편곡 전체에서 밀도의 변화를 만든 거예요.',
     exercise: {

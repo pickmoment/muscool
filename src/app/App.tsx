@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AudioLines, BookOpen, CircleHelp, LibraryBig, Music2, X, ArrowLeft } from 'lucide-react';
+import { AudioLines, BookOpen, CircleHelp, LibraryBig, Music2, X } from 'lucide-react';
 import { storage } from '../storage/database';
 import type { Progress, Work } from '../storage/database';
 import { newSong, fromLesson } from '../music/song';
@@ -157,24 +157,10 @@ export default function App() {
           />
         ) : current === 'lessons' ? (
           <>
-            <div className="mc-line learn-head">
-              <h1>배우기</h1>
-              {active && (
-                <a href={'#edit/' + active.song.id}>
-                  <ArrowLeft size={15} /> 내 곡으로 돌아가기
-                </a>
-              )}
-            </div>
-            <div className="mc-chips learn-tabs">
-              <a href="#lessons" aria-current={path !== 'daily' ? 'page' : undefined}>
-                작은 수업
-              </a>
-              <a href="#daily" aria-current={path === 'daily' ? 'page' : undefined}>
-                리듬 · 음감 연습
-              </a>
-            </div>
             {path === 'daily' ? (
               <Daily
+                key={id}
+                lessonId={id}
                 transport={transport}
                 dates={progress.dailyDates}
                 onComplete={() =>
@@ -191,19 +177,23 @@ export default function App() {
               />
             ) : (
               <Lessons
-                source={active}
-                onPractice={(song, stage, part) => {
-                  transport.stop();
-                  save({ song, stage, part, free: true, versions: [] });
-                  location.hash = 'edit/' + song.id;
-                }}
+                course={works.find((w) => w.course)}
+                status={failed ? '저장 실패' : saving ? '저장 중' : '내 음악에 저장됨'}
+                save={save}
+                checked={progress.checked ?? []}
+                onCheck={(lesson) =>
+                  record({
+                    ...progress,
+                    checked: [...new Set([...(progress.checked ?? []), lesson])],
+                  })
+                }
+                activeSongId={active?.song.id}
                 activeId={id || null}
                 completed={progress.lessons}
                 onSelect={(lesson) => (location.hash = lesson ? 'lessons/' + lesson : 'lessons')}
                 onComplete={(lesson) =>
                   record({ ...progress, lessons: [...new Set([...progress.lessons, lesson])] })
                 }
-                onApply={(p) => create(fromLesson(p), true)}
                 transport={transport}
               />
             )}

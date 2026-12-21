@@ -18,7 +18,6 @@ import {
 import { hasAudibleMaterial } from './arrangement';
 import { lessons } from '../content/lessons';
 import { lessonExample } from '../content/examples';
-import { transferLesson } from './transfer';
 import { sounds } from '../audio/score';
 
 describe('한 곡 만들기', () => {
@@ -126,18 +125,12 @@ describe('한 곡 만들기', () => {
     s.parts = Array(8).fill(s.parts[0]);
     expect(suggestion(s, 0, 5).parts).toHaveLength(8);
   });
-  it.each(lessons.map((l) => l.id))('%s 수업의 두 설정을 새 곡과 내 곡 사본으로 연결한다', (id) => {
-    const s = newSong(1),
-      before = structuredClone(s),
-      lesson = lessons.find((l) => l.id === id)!;
+  it.each(lessons)('$id 수업의 두 예시를 실습곡으로 변환해도 음과 구간이 유지된다', (lesson) => {
     for (const variant of ['a', 'b'] as const) {
-      const example = lessonExample(id, variant),
+      const example = lessonExample(lesson.id, variant),
         song = fromLesson(example);
       expect(song.parts).toHaveLength(lesson.bars === 8 ? 2 : 1);
-      const next = transferLesson(lesson, example).apply(s, 0);
-      expect(next.id).not.toBe(s.id);
-      expect(s).toEqual(before);
-      expect(parseSong(next)).toEqual(next);
+      expect(parseSong(song)).toEqual(song);
       for (let i = 0; i < songLength(song); i++) {
         const pitches = (events: ReturnType<typeof sounds>) =>
           events.map((e) => [e.channel, e.midi]);

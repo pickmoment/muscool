@@ -59,7 +59,7 @@ describe('수업 콘텐츠', () => {
   it('모든 수업 예시를 유효한 작품으로 생성한다', () => {
     expect(new Set(lessons.map((l) => l.id)).size).toBe(24);
     lessons.forEach((l) => {
-      expect(l.choices[l.answer]).toBeTruthy();
+      expect(lessonExample(l.id, l.target)).toBeTruthy();
       expect(() => parseProject(lessonExample(l.id, 'a'))).not.toThrow();
       expect(() => parseProject(lessonExample(l.id, 'b'))).not.toThrow();
     });

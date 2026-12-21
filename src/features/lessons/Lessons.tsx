@@ -1,9 +1,11 @@
-import { ArrowRight, CheckCircle2, Clock3, Headphones } from 'lucide-react';
+import { useState } from 'react';
+import Cover from '../compose/Cover';
+import { lessonExample, lessonRange } from '../../content/examples';
+import { ArrowRight, Check, Play, Square, Headphones, BookOpen } from 'lucide-react';
 import type { Transport } from '../../audio/useTransport';
 import { completedLessonCount, lessons, lessonUnits } from '../../content/lessons';
-import type { Project } from '../../music/model';
-import type { PracticeProps } from './LessonPractice';
 import { LessonDetail } from './LessonDetail';
+import type { CourseProps } from './Workshop';
 import './lessons.css';
 
 export default function Lessons({
@@ -11,144 +13,137 @@ export default function Lessons({
   onSelect,
   completed,
   onComplete,
-  onApply,
-  source,
-  onPractice,
+  activeSongId,
   transport,
-}: PracticeProps & {
+  ...courseProps
+}: CourseProps & {
   activeId: string | null;
   onSelect: (id: string | null) => void;
   completed: string[];
   onComplete: (id: string) => void;
-  onApply: (p: Project) => void;
+  activeSongId?: string;
   transport: Transport;
 }) {
   const lesson = lessons.find((l) => l.id === activeId);
+  const upcoming = lessons.find((l) => !completed.includes(l.id));
+  const song = courseProps.course?.song;
   const count = completedLessonCount(completed);
+  const [picked, setPicked] = useState<string>();
+  const [preview, setPreview] = useState('');
+  const selected = lessons.find((l) => l.id === picked) ?? lesson ?? upcoming ?? lessons[0];
+  const unit = lessonUnits.find((u) => u.id === selected.unit)!;
+  const items = lessons.filter((l) => l.unit === unit.id);
+  const choose = (id: string) => {
+    transport.stop();
+    setPreview('');
+    setPicked(id);
+  };
+  const open = (id: string | null) => {
+    setPicked(id ?? lesson?.id);
+    onSelect(id);
+  };
   if (lesson)
     return (
       <LessonDetail
-        source={source}
-        onPractice={onPractice}
+        {...courseProps}
+        activeSongId={activeSongId}
         key={lesson.id}
         lesson={lesson}
-        onSelect={onSelect}
+        onSelect={open}
         completed={completed}
         onComplete={onComplete}
-        onApply={onApply}
         transport={transport}
       />
     );
   return (
-    <div className="lesson-catalog">
-      <div className="page-intro">
-        <span className="eyebrow dark">LITTLE LESSONS, BIG DISCOVERIES</span>
-        <h2>
-          듣고 바꾸는 동안,
-          <br />내 음악이 자라요.
-        </h2>
-        <p>
-          6개 단원 · {lessons.length}개 수업. 박에서 시작해 멜로디·화음·구성을 익히고 여덟 마디로
-          이어보세요.
-          <br />
-          순서대로 따라가거나 궁금한 수업부터 골라도 좋아요.
-        </p>
-      </div>
-      {activeId && (
-        <p role="status" className="lesson-message">
-          찾는 수업이 없어요. 아래 목록에서 수업을 골라주세요.
-        </p>
-      )}
-      <div className="course-progress card">
-        <div>
-          <span className="round-icon">
-            <Headphones size={22} />
+    <div className="mc-start learn-start">
+      {song && (
+        <a className="mc-resume" href={'#edit/' + song.id}>
+          <Cover mood={song.mood} />
+          <b>{song.name}</b>
+          <span>
+            이어서 만들기 <ArrowRight size={16} />
           </span>
-          <div>
-            <strong>나의 음악 감각 쌓기</strong>
-            <p>예상하기 → 비교 듣기 → 원리 이해 → 바꿔보기</p>
-          </div>
-        </div>
+        </a>
+      )}
+      <div className="mc-intro">
         <span>
-          <b>{count}</b> / {lessons.length} 완료
+          <BookOpen size={16} /> 첫 곡 배우기 · {count}/{lessons.length} 완료
         </span>
-        <div
-          className="progress-track"
-          role="progressbar"
-          aria-label="작은 수업 완료"
-          aria-valuemin={0}
-          aria-valuemax={lessons.length}
-          aria-valuenow={count}
-        >
-          <span style={{ width: `${(count / lessons.length) * 100}%` }} />
-        </div>
+        <h1>오늘은 무엇을 배워 볼까요?</h1>
+        <p>단원을 고르고 그림을 눌러 들어보세요. 배운 내용을 내 곡에 하나씩 더해요.</p>
       </div>
-      <nav className="lesson-unit-nav" aria-label="수업 단원 바로가기">
-        {lessonUnits.map((unit, i) => (
-          <a
-            href={`#lessons`}
-            key={unit.id}
-            onClick={(event) => {
-              event.preventDefault();
-              const target = document.getElementById(`unit-${unit.id}`);
-              target?.focus({ preventScroll: true });
-              target?.scrollIntoView({ block: 'start' });
-            }}
+      {activeId && <p role="status">찾는 수업이 없어요. 아래에서 다시 골라주세요.</p>}
+      <div className="mc-chips learn-units" role="group" aria-label="단원 선택">
+        {lessonUnits.map((u, i) => (
+          <button
+            key={u.id}
+            aria-pressed={u === unit}
+            onClick={() =>
+              choose((u.lessons.find((l) => !completed.includes(l.id)) ?? u.lessons[0]).id)
+            }
           >
-            {String(i + 1).padStart(2, '0')} {unit.title}
-          </a>
+            {u.lessons.every((l) => completed.includes(l.id)) ? <Check size={15} /> : i + 1}{' '}
+            {u.title}
+          </button>
         ))}
-      </nav>
-      {lessonUnits.map((unit, c) => {
-        const items = lessons.filter((l) => l.unit === unit.id);
-        const done = items.filter((l) => completed.includes(l.id)).length;
-        return (
-          <section className="course-section" key={unit.id} aria-labelledby={`unit-${unit.id}`}>
-            <div className="section-heading">
-              <h3 id={`unit-${unit.id}`} tabIndex={-1}>
-                <span className="chapter-number">{String(c + 1).padStart(2, '0')}</span>
-                {unit.title}
-              </h3>
-              <span>
-                {done} / {items.length} 완료
-              </span>
-            </div>
-            <p className="lesson-unit-description">{unit.description}</p>
-            <div className="lesson-grid">
-              {items.map((l, i) => (
-                <button
-                  key={l.id}
-                  className={`course-card card course-${c % 2}`}
-                  onClick={() => onSelect(l.id)}
-                >
-                  <div className="course-card-top">
-                    <span>LESSON {l.number}</span>
-                    {completed.includes(l.id) ? (
-                      <span className="completed-label">
-                        <CheckCircle2 size={14} /> 완료
-                      </span>
-                    ) : (
-                      <Clock3 size={16} />
-                    )}
-                  </div>
-                  <div className={`course-visual visual-${i % 3}`} aria-hidden="true">
-                    {Array.from({ length: 12 }, (_, j) => (
-                      <i key={j} style={{ height: `${18 + ((j * 7 + i * 13) % 6) * 11}px` }} />
-                    ))}
-                  </div>
-                  <h4>{l.title}</h4>
-                  <p>{l.description}</p>
-                  <div className="course-card-bottom">
-                    <span>약 {l.minutes}분 · 듣고 바꿔보기</span>
-                    <ArrowRight size={18} />
-                  </div>
-                </button>
-              ))}
-            </div>
-            <p className="lesson-unit-connection">{unit.connection}</p>
-          </section>
-        );
-      })}
+      </div>
+      <div className="mc-moods">
+        {items.map((l, i) => {
+          const playing = transport.playing && preview === l.id;
+          const done = completed.includes(l.id);
+          return (
+            <button
+              key={l.id}
+              aria-pressed={l === selected}
+              aria-label={l.title + (playing ? ' 정지' : ' 들어보기') + (done ? ' · 완료' : '')}
+              onClick={() => {
+                choose(l.id);
+                if (!playing) {
+                  setPreview(l.id);
+                  void transport.start(lessonExample(l.id, 'b'), lessonRange(l));
+                }
+              }}
+            >
+              <div className="mc-poster">
+                <Cover mood={i} />
+                {l === selected && (
+                  <span>
+                    <Check size={16} strokeWidth={3} />
+                  </span>
+                )}
+                <i>
+                  {playing ? (
+                    <Square size={16} fill="currentColor" />
+                  ) : (
+                    <Play size={18} fill="currentColor" />
+                  )}
+                </i>
+              </div>
+              <div className="mc-mood-label">
+                <small>
+                  {i + 1}강 · {l.minutes}분 {done && ' · 완료'}
+                </small>
+                <b>{l.title}</b>
+                <span>{l.description}</span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mc-begin">
+        <button className="mc-primary" onClick={() => open(selected.id)}>
+          {completed.includes(selected.id)
+            ? '다시 배우기'
+            : courseProps.checked.includes(selected.id) || courseProps.course?.course?.[selected.id]
+              ? '이어서 배우기'
+              : '이 수업 시작하기'}{' '}
+          <ArrowRight size={19} />
+        </button>
+        <a className="mc-link" href="#daily">
+          <Headphones size={16} /> 리듬 · 음감 연습
+        </a>
+      </div>
     </div>
   );
 }

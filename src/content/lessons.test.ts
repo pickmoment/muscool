@@ -46,7 +46,7 @@ describe('24개 수업의 구성과 호환', () => {
       expect(lesson.principle.every((p) => p.length > 40)).toBe(true);
       expect(lesson.prediction).toBeTruthy();
       expect(lesson.misconception).toBeTruthy();
-      expect(lesson.choices[lesson.answer]).toBeTruthy();
+      expect(['a', 'b']).toContain(lesson.target);
       expect(lesson.exercise.steps).toHaveLength(3);
       expect(lesson.exercise.settings[0]).not.toBe(lesson.exercise.settings[1]);
       const a = lessonExample(lesson.id, 'a'),

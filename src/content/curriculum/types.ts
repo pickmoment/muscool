@@ -13,8 +13,7 @@ export type LessonContent = {
   principle: [string, string];
   misconception: string;
   question: string;
-  choices: [string, string];
-  answer: 0 | 1;
+  target: 'a' | 'b';
   explanation: string;
   exercise: {
     parameter: string;

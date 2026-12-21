@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Check, Play, Square, ChevronDown } from 'lucide-react';
 import { NOTE_NAMES, NOTE_ROWS } from '../../music/model';
 import type { DrumId } from '../../music/model';
@@ -19,7 +19,7 @@ import {
 import type { Editor } from './Composer';
 import Hum from './Hum';
 
-function BarPicker({ bar, selectBar }: Editor) {
+export function BarPicker({ bar, selectBar }: Pick<Editor, 'bar' | 'selectBar'>) {
   return (
     <div className="mc-chips">
       {[0, 1, 2, 3].map((i) => (
@@ -52,7 +52,20 @@ function Listen({
     </button>
   );
 }
-export function Melody(props: Editor) {
+type NoteEditor = Pick<
+  Editor,
+  | 'song'
+  | 'part'
+  | 'edit'
+  | 'bar'
+  | 'free'
+  | 'selectBar'
+  | 'play'
+  | 'playing'
+  | 'offset'
+  | 'transport'
+>;
+export function Melody(props: NoteEditor) {
   const { part, edit, bar, free, selectBar, play, playing, offset, transport } = props;
   const [detail, setDetail] = useState(!isSimple(part)),
     [selected, setSelected] = useState(0);
@@ -92,7 +105,7 @@ export function Melody(props: Editor) {
         </p>
       )}
       {!simple && <BarPicker {...props} />}
-      <div className="mc-scroll">
+      <GridScroll fine={!simple}>
         <div
           className={'mc-grid ' + (simple ? 'simple' : 'fine')}
           role="group"
@@ -157,7 +170,7 @@ export function Melody(props: Editor) {
             </div>
           ))}
         </div>
-      </div>
+      </GridScroll>
       {simple ? (
         <>
           <div className="mc-line">
@@ -354,35 +367,7 @@ export function Backing(props: Editor) {
         <summary>마디별 드럼과 코드 편집</summary>
         <small>쿵은 킥, 짝은 스네어, 칫은 하이햇 소리예요. 왼쪽 이름을 눌러 들어보세요.</small>
         <BarPicker {...props} />
-        <div className="mc-scroll">
-          <div className="mc-grid fine drum">
-            <span />
-            {Array.from({ length: 16 }, (_, i) => (
-              <span key={i}>{i % 4 === 0 ? i / 4 + 1 : '·'}</span>
-            ))}
-            {ids.map((id) => (
-              <div key={id} className="mc-row">
-                <button className="mc-key" onClick={() => transport.preview(id)}>
-                  {drumNames[id]}
-                </button>
-                {part.drums[id].slice(bar * 16, bar * 16 + 16).map((on, i) => (
-                  <button
-                    key={i}
-                    className={'mc-cell ' + (transport.step === offset + bar * 16 + i ? 'now' : '')}
-                    aria-pressed={on}
-                    aria-label={drumNames[id] + ' ' + (i + 1) + '칸'}
-                    onClick={() => {
-                      edit((p) => (p.drums[id][bar * 16 + i] = !on));
-                      if (!on) transport.preview(id);
-                    }}
-                  >
-                    {on && <i />}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
+        <DrumGrid {...props} />
         <div className="mc-line">
           <label>
             {bar + 1}마디 코드{' '}
@@ -423,6 +408,66 @@ export function Backing(props: Editor) {
           이 리듬을 네 마디에 복사
         </button>
       </details>
+    </>
+  );
+}
+
+export function DrumGrid({
+  part,
+  bar,
+  offset,
+  edit,
+  transport,
+}: Pick<Editor, 'part' | 'bar' | 'offset' | 'edit' | 'transport'>) {
+  const ids = Object.keys(drumNames) as DrumId[];
+  return (
+    <GridScroll fine>
+      <div className="mc-grid fine drum">
+        <span />
+        {Array.from({ length: 16 }, (_, i) => (
+          <span key={i}>{i % 4 === 0 ? i / 4 + 1 : '·'}</span>
+        ))}
+        {ids.map((id) => (
+          <div key={id} className="mc-row">
+            <button className="mc-key" onClick={() => transport.preview(id)}>
+              {drumNames[id]}
+            </button>
+            {part.drums[id].slice(bar * 16, bar * 16 + 16).map((on, i) => (
+              <button
+                key={i}
+                className={'mc-cell ' + (transport.step === offset + bar * 16 + i ? 'now' : '')}
+                aria-pressed={on}
+                aria-label={drumNames[id] + ' ' + (i + 1) + '칸'}
+                onClick={() => {
+                  edit((p) => (p.drums[id][bar * 16 + i] = !on));
+                  if (!on) transport.preview(id);
+                }}
+              >
+                {on && <i />}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </GridScroll>
+  );
+}
+
+function GridScroll({ children, fine }: { children: ReactNode; fine: boolean }) {
+  const grid = useRef<HTMLDivElement>(null);
+  return (
+    <>
+      {fine && (
+        <div className="mc-grid-jump">
+          <button onClick={() => grid.current?.scrollTo({ left: 0 })}>← 1–8칸</button>
+          <button onClick={() => grid.current?.scrollTo({ left: grid.current.scrollWidth })}>
+            9–16칸 →
+          </button>
+        </div>
+      )}
+      <div ref={grid} className="mc-scroll">
+        {children}
+      </div>
     </>
   );
 }

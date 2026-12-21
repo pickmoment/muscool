@@ -2,8 +2,15 @@ import { parseRhythmHistory, parseRhythmProfile } from '../music/rhythmPractice'
 import type { RhythmProfile, RhythmSummary } from '../music/rhythmPractice';
 import { parseSong } from '../music/song';
 import type { Song } from '../music/song';
-export type Work = { song: Song; versions: Song[]; stage: number; part: number; free: boolean };
-export type Progress = { lessons: string[]; dailyDates: string[] };
+export type Work = {
+  course?: Record<string, { bar: number; heard: boolean }>;
+  song: Song;
+  versions: Song[];
+  stage: number;
+  part: number;
+  free: boolean;
+};
+export type Progress = { checked?: string[]; lessons: string[]; dailyDates: string[] };
 let database: Promise<IDBDatabase> | undefined;
 function open() {
   if (!database)
@@ -71,6 +78,9 @@ export const storage = {
     if (!value || !Array.isArray(value.lessons) || !Array.isArray(value.dailyDates))
       return { lessons: [], dailyDates: [] };
     return {
+      checked: Array.isArray(value.checked)
+        ? value.checked.filter((s: unknown) => typeof s === 'string')
+        : [],
       lessons: value.lessons.filter((s: unknown) => typeof s === 'string'),
       dailyDates: value.dailyDates.filter((s: unknown) => typeof s === 'string'),
     };

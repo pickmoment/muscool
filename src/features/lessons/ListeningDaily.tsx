@@ -135,7 +135,6 @@ export default function ListeningDaily({
         </section>
         <aside>
           <div className="mission-card">
-            <span className="section-kicker">YOUR SMALL HABIT</span>
             <h3>{completed ? '오늘도 귀가\n한 뼘 자랐어요.' : '잘 듣는 것도\n연습이 되니까.'}</h3>
             <p>
               지금까지 <strong>{dates.length}일</strong> 동안

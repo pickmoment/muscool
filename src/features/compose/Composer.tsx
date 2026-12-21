@@ -84,7 +84,16 @@ export default function Composer({ work, save, status, transport, notify }: Prop
   };
   const update = (patch: Partial<Work>) => {
     transport.stop();
-    save({ ...work, ...patch, song: patch.song ?? { ...work.song, updatedAt: Date.now() } });
+    const course = work.course;
+    const final = course?.['complete-piece'];
+    save({
+      ...work,
+      ...patch,
+      ...(patch.song && final?.heard
+        ? { course: { ...course, 'complete-piece': { ...final, heard: false } } }
+        : {}),
+      song: patch.song ?? { ...work.song, updatedAt: Date.now() },
+    });
   };
   const change = (next: Song, part = idx) => {
     setPast([...past.slice(-39), { song, part: idx }]);

@@ -17,8 +17,7 @@ export const productionLessons: LessonContent[] = [
     misconception:
       '악기를 바꾸었다고 멜로디의 음 순서까지 바뀐 것은 아니에요. 바뀐 요소와 유지된 요소를 나누어 들어요.',
     question: '높은 배음과 긴 여운의 벨 음색은?',
-    choices: ['A · 부드러운 소리', 'B · 벨'],
-    answer: 1,
+    target: 'b',
     explanation: 'B는 벨 합성이에요. 같은 도·미·솔·미를 같은 위치에 연주하지만 소리의 결이 달라요.',
     exercise: {
       parameter: '멜로디 음색',
@@ -48,8 +47,7 @@ export const productionLessons: LessonContent[] = [
     misconception:
       '모든 파트가 늘 같은 크기로 주목받아야 하는 것은 아니에요. 중심을 정하고 나머지 소리를 조절할 수 있어요.',
     question: '반주 위에 따라 부를 선율이 더해진 것은?',
-    choices: ['A · 반주만', 'B · 멜로디도 추가'],
-    answer: 1,
+    target: 'b',
     explanation: 'B에는 높은 음역의 선율이 더해져요. 반주의 위치와 코드 순서는 같아요.',
     exercise: {
       parameter: '멜로디 파트',
@@ -80,8 +78,7 @@ export const productionLessons: LessonContent[] = [
     misconception:
       '멜로디가 묻히면 무조건 멜로디 음량부터 올려야 하는 것은 아니에요. 서로 차지하는 공간을 먼저 확인해요.',
     question: '드럼 음량과 하이햇 개수를 함께 줄인 것은?',
-    choices: ['A · 촘촘하고 큰 드럼', 'B · 덜고 낮춘 드럼'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B는 하이햇을 16개에서 8개로 줄이고 드럼 음량도 낮췄어요. 두 요소를 구별해서 실험하면 각각의 효과를 알 수 있어요.',
     exercise: {
@@ -113,8 +110,7 @@ export const productionLessons: LessonContent[] = [
     misconception:
       'C와 도로 끝내야만 완성된 곡인 것은 아니에요. 열린 끝맺음도 선택할 수 있어요. 이번 문제는 예시의 실제 변화를 확인해요.',
     question: '마지막 코드가 C이고 끝음이 도인 것은?',
-    choices: ['A · G와 레', 'B · C와 도'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B는 마지막 마디의 코드와 마지막 선율음을 함께 바꿨어요. 어느 쪽이 더 좋은지는 내 의도와 취향으로 선택해요.',
     exercise: {

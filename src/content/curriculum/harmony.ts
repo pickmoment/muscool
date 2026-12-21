@@ -17,8 +17,7 @@ export const harmonyLessons: LessonContent[] = [
     misconception:
       '코드는 아무 음이나 많이 누르는 것과 같지 않아요. 어떤 음을 함께 쓰고 어떻게 이어갈지가 관계를 만들어요.',
     question: '낮은 도·미·솔의 반주가 함께 더해진 것은?',
-    choices: ['A · 도 선율만', 'B · C 반주 추가'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B에는 높은 도 아래 낮은 도·미·솔이 동시에 나와요. 선율을 바꾸지 않고 반주의 층을 더했어요.',
     exercise: {
@@ -50,8 +49,7 @@ export const harmonyLessons: LessonContent[] = [
     misconception:
       '장화음은 항상 기쁘고 단화음은 항상 슬프다는 공식은 없어요. 먼저 어떤 구성음이 다른지 들어요.',
     question: '가운데 음이 미♭으로 내려간 화음은?',
-    choices: ['A · C', 'B · Cm'],
-    answer: 1,
+    target: 'b',
     explanation: 'B는 도·미♭·솔이에요. 바탕음 도와 위의 솔은 그대로예요.',
     exercise: {
       parameter: '첫 마디 화음',
@@ -82,8 +80,7 @@ export const harmonyLessons: LessonContent[] = [
     misconception:
       '코드를 많이 바꿔야 곡이 풍부해지는 것은 아니에요. 한 코드 위에서도 리듬과 멜로디로 변화를 만들 수 있어요.',
     question: '둘째·넷째 마디에서 G로 바뀌는 것은?',
-    choices: ['A · C–C–C–C', 'B · C–G–C–G'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B는 두 마디마다 C와 G가 주고받아요. 베이스와 드럼은 꺼 두어 화음 이동에 집중해요.',
     exercise: {
@@ -115,8 +112,7 @@ export const harmonyLessons: LessonContent[] = [
     misconception:
       '베이스가 항상 코드의 바탕음만 연주해야 하는 것은 아니에요. 지금은 관계를 익히기 위해 단순한 자동 패턴을 사용해요.',
     question: '화음 아래에 낮은 베이스가 더해진 것은?',
-    choices: ['A · 코드만', 'B · 코드 + 베이스'],
-    answer: 1,
+    target: 'b',
     explanation: 'B는 C에서 낮은 도, G에서 낮은 솔이 나와요. 코드의 순서와 음량은 같아요.',
     exercise: {
       parameter: '자동 베이스',

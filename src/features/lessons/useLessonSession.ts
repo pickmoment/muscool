@@ -3,21 +3,19 @@ import type { Transport } from '../../audio/useTransport';
 import type { Lesson } from '../../content/lessons';
 import { lessonExample, lessonRange } from '../../content/examples';
 import type { ExampleVariant } from '../../content/examples';
+import type { Score } from '../../audio/score';
+import type { PlaybackRange } from '../../audio/engine';
+import { challenge } from '../../content/workshop';
 
-export function useLessonSession(
-  lesson: Lesson,
-  transport: Transport,
-  onComplete: (id: string) => void,
-) {
+export function useLessonSession(lesson: Lesson, transport: Transport, onCheck: () => void) {
   const [answer, setAnswer] = useState<number | null>(null);
   const [heard, setHeard] = useState<ExampleVariant[]>([]);
-  const [setting, setSetting] = useState<ExampleVariant>('a');
-  const [experimentHeard, setExperimentHeard] = useState(false);
+  const [clips] = useState(() => challenge(lesson, Math.random() < 0.5));
+  const [listened, setListened] = useState<number[]>([]);
   const [playing, setPlaying] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const generation = useRef(0),
-    active = useRef(false),
-    recorded = useRef(false);
+    active = useRef(false);
   const { start, stop } = transport;
   const cancel = useCallback(() => {
     generation.current++;
@@ -55,8 +53,7 @@ export function useLessonSession(
       setPlaying(null);
     }
   }, [transport.playing]);
-  const play = async (variant: ExampleVariant, experiment = false) => {
-    const id = `${experiment ? 'experiment' : 'example'}-${variant}`;
+  const play = async (id: string, score: Score, range: PlaybackRange, onEnd: () => void) => {
     if (active.current && playing === id) {
       cancel();
       return;
@@ -66,13 +63,11 @@ export function useLessonSession(
     active.current = true;
     setPlaying(id);
     setMessage('');
-    const started = await start(lessonExample(lesson.id, variant), lessonRange(lesson), () => {
+    const started = await start(score, range, () => {
       if (generation.current !== token || !active.current || document.hidden) return;
       active.current = false;
       setPlaying(null);
-      if (experiment) {
-        setExperimentHeard(true);
-      } else setHeard((previous) => [...new Set([...previous, variant])]);
+      onEnd();
     });
     if (!started && token === generation.current) {
       active.current = false;
@@ -80,41 +75,30 @@ export function useLessonSession(
       setMessage('소리를 시작하지 못했어요. 듣기 버튼을 다시 눌러주세요.');
     }
   };
-  const change = (next: ExampleVariant) => {
-    cancel();
-    setMessage('');
-    setSetting(next);
-  };
-  const correct = answer === lesson.answer;
-  const canComplete = heard.length === 2 || experimentHeard;
-  const finish = () => {
-    if (!canComplete || recorded.current) return;
-    cancel();
-    recorded.current = true;
-    onComplete(lesson.id);
-  };
+  const correct = answer !== null && clips[answer].correct;
   return {
     answer,
     heard,
-    setting,
-    experimentHeard,
     playing,
     message,
     correct,
-    canComplete,
+    clips,
+    listened,
+    cancel,
     play,
-    change,
-    finish,
-    choose: (index: number) => {
-      if (
-        heard.length < 2 ||
-        active.current ||
-        correct ||
-        index < 0 ||
-        index >= lesson.choices.length
-      )
-        return;
-      setAnswer(index);
+    example: (variant: ExampleVariant) =>
+      play('example-' + variant, lessonExample(lesson.id, variant), lessonRange(lesson), () => {
+        setHeard((previous) => [...new Set([...previous, variant])]);
+      }),
+    listen: (i: number) =>
+      play('quiz-' + i, clips[i].project, lessonRange(lesson), () => {
+        setListened((previous) => [...new Set([...previous, i])]);
+      }),
+    choose: (i: number) => {
+      if (listened.length < 2 || active.current || correct) return;
+      setAnswer(i);
+      if (clips[i].correct) onCheck();
+      else setListened([]);
     },
   };
 }

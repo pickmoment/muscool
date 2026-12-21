@@ -6,7 +6,13 @@ import { repeatPhrase } from '../../music/song';
 import { Modal } from '../../shared/Modal';
 import type { Editor } from './Composer';
 
-export default function Hum({ simple, song, bar, edit, transport }: Editor & { simple: boolean }) {
+export default function Hum({
+  simple,
+  song,
+  bar,
+  edit,
+  transport,
+}: Pick<Editor, 'song' | 'bar' | 'edit' | 'transport'> & { simple: boolean }) {
   const [open, setOpen] = useState(false),
     [beat, setBeat] = useState(-3),
     [result, setResult] = useState<(number | null)[] | null>(null),

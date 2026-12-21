@@ -17,8 +17,7 @@ export const melodyLessons: LessonContent[] = [
     misconception:
       '높은 음이 더 크거나 좋은 소리라는 뜻은 아니에요. 음의 높이와 음량은 서로 다른 요소예요.',
     question: '시간이 지날수록 음이 높아지는 것은?',
-    choices: ['A · 올라가는 선율', 'B · 내려가는 선율'],
-    answer: 0,
+    target: 'a',
     explanation: 'A는 도 → 미 → 솔 → 높은 도예요. B는 그 반대 순서로 내려와요.',
     exercise: {
       parameter: '음의 순서',
@@ -49,8 +48,7 @@ export const melodyLessons: LessonContent[] = [
     misconception:
       '큰 도약이 늘 더 인상적이거나 좋은 것은 아니에요. 따라 부르기 쉬운 움직임 속에 한 번의 도약만 써도 대비가 생겨요.',
     question: '음 높이의 이동 폭이 더 큰 것은?',
-    choices: ['A · 도·레·미·레', 'B · 도·솔·도·높은 도'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B에는 도–솔, 낮은 도–높은 도 같은 큰 이동이 있어요. A는 도·레·미 안에서 이웃한 음으로 움직여요.',
     exercise: {
@@ -81,8 +79,7 @@ export const melodyLessons: LessonContent[] = [
     misconception:
       '반복은 아이디어가 부족하다는 뜻이 아니에요. 반복되는 재료를 언제 유지하고 언제 바꿀지 선택하는 것도 작곡이에요.',
     question: '두 번째 마디의 끝음이 달라지는 것은?',
-    choices: ['A · 그대로 반복', 'B · 끝음 바꾸기'],
-    answer: 1,
+    target: 'b',
     explanation: 'B의 두 번째 마디만 미 대신 라로 끝나요. 나머지 음과 리듬은 같아요.',
     exercise: {
       parameter: '두 번째 마디 끝음',
@@ -113,8 +110,7 @@ export const melodyLessons: LessonContent[] = [
     misconception:
       '모든 곡이 도로 끝나야 하는 것은 아니에요. 이 수업은 도를 중심으로 만든 한 가지 예시예요.',
     question: '이 예시에서 중심음인 도로 끝나는 것은?',
-    choices: ['A · 레로 끝내기', 'B · 도로 끝내기'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B만 마지막 음이 도예요. 안정감의 선호를 채점하는 것이 아니라 실제 끝음을 확인한 거예요.',
     exercise: {

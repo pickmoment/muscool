@@ -12,7 +12,7 @@ export const lessonUnits: LessonUnit[] = [
     category: 'rhythm',
     title: '박과 리듬 기초',
     description: '박 · 빠르기 · 분할 · 쉼',
-    connection: '시간의 눈금을 익힌 뒤 다음 단원에서 리듬 파트를 조합해요.',
+    connection: '한 마디에 내 박자를 찍어보세요. 다음 단원에서 네 마디 드럼으로 키워요.',
     lessons: rhythmBasics,
   },
   {
@@ -28,7 +28,7 @@ export const lessonUnits: LessonUnit[] = [
     category: 'melody',
     title: '멜로디 만들기',
     description: '윤곽 · 이동 폭 · 동기 · 끝맺음',
-    connection: '짧은 선율의 반복과 끝맺음을 익히고 반주가 더하는 층을 들어요.',
+    connection: '드럼 위에 내 선율을 더해요. 다음 단원에서는 끝음과 어울리는 코드를 찾아요.',
     lessons: melodyLessons,
   },
   {
@@ -36,7 +36,7 @@ export const lessonUnits: LessonUnit[] = [
     category: 'harmony',
     title: '화음과 베이스',
     description: '구성음 · 장단화음 · 코드 진행 · 베이스',
-    connection: '리듬·선율·반주를 재료로 삼아 두 마디와 두 구간의 관계를 만들어요.',
+    connection: '내 가락에 코드와 베이스를 더해요. 다음 단원에서 이 네 마디로 두 구간을 만들어요.',
     lessons: harmonyLessons,
   },
   {
@@ -52,7 +52,7 @@ export const lessonUnits: LessonUnit[] = [
     category: 'production',
     title: '내 음악 완성하기',
     description: '음색 · 역할 · 밀도와 음량 · 8마디 완성',
-    connection: '마지막 예시를 만들기로 가져가 내 선택으로 바꾸고 이름을 붙여 저장해요.',
+    connection: '이어 만든 곡을 처음부터 끝까지 듣고 이름을 붙여 내 음악에 보관해요.',
     lessons: productionLessons,
   },
 ];

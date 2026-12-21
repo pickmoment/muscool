@@ -71,7 +71,6 @@ export default function MelodyPractice({
     <div className="melody-practice">
       <section className="melody-intro">
         <div>
-          <span className="section-kicker">LISTEN TO THE SHAPE</span>
           <h2>
             {kind === 'pitch'
               ? '두 음 사이의 높낮이를 느껴봐요.'
@@ -137,9 +136,6 @@ export default function MelodyPractice({
           ) : (
             <>
               <header className="melody-question-header">
-                <span className="section-kicker">
-                  {kind === 'pitch' ? 'HEAR THE DIFFERENCE' : 'FOLLOW THE CONTOUR'}
-                </span>
                 <span>{index + 1} / 5</span>
               </header>
               <div
@@ -235,7 +231,6 @@ export default function MelodyPractice({
           )}
         </section>
         <aside className="melody-guide card" aria-label="멜로디 듣기 도움말">
-          <span className="section-kicker">A LITTLE LISTENING TIP</span>
           <h3>
             {kind === 'pitch'
               ? '높낮이는 소리가\n움직이는 방향이에요.'

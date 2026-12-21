@@ -16,9 +16,8 @@ export const rhythmMaking: LessonContent[] = [
     ],
     misconception:
       '스네어는 반드시 2·4박이어야 하는 규칙은 아니에요. 먼저 흔한 배치를 익히고 다른 위치와 비교해보세요.',
-    question: 'B에서 스네어가 나오는 박은?',
-    choices: ['첫 번째와 세 번째', '두 번째와 네 번째'],
-    answer: 1,
+    question: '2·4박에 스네어가 더해진 것은?',
+    target: 'b',
     explanation: 'B의 스네어는 2·4박이에요. 킥이 나오는 1·3박과 번갈아 주고받아요.',
     exercise: {
       parameter: '스네어 배치',
@@ -49,8 +48,7 @@ export const rhythmMaking: LessonContent[] = [
     misconception:
       '아무 소리나 불규칙하게 놓는 것이 당김음은 아니에요. 유지되는 박과 대비되는 위치가 있어야 변화를 느끼기 쉬워요.',
     question: '두 번째 킥이 3박보다 먼저 나오는 예시는?',
-    choices: ['A · 3박에 킥', 'B · 반 박 앞에 킥'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B는 세 번째 박의 킥을 9번째 칸에서 7번째 칸으로 옮겼어요. 하이햇과 템포는 그대로예요.',
     exercise: {
@@ -82,8 +80,7 @@ export const rhythmMaking: LessonContent[] = [
     misconception:
       '변화를 주려면 새 리듬을 전부 만들어야 하는 것은 아니에요. 원래 패턴과의 관계가 들리는 변화부터 시작해요.',
     question: '두 번째 마디 끝에 킥이 하나 더 있는 것은?',
-    choices: ['A · 같은 패턴 반복', 'B · 끝에서 변형'],
-    answer: 1,
+    target: 'b',
     explanation:
       'B만 두 번째 마디의 15번째 칸에 킥이 추가돼요. 앞부분이 같아서 끝의 변화가 비교돼요.',
     exercise: {
@@ -115,8 +112,7 @@ export const rhythmMaking: LessonContent[] = [
     misconception:
       '세 파트가 모두 바빠야 풍성한 것은 아니에요. 서로 비워주는 위치가 있어도 리듬은 또렷해질 수 있어요.',
     question: '박 사이의 작은 간격을 하이햇으로 채운 것은?',
-    choices: ['A · 킥과 스네어', 'B · 하이햇도 추가'],
-    answer: 1,
+    target: 'b',
     explanation: 'B에만 하이햇이 있어요. 킥과 스네어의 위치는 바꾸지 않았어요.',
     exercise: {
       parameter: '리듬 파트',

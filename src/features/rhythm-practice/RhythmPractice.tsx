@@ -87,7 +87,6 @@ export default function RhythmPractice({
     <>
       <section className="rhythm-intro">
         <div>
-          <span className="eyebrow dark">FEEL THE PULSE, MAKE IT YOURS</span>
           <h2>
             {kind === 'pulse' ? (
               <>
@@ -115,20 +114,12 @@ export default function RhythmPractice({
           <span />
           <span />
           <Hand size={48} strokeWidth={1.4} />
-          <i>LISTEN. TAP. FEEL.</i>
         </div>
       </section>
       <div className="rhythm-workspace">
         <section className="rhythm-practice card" aria-labelledby="rhythm-practice-title">
           <header>
             <div>
-              <span className="section-kicker">
-                {calibrating
-                  ? 'FIND YOUR INPUT TIMING'
-                  : kind === 'pulse'
-                    ? '16 BEATS, ONE STEADY PULSE'
-                    : 'LISTEN, REMEMBER, REPRODUCE'}
-              </span>
               <h2 id="rhythm-practice-title" tabIndex={-1}>
                 {calibrating
                   ? '내 입력 시점 보정하기'
@@ -242,8 +233,8 @@ export default function RhythmPractice({
                         ? '잠시만요'
                         : '준비 4박'
                   : profile.input === 'keyboard'
-                    ? 'SPACE TO TAP'
-                    : 'TAP TO FEEL'}
+                    ? '스페이스바로 두드리기'
+                    : '화면을 두드려보세요'}
               </small>
             </div>
             <div className="rhythm-beat-dots" aria-hidden="true">
@@ -363,7 +354,6 @@ export default function RhythmPractice({
         </section>
         <aside className="rhythm-aside">
           <div className="rhythm-tip">
-            <span className="section-kicker">SMALL STEPS, STEADY HANDS</span>
             <h3>
               정확함보다 먼저,
               <br />
@@ -448,7 +438,6 @@ export default function RhythmPractice({
           className="rhythm-calibration-result card"
           aria-labelledby="calibration-result-title"
         >
-          <span className="section-kicker">YOUR INPUT TIMING</span>
           <h2 id="calibration-result-title" tabIndex={-1}>
             {calibration.reliable
               ? '일정한 입력 시점을 찾았어요.'
