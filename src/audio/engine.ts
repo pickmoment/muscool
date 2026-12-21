@@ -1,7 +1,8 @@
-import { playbackFrame, playbackLength } from '../music/arrangement';
-import { CHORDS, backingNotes } from '../music/chords';
+import { sounds, scoreLength } from './score';
+import type { Score } from './score';
+import { CHORDS } from '../music/chords';
 import type { ChordId, ChordPreview } from '../music/chords';
-import type { DrumId, Instrument, Project } from '../music/model';
+import type { DrumId, Instrument } from '../music/model';
 
 export type PlaybackRange = { start: number; end: number; loop?: boolean; arrangement?: boolean };
 
@@ -86,53 +87,57 @@ export function note(
   const osc = context.createOscillator();
   osc.type = instrument === 'pluck' ? 'triangle' : 'sine';
   osc.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-  const release = instrument === 'bell' ? 0.8 : duration;
-  osc.connect(envelope(context, out, time, volume * 0.3, release));
+  const release = Math.max(0.08, duration);
+  const gain = context.createGain();
+  const peak = volume * (instrument === 'pluck' ? 0.24 : 0.29);
+  gain.gain.setValueAtTime(0, time);
+  gain.gain.linearRampToValueAtTime(peak, time + 0.009);
+  gain.gain.exponentialRampToValueAtTime(
+    Math.max(0.0001, peak * (instrument === 'pluck' ? 0.035 : 0.18)),
+    time + release * 0.77,
+  );
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + release + 0.045);
+  gain.connect(out);
+  osc.connect(gain);
   osc.start(time);
-  osc.stop(time + release + 0.03);
-  if (instrument === 'bell') {
+  osc.stop(time + release + 0.06);
+  if (instrument !== 'pluck') {
     const overtone = context.createOscillator();
-    overtone.frequency.value = osc.frequency.value * 3;
-    overtone.connect(envelope(context, out, time, volume * 0.06, 0.3));
+    overtone.frequency.value = osc.frequency.value * (instrument === 'bell' ? 3.01 : 2);
+    overtone.connect(
+      envelope(
+        context,
+        out,
+        time,
+        volume * (instrument === 'bell' ? 0.1 : 0.038),
+        Math.min(0.42, release),
+      ),
+    );
     overtone.start(time);
-    overtone.stop(time + 0.33);
+    overtone.stop(time + Math.min(0.42, release) + 0.03);
   }
 }
 function scheduleStep(
   context: Context,
   out: AudioNode,
-  project: Project,
+  project: Score,
   step: number,
   time: number,
   arranged = false,
 ) {
-  const frame = playbackFrame(project, step, arranged);
-  if (!frame) return;
-  project = { ...project, ...frame.section };
-  step = frame.step;
-  (['kick', 'snare', 'hat'] as DrumId[]).forEach((id) => {
-    if (project.drums[id][step]) drum(context, out, id, time, project.volumes.drums);
-  });
-  const backing = backingNotes(project.harmony, step);
-  if (backing) {
-    const beat = 60 / project.bpm;
-    backing.chord.forEach((midi) =>
-      note(context, out, midi, time, project.volumes.chords * 0.45, 'soft', beat * 1.7),
-    );
-    if (backing.bass !== null)
-      note(context, out, backing.bass, time, project.volumes.bass * 0.7, 'pluck', beat * 1.2);
+  for (const sound of sounds(project, step, arranged)) {
+    if (sound.drum) drum(context, out, sound.drum, time, sound.volume);
+    else
+      note(
+        context,
+        out,
+        sound.midi,
+        time,
+        sound.volume,
+        sound.instrument,
+        (sound.duration * 15) / project.bpm,
+      );
   }
-  const midi = project.melody[step];
-  if (midi !== null)
-    note(
-      context,
-      out,
-      midi,
-      time,
-      project.volumes.melody,
-      project.instrument,
-      (60 / project.bpm) * 0.7,
-    );
 }
 export class AudioEngine {
   private context?: AudioContext;
@@ -148,7 +153,7 @@ export class AudioEngine {
     return this.context;
   }
   async play(
-    getProject: () => Project,
+    getProject: () => Score,
     onStep: (step: number) => void,
     range?: PlaybackRange,
     onEnded?: (completed: boolean) => void,
@@ -161,7 +166,7 @@ export class AudioEngine {
     out.gain.value = 0.8;
     out.connect(context.destination);
     this.output = out;
-    const end = range?.end ?? playbackLength(getProject(), range?.arrangement);
+    const end = range?.end ?? scoreLength(getProject(), range?.arrangement);
     let step = range?.start ?? 0;
     let time = context.currentTime + 0.05;
     let endsAt: number | undefined;
@@ -254,8 +259,8 @@ export class AudioEngine {
     void this.context?.close();
   }
 }
-export async function renderWav(project: Project, arranged = false) {
-  const length = playbackLength(project, arranged);
+export async function renderWav(project: Score, arranged = false) {
+  const length = scoreLength(project, arranged);
   const duration = (length * 60) / project.bpm / 4 + 1;
   const context = new OfflineAudioContext(2, Math.ceil(44100 * duration), 44100);
   const master = context.createGain();

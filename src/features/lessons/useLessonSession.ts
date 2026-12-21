@@ -71,7 +71,7 @@ export function useLessonSession(
       active.current = false;
       setPlaying(null);
       if (experiment) {
-        if (variant === 'b') setExperimentHeard(true);
+        setExperimentHeard(true);
       } else setHeard((previous) => [...new Set([...previous, variant])]);
     });
     if (!started && token === generation.current) {
@@ -86,7 +86,7 @@ export function useLessonSession(
     setSetting(next);
   };
   const correct = answer === lesson.answer;
-  const canComplete = heard.length === 2 && correct && setting === 'b' && experimentHeard;
+  const canComplete = heard.length === 2 || experimentHeard;
   const finish = () => {
     if (!canComplete || recorded.current) return;
     cancel();

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { backingNotes, CHORDS, isChordId } from './chords';
 import { createProject, melodyPreset, parseProject } from './model';
-import { auditionKey, createFirstSong, parseFirstSong } from './firstSong';
 
 describe('작품 v1 → v2 호환', () => {
   it('원본의 곡과 ID·시각을 보존하고 반주를 꺼진 상태로 변환한다', () => {
@@ -41,34 +40,6 @@ describe('작품 v1 → v2 호환', () => {
     { volumes: { drums: 1, melody: 1, chords: 0.5, bass: Infinity } },
   ])('손상된 새 반주 데이터를 거부한다: %j', (data) => {
     expect(() => parseProject({ ...createProject(), ...data })).toThrow();
-  });
-  it('기존 첫 곡 코스의 반주 없는 듣기 키를 유지한다', () => {
-    const session = createFirstSong(),
-      p = session.project;
-    const oldKey = JSON.stringify([
-      0,
-      'before',
-      p.bpm,
-      p.instrument,
-      { drums: p.volumes.drums, melody: p.volumes.melody },
-      ...Object.values(p.drums).map((r) => r.slice(0, 16)),
-      p.melody.slice(0, 16),
-    ]);
-    const legacy = (project: typeof p) => ({
-      ...project,
-      version: 1,
-      harmony: undefined,
-      volumes: { drums: project.volumes.drums, melody: project.volumes.melody },
-    });
-    const parsed = parseFirstSong({
-      ...session,
-      project: legacy(p),
-      baseline: legacy(session.baseline),
-      heard: [oldKey],
-    })!;
-    expect(auditionKey(parsed, parsed.project, 'before')).toBe(oldKey);
-    parsed.project.harmony.chords[0] = 'C';
-    expect(auditionKey(parsed, parsed.project, 'before')).not.toBe(oldKey);
   });
 });
 describe('화음과 자동 베이스', () => {

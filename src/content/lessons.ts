@@ -52,7 +52,7 @@ export const lessonUnits: LessonUnit[] = [
     category: 'production',
     title: '내 음악 완성하기',
     description: '음색 · 역할 · 밀도와 음량 · 8마디 완성',
-    connection: '마지막 예시를 편곡 실험실로 가져가 내 선택으로 바꾸고 이름을 붙여 저장해요.',
+    connection: '마지막 예시를 만들기로 가져가 내 선택으로 바꾸고 이름을 붙여 저장해요.',
     lessons: productionLessons,
   },
 ];

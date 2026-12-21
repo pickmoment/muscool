@@ -221,7 +221,7 @@ export function RhythmResult({
         </button>
       </div>
       <p className="rhythm-import-note">
-        <Check size={12} /> 현재 작품은 음악 노트에 보관하고 새 리듬을 열어요.
+        <Check size={12} /> 현재 작품은 내 음악에 보관하고 새 리듬을 열어요.
       </p>
     </section>
   );

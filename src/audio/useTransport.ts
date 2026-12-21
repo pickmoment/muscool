@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Project } from '../music/model';
+import type { Score } from './score';
 import { AudioEngine } from './engine';
 import type { PlaybackRange } from './engine';
-export function useTransport(project: Project, onError: (message: string) => void) {
+export function useTransport(project: Score, onError: (message: string) => void) {
   const engine = useRef(new AudioEngine());
   const projectRef = useRef(project);
   projectRef.current = project;
@@ -14,7 +14,7 @@ export function useTransport(project: Project, onError: (message: string) => voi
     setStep(-1);
   }, []);
   const start = useCallback(
-    async (example?: Project, range?: PlaybackRange, onEnded?: () => void) => {
+    async (example?: Score, range?: PlaybackRange, onEnded?: () => void) => {
       setPlaying(true);
       setStep(-1);
       try {
@@ -39,9 +39,16 @@ export function useTransport(project: Project, onError: (message: string) => voi
     [onError, stop],
   );
   const preview = useCallback(
-    (value: Parameters<AudioEngine['preview']>[0]) => {
+    (
+      value: Parameters<AudioEngine['preview']>[0],
+      instrument?: Parameters<AudioEngine['preview']>[1],
+    ) => {
+      const score = projectRef.current;
       void engine.current
-        .preview(value, projectRef.current.instrument)
+        .preview(
+          value,
+          instrument ?? ('parts' in score ? score.parts[0].instrument : score.instrument),
+        )
         .catch(() => onError('소리를 재생하지 못했어요. 다시 시도해 주세요.'));
     },
     [onError],

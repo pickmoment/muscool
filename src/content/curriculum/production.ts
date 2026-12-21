@@ -122,7 +122,7 @@ export const productionLessons: LessonContent[] = [
       settings: ['G + 레', 'C + 도'],
       task: '여덟 마디의 마지막 코드와 음을 바꾸어 끝맺음을 선택해보세요.',
       steps: [
-        '편곡 실험실에서 A–B를 전체 재생해요.',
+        '곡 구성에서 두 구간을 이어 들어요.',
         'B 마지막 마디의 코드와 끝음을 원하는 대로 바꿔요.',
         '곡에 이름을 붙여 저장하고 WAV나 JSON으로 남겨요.',
       ],

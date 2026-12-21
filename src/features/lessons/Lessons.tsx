@@ -2,6 +2,7 @@ import { ArrowRight, CheckCircle2, Clock3, Headphones } from 'lucide-react';
 import type { Transport } from '../../audio/useTransport';
 import { completedLessonCount, lessons, lessonUnits } from '../../content/lessons';
 import type { Project } from '../../music/model';
+import type { PracticeProps } from './LessonPractice';
 import { LessonDetail } from './LessonDetail';
 import './lessons.css';
 
@@ -11,8 +12,10 @@ export default function Lessons({
   completed,
   onComplete,
   onApply,
+  source,
+  onPractice,
   transport,
-}: {
+}: PracticeProps & {
   activeId: string | null;
   onSelect: (id: string | null) => void;
   completed: string[];
@@ -25,6 +28,8 @@ export default function Lessons({
   if (lesson)
     return (
       <LessonDetail
+        source={source}
+        onPractice={onPractice}
         key={lesson.id}
         lesson={lesson}
         onSelect={onSelect}

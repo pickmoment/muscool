@@ -6,6 +6,8 @@ import type { Lesson } from '../../content/lessons';
 import { lessonExample } from '../../content/examples';
 import type { Project } from '../../music/model';
 import { useLessonSession } from './useLessonSession';
+import { LessonPractice } from './LessonPractice';
+import type { PracticeProps } from './LessonPractice';
 import { ExperimentSummary } from './ExperimentSummary';
 
 export function LessonDetail({
@@ -14,8 +16,10 @@ export function LessonDetail({
   completed,
   onComplete,
   onApply,
+  source,
+  onPractice,
   transport,
-}: {
+}: PracticeProps & {
   lesson: Lesson;
   onSelect: (id: string | null) => void;
   completed: string[];
@@ -38,11 +42,6 @@ export function LessonDetail({
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'start' });
   }, []);
-  const conditions = [
-    { done: session.heard.length === 2, label: 'A·B 끝까지 듣기' },
-    { done: session.correct, label: '확인 문제 풀기' },
-    { done: session.experimentHeard && session.setting === 'b', label: '설정 바꾸고 끝까지 듣기' },
-  ];
   return (
     <div className="lesson-detail expanded-lesson">
       <button className="text-button back-link" onClick={() => onSelect(null)}>
@@ -193,8 +192,8 @@ export function LessonDetail({
           </button>
           <p className="lesson-small-note" role="status">
             {session.experimentHeard
-              ? '변경한 설정을 끝까지 들었어요. 원래 예시와 차이를 비교해보세요.'
-              : '변경할 설정을 선택하고 소리를 끝까지 들어보세요.'}
+              ? '선택한 설정을 들어봤어요. 원래 예시와 차이를 비교해보세요.'
+              : '마음에 드는 설정을 골라 들어보세요.'}
           </p>
           <details className="lesson-transfer">
             <summary>전체 편집기에서 더 실험하는 방법</summary>
@@ -209,14 +208,20 @@ export function LessonDetail({
             <p>{lesson.exercise.reflection}</p>
             <p>처음 예상한 것과 실제 들은 차이를 떠올려보세요. 느낌에는 정답이 없어요.</p>
           </div>
+          <LessonPractice
+            source={source}
+            onPractice={onPractice}
+            lesson={lesson}
+            example={current}
+          />
           <button
             className="primary-button apply-button"
             onClick={() => onApply({ ...current, name: `${lesson.title}에서 시작한 음악` })}
           >
-            이 설정으로 더 만들어보기 <ArrowRight size={17} />
+            예시를 새 곡으로 열기 <ArrowRight size={17} />
           </button>
           <p className="apply-note">
-            현재 작품을 내 음악 노트에 보관한 뒤 이 실험 재료를 열어요.
+            예시로 새 곡을 만들어요. 작업 중인 곡은 내 음악에 남아요.
             <br />이 화면의 실습은 초기화되므로 완료 기록을 남기려면 아래에서 먼저 완료해주세요.
           </p>
         </section>
@@ -226,14 +231,13 @@ export function LessonDetail({
           </p>
         )}
         <div className="lesson-finish">
-          <ul aria-label="이번 수업의 완료 조건">
-            {conditions.map((item) => (
-              <li key={item.label} className={item.done ? 'done' : ''}>
-                {item.done && <Check size={14} />}
-                {item.label}
-              </li>
-            ))}
-          </ul>
+          {!done && (
+            <p>
+              {session.canComplete
+                ? '마음에 드는 소리를 찾았다면 발견을 기록해 보세요.'
+                : '두 예시를 비교하거나 내 설정을 한 번 들으면 기록할 수 있어요.'}
+            </p>
+          )}
           {done ? (
             <p className="lesson-recorded" role="status">
               <Check size={17} /> 완료 기록이 있는 수업이에요. 언제든 다시 실험할 수 있어요.
