@@ -1,0 +1,462 @@
+.st-work {
+  font-size: 14px;
+}
+.st-row,
+.st-work h3,
+.st-curve-title,
+.st-themelabel,
+.st-row > button,
+.st-row > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.st-row {
+  flex-wrap: wrap;
+}
+.st-row > button,
+.st-row > select,
+.st-row > input,
+.st-transport input {
+  border: 1px solid #d9e1d6;
+  background: white;
+  color: #224636;
+  border-radius: 9px;
+  min-height: 36px;
+  padding: 7px 11px;
+  font-size: 13px;
+  font-weight: 560;
+  justify-content: center;
+  max-width: 100%;
+}
+.st-row > button:hover,
+.st-row > button[aria-pressed='true'] {
+  background: #e9f2da;
+}
+.st-row > button.st-dark,
+.st-row > button.st-dark:hover {
+  background: #234e3b;
+  color: white;
+  border-color: #234e3b;
+}
+.st-work h3 {
+  font-size: 16px;
+  letter-spacing: -0.035em;
+}
+.st-work small {
+  font-size: 12px;
+  font-weight: 450;
+  color: #627568;
+}
+.st-transport {
+  margin: 0 0 16px;
+}
+.st-transport b {
+  font-weight: 570;
+  padding: 0 12px 0 3px;
+  font-variant-numeric: tabular-nums;
+}
+.st-transport label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.st-transport input {
+  width: 70px;
+}
+.st-transport .mc-meter-settings {
+  border: none;
+  margin: 0;
+  font-size: 13px;
+}
+.st-transport .mc-meter-settings[open] {
+  width: 100%;
+  order: 2;
+  border-radius: 10px;
+  padding: 12px;
+  background: white;
+}
+.st-transport .mc-meter-settings summary {
+  padding: 6px;
+  cursor: pointer;
+}
+.st-transport .st-mix {
+  margin-left: auto;
+  background: var(--lime);
+  border-color: transparent;
+}
+.st-desk {
+  display: grid;
+  grid-template-columns: 218px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.st-arrange,
+.st-themes,
+.st-inspector {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  min-width: 0;
+  padding: 20px;
+}
+.st-themes {
+  padding: 18px 14px;
+}
+.st-themes h3 {
+  padding-left: 5px;
+}
+.st-themes > small {
+  display: block;
+  line-height: 1.7;
+  margin: 12px 5px;
+}
+.st-shelf {
+  margin-top: 16px;
+  display: grid;
+  gap: 12px;
+  max-height: 625px;
+  overflow-y: auto;
+}
+.st-work [data-color='0'] {
+  --tint: #f8e7ac;
+  --fg: #785622;
+}
+.st-work [data-color='1'] {
+  --tint: #e4f1b9;
+  --fg: #345620;
+}
+.st-work [data-color='2'] {
+  --tint: #c9e8dd;
+  --fg: #21574c;
+}
+.st-work [data-color='3'] {
+  --tint: #ffdabd;
+  --fg: #834625;
+}
+.st-work [data-color='4'] {
+  --tint: #e3dcfa;
+  --fg: #494077;
+}
+.st-shelf section {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--fg);
+}
+.st-themelabel {
+  justify-content: space-between;
+}
+.st-themelabel small {
+  flex: none;
+}
+.st-notes {
+  width: 100%;
+  height: 38px;
+  display: block;
+}
+.st-shelf .st-notes {
+  margin: 10px 0;
+}
+.st-shelf .st-row {
+  gap: 5px;
+}
+.st-shelf button {
+  padding: 4px;
+  min-height: 30px;
+  flex: 1;
+  background: #ffffffa6;
+  border: none;
+}
+.st-flow {
+  overflow-x: auto;
+  padding: 0 3px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #c0ccb7 transparent;
+}
+.st-arrange h3 {
+  margin-bottom: 16px;
+}
+.st-work h3 small,
+.st-curve-title small {
+  margin-left: auto;
+}
+.st-blocks,
+.st-levels {
+  display: flex;
+}
+.st-blocks {
+  position: relative;
+}
+.st-blocks .st-join {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fffef9;
+  border: 1px solid #b9cbb2;
+  box-shadow: 0 2px 4px #2246361a;
+  color: #234e3b;
+}
+.st-blocks .st-join:hover,
+.st-blocks .st-join:focus-visible {
+  background: #234e3b;
+  color: white;
+}
+.st-blocks button:not(.st-join) {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  margin: 3px 4px;
+  background: var(--tint);
+  border-radius: 10px;
+  padding: 10px 12px 12px;
+  color: var(--fg);
+  cursor: grab;
+}
+.st-blocks button[aria-pressed='true'] {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+.st-blocks span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 550;
+}
+.st-blocks b {
+  font-size: 16px;
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin: 4px 0 9px;
+}
+.st-curve-title {
+  font-weight: 650;
+  margin-top: 22px;
+  position: sticky;
+  left: 0;
+  width: fit-content;
+  gap: 8px;
+}
+.st-graph {
+  height: 84px;
+  margin: 40px 0 13px;
+  position: relative;
+  background: repeating-linear-gradient(to bottom, #e5eae0 0 1px, transparent 1px 25%);
+  border-bottom: 1px solid var(--line);
+}
+.st-point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: ns-resize;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+.st-point:active:not(:disabled) {
+  transform: translate(-50%, -50%);
+}
+.st-point:before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  background: #fffffb;
+  border-radius: 50%;
+  border: 3px solid #45774f;
+}
+.st-point:hover:before,
+.st-point:focus:before {
+  background: #c3ee74;
+}
+.st-point b {
+  position: absolute;
+  bottom: 27px;
+  font-size: 12px;
+  color: #2a5d3f;
+}
+.st-levels span {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  color: #647464;
+}
+.st-inspector {
+  margin-top: 16px;
+}
+.st-titlebar {
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.st-row .st-label {
+  flex: 1;
+  min-width: 100px;
+  font-size: 17px;
+  font-weight: 700;
+  border-color: transparent;
+  background: #f5f6f0;
+}
+.st-columns {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  gap: 24px;
+  padding-top: 15px;
+}
+.st-columns > div {
+  min-width: 0;
+}
+.st-columns h3 {
+  margin-bottom: 7px;
+}
+.st-columns .st-row {
+  margin-top: 10px;
+}
+.st-columns .st-row > select {
+  flex: 1;
+  min-width: 120px;
+}
+.st-preview {
+  flex: 1;
+  min-width: 90px;
+  color: #447751;
+}
+.st-columns label {
+  font-size: 12px;
+  gap: 2px;
+}
+@media (max-width: 980px) {
+  .st-desk {
+    grid-template-columns: 100%;
+  }
+  .st-shelf {
+    display: flex;
+    overflow-x: auto;
+  }
+  .st-shelf section {
+    width: 182px;
+    flex: none;
+  }
+  .st-themes {
+    padding: 12px;
+  }
+  .st-themes > small {
+    margin-bottom: 0;
+  }
+  .st-themes .st-notes {
+    height: 22px;
+  }
+}
+
+.st-form {
+  display: grid;
+  gap: 16px;
+  max-height: 65vh;
+  overflow: auto;
+  padding: 4px;
+}
+.st-form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+.st-form select {
+  width: 100%;
+  border: 1px solid #ced9cc;
+  border-radius: 9px;
+  padding: 9px;
+  background: #fff;
+  color: #204632;
+}
+.st-form p {
+  font-size: 13px;
+  color: #546a60;
+  line-height: 1.65;
+}
+.st-form b {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: #204632;
+}
+@media (max-width: 720px) {
+  .st-columns {
+    grid-template-columns: 1fr;
+  }
+  .st-arrange,
+  .st-inspector {
+    padding: 14px;
+  }
+  .st-transport .st-mix {
+    margin-left: 0;
+  }
+  .st-titlebar .st-label {
+    flex: 1 1 100%;
+  }
+  .st-work h3 small,
+  .st-curve-title small {
+    font-size: 11px;
+  }
+  .st-row > button,
+  .st-row > select {
+    padding: 7px 8px;
+  }
+  .st-transport {
+    gap: 6px;
+  }
+  .st-shelf {
+    margin-top: 10px;
+  }
+  .st-work h3 {
+    font-size: 15px;
+  }
+
+  @media (max-width: 520px) {
+    .st-transport .st-mix {
+      display: none;
+    }
+    .st-desk {
+      gap: 10px;
+    }
+    .st-themes {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .st-themes h3 {
+      flex: none;
+      font-size: 13px;
+      flex-direction: column;
+    }
+    .st-shelf {
+      margin: 0;
+      flex: 1;
+      min-width: 0;
+    }
+    .st-shelf section {
+      padding: 8px 10px;
+      width: 158px;
+    }
+    .st-themes > small {
+      display: none;
+    }
+    .st-shelf .st-notes {
+      margin: 5px 0;
+    }
+    .st-blocks button:not(.st-join) {
+      padding: 8px;
+    }
+    .st-arrange h3 {
+      margin-bottom: 8px;
+    }
+    .st-curve-title {
+      margin-top: 12px;
+    }
+  }
+}

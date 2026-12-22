@@ -1,0 +1,117 @@
+.bd-presets,
+.bd-choices {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.bd-presets {
+  margin-bottom: 14px;
+}
+.bd-presets button,
+.bd-choices button,
+.bd-unlock {
+  border: 1px solid #d6dfd3;
+  color: #27513d;
+  font-size: 13px;
+  background: white;
+  border-radius: 18px;
+  min-height: 33px;
+  padding: 6px 12px;
+}
+.bd-presets button[aria-pressed='true'] {
+  color: white;
+  background: #214b39;
+}
+.bd-presets button:enabled:hover,
+.bd-choices button:hover,
+.bd-unlock:hover {
+  border-color: #426443;
+}
+.bass-modal .bd-fields {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bd-density {
+  grid-column: span 2;
+}
+.bd-density span {
+  display: flex;
+  justify-content: space-between;
+}
+.bd-density input {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+}
+.bass-modal .rg-checks label:has(input:disabled) {
+  cursor: default;
+  color: #63716b;
+}
+.bd-choices {
+  margin-top: 12px;
+}
+.bd-choices button {
+  display: flex;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  gap: 2px 9px;
+  flex: 1;
+  flex-wrap: wrap;
+  text-align: left;
+}
+.bd-choices button[aria-pressed='true'] {
+  background: #e4f3be;
+  border-color: #90b46d;
+}
+.bd-choices small {
+  flex-basis: 100%;
+  font-size: 11px;
+}
+.bd-choices span {
+  font-size: 12px;
+}
+.bd-unlock {
+  min-height: 28px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.bd-status {
+  margin: 0 0 7px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #3a6149;
+}
+.bd-status strong {
+  color: #904e17;
+  font-weight: 600;
+}
+.bass-modal .rg-footer select {
+  max-width: 55%;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .bass-modal .bd-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bd-choices,
+  .bd-presets {
+    gap: 5px;
+  }
+  .bd-choices button {
+    min-width: 0;
+    padding: 6px;
+  }
+  .bd-choices b {
+    width: 100%;
+  }
+  .bd-choices span,
+  .bd-choices small {
+    font-size: 11px;
+  }
+  .bd-presets button {
+    font-size: 12px;
+    padding: 5px 9px;
+  }
+}

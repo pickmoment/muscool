@@ -1,0 +1,292 @@
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Play, Square } from 'lucide-react';
+import {
+  applyMeasureCandidate,
+  measureLabel,
+  recommendMeasure,
+  type MeasureCandidate,
+} from '../../music/measure';
+import { makeContext } from '../../music/candidates/context';
+import { compareOrder, isCurrent, ranked, type Engine } from '../../music/candidates/rank';
+import { audition, type Scope } from '../../music/candidates/audition';
+import { drumOrder, partBars } from '../../music/song';
+import { layerMode } from '../../music/texture';
+import { CHORDS } from '../../music/chords';
+import type { Editor } from './Composer';
+import './candidates.css';
+
+type Props = {
+  editor: Editor;
+  element: MeasureCandidate['element'];
+  guided: boolean;
+  filled: boolean;
+  crossSections: boolean;
+};
+
+function loadEngine(load: () => Promise<{ default: Engine; basicDrumCandidates?: Engine }>) {
+  return lazy(async () => {
+    const { default: generate, basicDrumCandidates } = await load();
+    return {
+      default: (props: Props) => (
+        <Choices {...props} generate={generate} presets={basicDrumCandidates} />
+      ),
+    };
+  });
+}
+const engines = {
+  멜로디: loadEngine(() => import('../../music/candidates/melody')),
+  리듬: loadEngine(() => import('../../music/candidates/rhythm')),
+  화음: loadEngine(() => import('../../music/candidates/harmony')),
+  베이스: loadEngine(() => import('../../music/candidates/bass')),
+};
+
+export default function CandidatePanel(props: Props) {
+  if (props.guided) return <Choices {...props} />;
+  const Panel = engines[props.element];
+  return (
+    <Suspense fallback={<p role="status">후보를 준비하고 있어요…</p>}>
+      <Panel key={props.editor.idx + '-' + props.editor.bar} {...props} />
+    </Suspense>
+  );
+}
+
+function Pattern({ item, steps }: { item: MeasureCandidate; steps: number }) {
+  if (item.element === '화음')
+    return (
+      <div className="ideas-tones">
+        {CHORDS[item.chord].tones.map((t) => (
+          <span key={t}>{t}</span>
+        ))}
+      </div>
+    );
+  const points =
+    item.element === '리듬'
+      ? drumOrder.flatMap((d, i) => item.hits[d].map((step) => ({ step, length: 1, midi: i * 5 })))
+      : item.element === '베이스'
+        ? item.bassline.flatMap((midi, step) => (midi === null ? [] : [{ step, length: 1, midi }]))
+        : item.notes;
+  const pitches = points.map((p) => p.midi);
+  const high = item.element === '리듬' ? 10 : Math.max(...pitches);
+  const low = item.element === '리듬' ? 0 : Math.min(...pitches);
+  const dx = 180 / steps;
+  return (
+    <svg
+      className="ideas-pattern"
+      viewBox="0 0 180 30"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {points.map(({ step, midi, length }, i) => (
+        <rect
+          key={i}
+          x={step * dx}
+          y={high === low ? 13 : 3 + (20 * (high - midi)) / (high - low)}
+          rx="1.8"
+          width={Math.max(1, length * dx - 1.5)}
+          height="4"
+          fill="currentColor"
+        />
+      ))}
+    </svg>
+  );
+}
+
+function Choices({
+  editor,
+  element,
+  filled,
+  crossSections,
+  guided,
+  generate,
+  presets,
+}: Props & { generate?: Engine; presets?: Engine }) {
+  const { song, idx, bar, offset, playing, play, part, edit, notify, transport } = editor;
+  const partName = measureLabel(element);
+  const [group, setGroup] = useState('');
+  const [page, setPage] = useState(0);
+  const [sevenths, setSevenths] = useState(false);
+  const [scope, setScope] = useState<Scope>('bar');
+  const context = useMemo(
+    () => makeContext(song, idx, bar, sevenths, crossSections),
+    [song, idx, bar, sevenths, crossSections],
+  );
+  const all = useMemo(() => (generate ? ranked(context, generate) : []), [context, generate]);
+  const groups = [...new Set(all.map((item) => item.group))].sort((a, b) =>
+    a.localeCompare(b, 'ko'),
+  );
+  if (presets) groups.unshift('기본');
+  const current = groups.includes(group) ? group : '';
+  const basic = current === '기본' && !!presets;
+  const list = useMemo(
+    () => (basic ? presets(context) : compareOrder(all, current)),
+    [basic, context, all, current],
+  );
+  const pageSize = basic ? 4 : 3;
+  const pages = Math.max(1, Math.ceil(list.length / pageSize));
+  const activePage = Math.min(page, pages - 1);
+  const startIndex = activePage * pageSize;
+  const cards: MeasureCandidate[] =
+    guided && element !== '베이스'
+      ? recommendMeasure(song, idx, bar, element)
+      : list.slice(startIndex, startIndex + pageSize);
+  const number = offset / context.grid.steps + bar + 1;
+  function choose(name: string, nextPage = 0) {
+    transport.stop();
+    setGroup(name);
+    setPage(nextPage);
+  }
+  const subdued =
+    element === '리듬'
+      ? drumOrder.some((id) => layerMode(part, bar, id) !== 'full')
+      : layerMode(
+          part,
+          bar,
+          element === '화음' ? 'chords' : element === '베이스' ? 'bass' : 'melody',
+        ) === 'off';
+  return (
+    <section
+      id="measure-ideas"
+      tabIndex={-1}
+      className="mc-measure-recommend"
+      aria-label={partName + ' 후보'}
+    >
+      <div className="ideas-heading">
+        <h3>{partName} 후보</h3>
+        {!guided && (
+          <>
+            {element === '화음' && (
+              <label className="mc-check">
+                <input
+                  type="checkbox"
+                  checked={sevenths}
+                  onChange={(e) => {
+                    choose(current);
+                    setSevenths(e.target.checked);
+                  }}
+                />
+                7화음 우선 추천
+              </label>
+            )}
+            <select
+              aria-label="후보 듣기 범위"
+              value={scope}
+              onChange={(e) => {
+                transport.stop();
+                setScope(e.target.value as Scope);
+              }}
+            >
+              <option value="solo">후보만 듣기</option>
+              <option value="bar">이 마디 듣기</option>
+              {(context.prev || context.next) && <option value="around">앞뒤 마디 듣기</option>}
+            </select>
+          </>
+        )}
+      </div>
+      {!guided && (
+        <div className="ideas-tabs" role="group" aria-label={partName + ' 후보 유형'}>
+          {['', ...groups].map((name) => (
+            <button key={name} aria-pressed={current === name} onClick={() => choose(name)}>
+              {name || '추천'}
+            </button>
+          ))}
+        </div>
+      )}
+      {element === '리듬' ? (
+        <small>적용하면 {number}마디의 드럼만 바뀌어요.</small>
+      ) : element === '베이스' && !part.bassline ? (
+        <small>
+          적용하면 이 구간의 자동 베이스를 직접 편집할 음표로 옮기고 {number}마디만 바꿔요.
+        </small>
+      ) : (
+        filled && <small>적용하면 이 마디의 {partName} 소리가 바뀌어요.</small>
+      )}
+      {!guided && (subdued || (part.dropout && bar === partBars(part) - 1)) && (
+        <small>
+          마디별 편성과 마지막 박 쉼에 따라 일부 음이 빠질 수 있어요. 후보만 들으면 모든 음이
+          들려요.
+        </small>
+      )}
+      <div className="mc-measure-candidates" data-presets={basic}>
+        {cards.map((item, i) => {
+          const selected = basic && isCurrent(context, item);
+          const id = (guided ? 'measure-candidate-' : 'compare-idea-') + element + '-' + i;
+          const active = playing === id;
+          const label = active
+            ? '정지'
+            : scope === 'solo'
+              ? '후보 듣기'
+              : scope === 'around'
+                ? '앞뒤 듣기'
+                : '함께 듣기';
+          return (
+            <div
+              className="mc-measure-candidate"
+              key={item.title}
+              data-playing={active}
+              data-selected={selected}
+            >
+              {!guided && (
+                <span className="ideas-group">
+                  {selected ? '현재 패턴' : list[startIndex + i].group}
+                </span>
+              )}
+              <b>{item.title}</b>
+              {!guided && <Pattern item={item} steps={context.grid.steps} />}
+              <small>{item.reason}</small>
+              <div className="mc-line">
+                <button
+                  className="mc-btn"
+                  aria-label={item.title + ' ' + label}
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (active) {
+                      transport.stop();
+                      return;
+                    }
+                    const { draft, start, end } = audition(context, item, scope);
+                    play(id, draft, start, end);
+                  }}
+                >
+                  {active ? <Square size={13} /> : <Play size={13} />}
+                  {label}
+                </button>
+                <button
+                  className="mc-link"
+                  aria-label={item.title + ' 적용'}
+                  disabled={
+                    selected || (item.element === '화음' && item.chord === part.harmony.chords[bar])
+                  }
+                  onClick={() => {
+                    edit((p) => applyMeasureCandidate(p, bar, item, context.grid));
+                    notify(number + '마디에 ' + item.title + ' 적용');
+                  }}
+                >
+                  <Check size={14} /> 적용
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {!guided && pages > 1 && (
+        <div className="ideas-paging">
+          <button
+            className="mc-link"
+            disabled={activePage === 0}
+            onClick={() => choose(current, activePage - 1)}
+          >
+            <ArrowLeft size={14} />
+            이전 후보
+          </button>
+          <small aria-live="polite">
+            {activePage + 1} / {pages}　·　{list.length}개
+          </small>
+          <button className="mc-link" onClick={() => choose(current, (activePage + 1) % pages)}>
+            {activePage + 1 === pages ? '처음 후보' : '다른 후보'}
+            <ArrowRight size={14} />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

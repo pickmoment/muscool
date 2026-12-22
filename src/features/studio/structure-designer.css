@@ -1,0 +1,249 @@
+.modal.structure-designer {
+  max-width: 800px;
+  padding: 20px 24px 0;
+  background: #fffefa;
+  color: #204533;
+  overscroll-behavior: contain;
+}
+.structure-designer h2 {
+  margin: 0 0 6px;
+}
+.sd-content {
+  font-size: 13px;
+  word-break: keep-all;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.sd-content button,
+.sd-content select,
+.sd-content input:not([type='checkbox'], [type='range']) {
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+  font: inherit;
+  background: white;
+  color: #224d3a;
+  border-radius: 8px;
+  border: 1px solid #d6e0d2;
+}
+.sd-content button,
+.sd-summary,
+.sd-actions,
+.sd-target,
+.sd-plan,
+.sd-content .sd-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sd-content button {
+  justify-content: center;
+  font-weight: 600;
+}
+.sd-content button:disabled {
+  opacity: 0.45;
+}
+.sd-content button:not(:disabled, [aria-pressed='true'], .sd-apply):hover {
+  border-color: #5e8353;
+  background: #eef6e6;
+  color: #234531;
+}
+.sd-summary {
+  color: #567060;
+  margin-bottom: 12px;
+}
+.sd-summary b {
+  color: #204533;
+}
+.sd-actions strong {
+  margin-right: auto;
+}
+.sd-summary button {
+  margin: 0 0 0 auto;
+  min-height: 30px;
+  font-size: 12px;
+}
+.sd-content label:not(.sd-check) {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 600;
+  color: #4a6554;
+}
+.sd-content input,
+.sd-content select {
+  width: 100%;
+  color: #244837;
+  margin: 0;
+  accent-color: #326046;
+}
+.sd-content input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+}
+.sd-content input[type='range'] {
+  height: 34px;
+}
+.sd-plan,
+.sd-target {
+  align-items: end;
+  gap: 8px;
+}
+.sd-plan > label,
+.sd-target {
+  flex: 1 1 225px;
+}
+.sd-target label {
+  flex: 1;
+}
+.sd-target select {
+  width: auto;
+}
+.sd-target button {
+  background: #e6efd9;
+}
+.sd-hint {
+  margin: 9px 0 12px;
+  color: #566e5c;
+  line-height: 1.5;
+}
+.sd-strip {
+  display: flex;
+  position: relative;
+  gap: 4px;
+  overflow: auto;
+  padding: 2px 2px 5px;
+}
+.sd-strip button {
+  min-width: 88px;
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  height: 97px;
+  display: grid;
+  grid-template-columns: 100%;
+  justify-items: start;
+  align-content: space-between;
+  gap: 4px;
+  text-align: left;
+  background: #f2f5ed;
+  padding: 8px;
+}
+.sd-strip i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #dceaca;
+  z-index: -1;
+}
+.sd-strip button[aria-pressed='true'] {
+  outline: 2px solid #366446;
+  outline-offset: -2px;
+}
+.sd-strip button[aria-pressed='true'] i {
+  background: #bbdba2;
+}
+.sd-strip button[data-playing='true'] i {
+  background: #ffda8b;
+}
+.sd-strip strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  width: 100%;
+  font-size: 15px;
+}
+.sd-strip span {
+  font-size: 11px;
+}
+.sd-arcs {
+  margin: 6px 0 12px;
+}
+.sd-arcs button,
+.sd-panel button {
+  font-size: 12px;
+  min-height: 31px;
+}
+.sd-panel {
+  padding: 14px;
+  background: #f2f5ed;
+  border: 1px solid #dfe6d8;
+  border-radius: 14px;
+}
+.sd-fields {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 10px;
+  margin: 10px 0;
+}
+.sd-content footer {
+  position: sticky;
+  bottom: 0;
+  background: #fffefa;
+  border-top: 1px solid #dfe6d8;
+  padding: 13px 0 16px;
+}
+.sd-content .sd-apply,
+.sd-actions button[aria-pressed='true'] {
+  background: #24543f;
+  color: white;
+}
+.sd-content .sd-apply {
+  margin-left: auto;
+  min-height: 40px;
+  padding-inline: 22px;
+}
+@media (max-width: 660px) {
+  .modal.structure-designer {
+    padding: 16px 13px 0;
+    max-height: 94dvh;
+  }
+  .sd-content {
+    font-size: 12px;
+  }
+  .sd-summary button,
+  .sd-actions button {
+    padding: 5px 7px;
+  }
+  .sd-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .sd-plan > label,
+  .sd-target {
+    flex-basis: 100%;
+  }
+  .sd-panel {
+    padding: 10px;
+  }
+  .sd-panel .sd-actions button {
+    padding: 4px;
+    gap: 3px;
+  }
+  .sd-actions {
+    gap: 4px;
+  }
+  .sd-actions b {
+    width: 100%;
+  }
+  .sd-content footer {
+    padding: 10px 0;
+  }
+  .sd-content footer button {
+    flex: auto;
+  }
+  .sd-content footer .sd-apply {
+    flex: auto;
+    margin-left: 6px;
+  }
+  .sd-summary button {
+    margin-left: 0;
+  }
+}
+@media (max-height: 480px) {
+  .sd-content footer {
+    position: static;
+  }
+}

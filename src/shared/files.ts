@@ -1,3 +1,12 @@
+import type { Song } from '../music/song';
+
+export function backup(song: Song) {
+  download(
+    new Blob([JSON.stringify(song)], { type: 'application/json' }),
+    song.name + '.muscool.json',
+  );
+}
+
 export function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

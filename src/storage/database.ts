@@ -1,3 +1,4 @@
+import type { MeasureElement } from '../music/measure';
 import type { Study } from '../music/journey';
 import { parseRhythmHistory, parseRhythmProfile } from '../music/rhythmPractice';
 import type { RhythmProfile, RhythmSummary } from '../music/rhythmPractice';
@@ -10,6 +11,7 @@ export type Work = {
   song: Song;
   versions: Song[];
   stage: number;
+  editorTab?: MeasureElement | '베이스';
   part: number;
   free: boolean;
 };

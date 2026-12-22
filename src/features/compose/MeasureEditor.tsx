@@ -1,25 +1,26 @@
-import { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Copy, Play, Square } from 'lucide-react';
-import { CHORDS, type ChordId } from '../../music/chords';
+import { BassEditor } from './BassEditor';
+import CandidatePanel from './CandidatePanel';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, Copy, Play, Square } from 'lucide-react';
+import { CHORDS } from '../../music/chords';
+import SectionDesignButtons from './SectionDesignButtons';
+import ChordPicker from './ChordPicker';
+import { PivotChords } from './PivotChords';
 import { barGrid, defaultMeter } from '../../music/meter';
 import {
-  applyMeasureCandidate,
   copyMeasure,
   measureContents,
   measureElements,
-  recommendMeasure,
+  measureLabel,
+  repeatDrumBar,
   type MeasureElement,
 } from '../../music/measure';
 import {
   barNotes,
-  hasBeat,
   maxSongBars,
   partBars,
-  progressions,
   repeatPhrase,
   resizePart,
-  rhythms,
-  setBeat,
   songBars,
 } from '../../music/song';
 import type { Editor } from './Composer';
@@ -32,15 +33,30 @@ import { Modal } from '../../shared/Modal';
 
 type Props = {
   editor: Editor;
-  initial: MeasureElement;
+  initial: MeasureElement | '베이스';
+  onTab?: (element: MeasureElement | '베이스') => void;
   selectMeasure: (absoluteBar: number) => void;
   guided: boolean;
   genre?: boolean;
+  crossSections?: boolean;
 };
 
-export default function MeasureEditor({ editor, initial, selectMeasure, guided, genre }: Props) {
+export default function MeasureEditor({
+  editor,
+  initial,
+  selectMeasure,
+  guided,
+  genre,
+  crossSections = false,
+  onTab,
+}: Props) {
   const { bar, offset, idx, song, part, edit, play, playing, transport, change, notify } = editor;
-  const [element, setElement] = useState(initial);
+  const [element, selectElement] = useState(initial);
+  useEffect(() => selectElement(initial), [initial]);
+  function setElement(next: Props['initial']) {
+    selectElement(next);
+    onTab?.(next);
+  }
   const [removeLast, setRemoveLast] = useState(false);
   const size = barGrid(song.meter).steps;
   const count = partBars(part);
@@ -52,26 +68,26 @@ export default function MeasureEditor({ editor, initial, selectMeasure, guided, 
   const backing = part.harmony.patterns?.[bar];
   const nextContents = hasNext ? measureContents(part, bar + 1) : null;
   const canCopy = !!(
-    (contents.melody || contents.rhythm || contents.chord) &&
+    (contents.melody || contents.rhythm || contents.chord || contents.bass) &&
     nextContents &&
     !nextContents.melody &&
     !nextContents.rhythm &&
-    !nextContents.chord
-  );
-  const candidates = useMemo(
-    () => recommendMeasure(song, idx, bar, element),
-    [song, idx, bar, element],
+    !nextContents.chord &&
+    !nextContents.bass
   );
   const filled = {
     멜로디: contents.melody,
     리듬: contents.rhythm,
     화음: !!contents.chord,
+    베이스: part.bassline
+      ? !!contents.bass
+      : !!(contents.chord && (backing ? backing.bass.length : part.harmony.bass)),
   };
 
   const copyNext = () => {
     if (!hasNext) return;
     const next = structuredClone(song);
-    copyMeasure(part, bar, next.parts[idx], bar + 1);
+    copyMeasure(part, bar, next.parts[idx], bar + 1, barGrid(song.meter));
     change(next, idx, bar + 1);
     notify(`${absoluteBar + 2}마디에 복사했어요.`);
   };
@@ -85,7 +101,7 @@ export default function MeasureEditor({ editor, initial, selectMeasure, guided, 
   };
   const deleteLast = () => {
     const contents = measureContents(part, count - 1);
-    if (barNotes(part, count - 1).length || contents.rhythm || contents.chord) {
+    if (barNotes(part, count - 1).length || contents.rhythm || contents.chord || contents.bass) {
       transport.stop();
       setRemoveLast(true);
     } else changeLength(count - 1);
@@ -100,10 +116,23 @@ export default function MeasureEditor({ editor, initial, selectMeasure, guided, 
             <GenreBacking
               editor={editor}
               onApply={(layers) => {
-                if (layers === 'rhythm') setElement('리듬');
-                if (layers === 'harmony') setElement('화음');
+                if (layers === 'rhythm') selectElement('리듬');
+                if (layers === 'harmony') selectElement('화음');
               }}
             />
+          )}
+          {!guided && <SectionDesignButtons editor={editor} arranged={crossSections} />}
+          {!guided && (
+            <button
+              className="mc-btn"
+              onClick={() => {
+                const panel = document.getElementById('measure-ideas');
+                panel?.focus({ preventScroll: true });
+                panel?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              {measureLabel(element)} 후보 비교
+            </button>
           )}
           <button className="mc-btn" onClick={() => play('measure', song, start, start + size)}>
             {playing === 'measure' ? (
@@ -148,7 +177,7 @@ export default function MeasureEditor({ editor, initial, selectMeasure, guided, 
         </Modal>
       )}
       <div className="mc-measure-elements" role="group" aria-label="편집할 요소">
-        {measureElements.map((name) => (
+        {(guided ? measureElements : [...measureElements, '베이스' as const]).map((name) => (
           <button
             key={name}
             aria-pressed={element === name}
@@ -158,20 +187,25 @@ export default function MeasureEditor({ editor, initial, selectMeasure, guided, 
               setElement(name);
             }}
           >
-            <b>{name}</b>
+            <b>{measureLabel(name)}</b>
             <small>
               {filled[name]
                 ? name === '화음'
                   ? contents.chord
                   : '소리 있음'
-                : contents.melody || contents.rhythm || contents.chord
-                  ? '후보 보기'
-                  : '비어 있음'}
+                : name === '베이스'
+                  ? part.bassline
+                    ? '직접 입력'
+                    : '자동'
+                  : contents.melody || contents.rhythm || contents.chord || contents.bass
+                    ? '후보 보기'
+                    : '비어 있음'}
             </small>
           </button>
         ))}
       </div>
 
+      {element === '베이스' && <BassEditor editor={editor} />}
       {element === '멜로디' && (
         <>
           <MelodyGrid key={idx + '-' + bar + '-' + size} {...editor} guided={guided} />
@@ -210,19 +244,6 @@ export default function MeasureEditor({ editor, initial, selectMeasure, guided, 
           <DrumGrid {...editor} />
           <div className="mc-chips">
             <button
-              disabled={!contents.rhythm || count === 1}
-              onClick={() =>
-                edit((p) => {
-                  for (const row of Object.values(p.drums)) {
-                    const pattern = row.slice(bar * size, (bar + 1) * size);
-                    for (let i = 0; i < row.length; i++) row[i] = pattern[i % size];
-                  }
-                })
-              }
-            >
-              이 리듬을 구간 전체에 복사
-            </button>
-            <button
               disabled={!contents.rhythm}
               onClick={() =>
                 edit((p) => {
@@ -241,22 +262,16 @@ export default function MeasureEditor({ editor, initial, selectMeasure, guided, 
           <div className="mc-line">
             <label>
               {absoluteBar + 1}마디 코드{' '}
-              <select
-                value={contents.chord ?? ''}
-                onChange={(event) => {
-                  const chord = event.target.value as ChordId | '';
+              <ChordPicker
+                song={song}
+                guided={guided}
+                chord={contents.chord}
+                onPick={(chord) => {
                   edit((p) => {
-                    p.harmony.chords[bar] = chord || null;
+                    p.harmony.chords[bar] = chord;
                   }, bar);
                 }}
-              >
-                <option value="">쉼</option>
-                {Object.entries(CHORDS).map(([id, chord]) => (
-                  <option key={id} value={id}>
-                    {id} · {chord.name}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
             {contents.chord && <small>{CHORDS[contents.chord].tones.join(' · ')}</small>}
           </div>
@@ -267,122 +282,69 @@ export default function MeasureEditor({ editor, initial, selectMeasure, guided, 
               <input
                 type="checkbox"
                 checked={part.harmony.bass}
-                disabled={!part.harmony.chords.some(Boolean)}
+                disabled={!!part.bassline || !part.harmony.chords.some(Boolean)}
                 onChange={(event) =>
                   edit((p) => {
                     p.harmony.bass = event.target.checked;
                   }, bar)
                 }
               />
-              {part.harmony.patterns
-                ? '구간의 기본 반주에 베이스 넣기'
-                : '이 구간에 낮은 베이스 넣기'}
+              {part.bassline
+                ? '베이스 탭에서 직접 편집 중'
+                : part.harmony.patterns
+                  ? '구간의 기본 반주에 베이스 넣기'
+                  : '이 구간에 낮은 베이스 넣기'}
             </label>
           )}
+          {!guided && <PivotChords key={String(song.tonic) + '-' + song.minor} editor={editor} />}
         </div>
       )}
 
-      <section className="mc-measure-recommend" aria-label={element + ' 후보'}>
-        <h3>{element} 후보</h3>
-        {filled[element] && <small>적용하면 이 마디의 {element} 소리가 바뀌어요.</small>}
-        <div className="mc-measure-candidates">
-          {candidates.map((candidate, index) => {
-            const id = 'measure-candidate-' + element + '-' + index;
-            const active = playing === id;
-            return (
-              <div className="mc-measure-candidate" key={candidate.title}>
-                <b>{candidate.title}</b>
-                <small>{candidate.reason}</small>
-                <div className="mc-line">
-                  <button
-                    className="mc-btn"
-                    aria-label={candidate.title + (active ? ' 정지' : ' 함께 듣기')}
-                    aria-pressed={active}
-                    onClick={() => {
-                      const preview = structuredClone(song);
-                      applyMeasureCandidate(preview.parts[idx], bar, candidate);
-                      play(id, preview, start, start + size);
-                    }}
-                  >
-                    {active ? (
-                      <>
-                        <Square size={13} />
-                        정지
-                      </>
-                    ) : (
-                      <>
-                        <Play size={13} />
-                        함께 듣기
-                      </>
-                    )}
-                  </button>
-                  <button
-                    className="mc-link"
-                    aria-label={candidate.title + ' 적용'}
-                    disabled={candidate.element === '화음' && candidate.chord === contents.chord}
-                    onClick={() => {
-                      edit((p) => applyMeasureCandidate(p, bar, candidate));
-                      notify(`${absoluteBar + 1}마디에 적용했어요.`);
-                    }}
-                  >
-                    <Check size={14} />
-                    적용
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-      {!guided && element !== '멜로디' && (
-        <details className="mc-details">
-          <summary>{element === '리듬' ? '구간 리듬 패턴' : '구간 화음 진행'}</summary>
-          <div className="mc-chips">
-            {element === '리듬'
-              ? rhythms.map((name, i) => (
-                  <button
-                    key={name}
-                    aria-pressed={hasBeat(part, i)}
-                    onClick={() => edit((p) => setBeat(p, i), bar)}
-                  >
-                    {name}
-                  </button>
-                ))
-              : progressions.map(({ name, chords }) => (
-                  <button
-                    key={name}
-                    aria-pressed={part.harmony.chords.every(
-                      (chord, i) => chord === chords[i % chords.length],
-                    )}
-                    onClick={() => {
-                      const next = structuredClone(song);
-                      next.parts[idx].harmony.chords = part.harmony.chords.map(
-                        (_, i) => chords[i % chords.length],
-                      );
-                      change(next);
-                      play('measure-progression', next, offset, offset + size * count);
-                    }}
-                  >
-                    {name}
-                  </button>
-                ))}
+      <CandidatePanel
+        editor={editor}
+        guided={guided}
+        element={element}
+        filled={filled[element]}
+        crossSections={crossSections}
+      />
+      {element === '리듬' && count > 1 && (
+        <div className="mc-chips" role="group" aria-label="구간 전체 드럼 편집">
+          <button
+            disabled={!contents.rhythm}
+            onClick={() => {
+              edit((p) => repeatDrumBar(p, bar));
+              notify(`${absoluteBar + 1}마디의 드럼을 구간 전체(${count}마디)에 복사했어요.`);
+            }}
+          >
+            이 마디 드럼을 구간 전체에 복사
+          </button>
+          {!guided && (
             <button
-              onClick={() =>
+              disabled={!Object.values(part.drums).some((row) => row.some(Boolean))}
+              onClick={() => {
                 edit((p) => {
-                  if (element === '리듬') {
-                    for (const row of Object.values(p.drums)) row.fill(false);
-                  } else {
-                    p.harmony.chords.fill(null);
-                    p.harmony.bass = false;
-                    delete p.harmony.patterns;
-                  }
-                }, bar)
-              }
+                  for (const row of Object.values(p.drums)) row.fill(false);
+                });
+                notify(`이 구간 전체(${count}마디)의 드럼을 비웠어요.`);
+              }}
             >
-              {element === '리듬' ? '드럼 없이' : '화음 없이'}
+              이 구간 드럼 비우기
             </button>
-          </div>
-        </details>
+          )}
+        </div>
+      )}
+      {!guided && element === '화음' && (
+        <div className="mc-chips">
+          <button
+            disabled={!part.harmony.chords.some(Boolean)}
+            onClick={() => {
+              edit((p) => p.harmony.chords.fill(null));
+              notify('이 구간의 코드를 비웠어요. 화음 연주 패턴은 유지돼요.');
+            }}
+          >
+            이 구간 화음 비우기
+          </button>
+        </div>
       )}
       <div className="mc-line mc-measure-nav">
         <button

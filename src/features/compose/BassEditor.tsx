@@ -1,0 +1,146 @@
+import { useState } from 'react';
+import { Copy, Headphones, RotateCcw, Square } from 'lucide-react';
+import { autoBassline, bassName } from '../../music/bassline';
+import { barGrid } from '../../music/meter';
+import { layerMode } from '../../music/texture';
+import { toneRole } from '../../music/tonality';
+import type { Editor } from './Composer';
+import { BarGridHeader, GridScroll } from './GridScroll';
+import './bass-editor.css';
+
+export function BassEditor({ editor }: { editor: Editor }) {
+  const { song, part, bar, offset, idx, edit, transport, play, playing } = editor;
+  const grid = barGrid(song.meter);
+  const start = bar * grid.steps;
+  const row = part.bassline ?? autoBassline(part, grid);
+  const notes = row.slice(start, start + grid.steps);
+  const [pitch, setPitch] = useState(() => notes.find((n) => n !== null) ?? 36 + (song.tonic ?? 0));
+  const active = transport.step - offset - start;
+  const hasBass = notes.some(Boolean);
+  const key = part.harmony.chords[bar];
+  const octaveBase = Math.min(48, 12 * Math.floor(pitch / 12));
+  const selected = playing === 'bass-solo';
+  const choose = (n: number) => {
+    setPitch(n);
+    transport.stop();
+    transport.preview(n, part.bassInstrument ?? 'pluck');
+  };
+  const write = (next: (number | null)[]) => {
+    edit((p) => {
+      p.bassline ??= [...row];
+      p.bassline.splice(start, grid.steps, ...next);
+    });
+  };
+  const solo = () => {
+    const parts = [...song.parts];
+    parts[idx] = {
+      ...part,
+      texture: undefined,
+      energy: 100,
+      dropout: false,
+      volumes: { ...part.volumes, bass: part.volumes.bass || 0.65 },
+    };
+    play(
+      'bass-solo',
+      { ...song, parts },
+      offset + start,
+      offset + start + grid.steps,
+      false,
+      'bass',
+    );
+  };
+  return (
+    <section className="bass-editor" aria-label="베이스라인 편집">
+      <div className="mc-line">
+        <h3>{part.bassline ? '직접 만든 베이스' : '코드에 맞춘 베이스'}</h3>
+        <button className="mc-btn" disabled={!hasBass && !selected} onClick={solo}>
+          {selected ? <Square size={14} /> : <Headphones size={15} />}
+          {selected ? '정지' : '베이스만 듣기'}
+        </button>
+      </div>
+      <p className="mc-hint">
+        음을 고르고 아래 칸에 놓으세요. 같은 음을 다시 누르면 지워져요. 직접 편집하면 이 구간은
+        코드와 별개로 연주돼요.
+      </p>
+      <div className="mc-line">
+        <label>
+          입력할 음{' '}
+          <select value={pitch} onChange={(e) => choose(Number(e.target.value))}>
+            {Array.from({ length: 37 }, (_, i) => i + 24).map((n) => (
+              <option value={n} key={n}>
+                {bassName(n)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <small>초록색 건반은 {key ? key + ' 코드' : '현재 음계'}에 들어가는 음이에요.</small>
+      </div>
+      <div className="bass-keys" role="group" aria-label="베이스 건반">
+        {Array.from({ length: 13 }, (_, i) => i + octaveBase).map((n) => {
+          const role = toneRole(n, song, key);
+          return (
+            <button
+              key={n}
+              aria-pressed={n === pitch}
+              data-tone={key ? role === 'chord' : role !== 'outside'}
+              onClick={() => choose(n)}
+            >
+              {bassName(n)}
+            </button>
+          );
+        })}
+      </div>
+      <GridScroll fine steps={grid.steps}>
+        <div
+          className="mc-grid fine mc-backing-grid bass-line"
+          role="group"
+          aria-label="베이스 리듬"
+        >
+          <BarGridHeader active={active} meter={song.meter} />
+          <span className="mc-key">베이스</span>
+          {notes.map((n, i) => (
+            <button
+              key={i}
+              className={'mc-cell' + (active === i ? ' now' : '')}
+              aria-label={'베이스 ' + (i + 1) + '칸 ' + (n === null ? '쉼' : bassName(n))}
+              aria-pressed={n !== null}
+              onClick={() => {
+                const next = n === pitch ? null : pitch;
+                write(notes.map((v, j) => (i === j ? next : v)));
+                if (next !== null) transport.preview(next, part.bassInstrument ?? 'pluck');
+              }}
+            >
+              {n !== null && bassName(n)}
+            </button>
+          ))}
+        </div>
+      </GridScroll>
+      <div className="mc-chips">
+        <button
+          disabled={!hasBass || row.length === grid.steps}
+          onClick={() => edit((p) => (p.bassline = row.map((_, i) => notes[i % grid.steps])))}
+        >
+          <Copy size={14} />
+          구간 전체에 복사
+        </button>
+        <button disabled={!hasBass} onClick={() => write(Array(grid.steps).fill(null))}>
+          이 마디 비우기
+        </button>
+        <button
+          disabled={!part.bassline}
+          onClick={() =>
+            edit((p) => {
+              delete p.bassline;
+            })
+          }
+        >
+          <RotateCcw size={14} />
+          구간을 자동 베이스로
+        </button>
+      </div>
+      {(layerMode(part, bar, 'bass') === 'off' || !part.volumes.bass) && (
+        <small>합주에서 이 마디의 베이스가 쉬어요. 마디별 편성과 베이스 음량을 확인하세요.</small>
+      )}
+    </section>
+  );
+}

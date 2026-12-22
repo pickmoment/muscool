@@ -1,0 +1,125 @@
+.ideas-heading,
+.ideas-paging,
+.ideas-tabs,
+.ideas-tones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.ideas-heading {
+  margin-bottom: 12px;
+  gap: 10px;
+}
+.ideas-heading h3,
+.ideas-heading .mc-check {
+  margin: 0;
+}
+.ideas-heading .mc-check {
+  font-size: 13px;
+}
+.ideas-heading select {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 9px;
+}
+.ideas-tabs {
+  margin-bottom: 12px;
+}
+.ideas-tabs button {
+  font-size: 13px;
+  font-weight: 550;
+  color: #436452;
+  background: #f2f5ee;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  padding: 7px 11px;
+}
+.ideas-tabs button:hover {
+  border-color: #92ac73;
+}
+.ideas-tabs button[aria-pressed='true'] {
+  background: #214b39;
+  color: white;
+}
+.ideas-group {
+  color: #52715e;
+  font-weight: 600;
+  font-size: 12px;
+}
+.ideas-pattern,
+.ideas-tones {
+  width: 100%;
+  height: 36px;
+  color: #36664b;
+}
+.ideas-tones {
+  gap: 3px;
+  height: auto;
+  min-height: 36px;
+}
+.ideas-tones span {
+  background: #e2edcc;
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+.mc-measure-candidate {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mc-measure-recommend {
+  container-type: inline-size;
+  scroll-margin-top: 16px;
+}
+.mc-measure-candidates[data-presets='true'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width: 815px) {
+  .mc-measure-candidates[data-presets='true'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 399px) {
+  .mc-measure-candidates[data-presets='true'] {
+    grid-template-columns: 1fr;
+  }
+}
+.mc-measure-candidate[data-selected='true'] {
+  border-color: var(--accent);
+  background: var(--sage);
+}
+.mc-measure-candidate[data-selected='true'] .ideas-group {
+  color: var(--accent);
+  font-weight: 750;
+}
+.mc-measure-candidate[data-playing='true'] {
+  background: #f2f8dd;
+  border-color: #85a760;
+}
+.ideas-paging {
+  margin-top: 12px;
+  justify-content: space-between;
+}
+@media (max-width: 540px) {
+  .ideas-tabs {
+    gap: 5px;
+  }
+  .ideas-tabs button {
+    font-size: 12px;
+    padding: 7px 9px;
+  }
+  .ideas-heading .mc-check {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .ideas-paging .mc-link {
+    padding-inline: 0;
+  }
+}

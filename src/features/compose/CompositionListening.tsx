@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Play, Repeat2, Square } from 'lucide-react';
+import { previewBar, previewRange } from '../../shared/notePreview';
 import { sounds } from '../../audio/score';
 import { barGrid, defaultMeter } from '../../music/meter';
 import {
-  barNotes,
   numberThemes,
   partBarSteps,
   partBars,
@@ -20,14 +20,15 @@ type Listening = Pick<Editor, 'song' | 'idx' | 'playing' | 'playingBar' | 'play'
 
 export function MelodyBarNotes({ part, bar }: { part: Part; bar: number }) {
   const size = partBarSteps(part);
-  return barNotes(part, bar).map(({ i, midi, from, to }) => (
+  const range = useMemo(() => previewRange(part), [part]);
+  return previewBar(part, bar, range).map(({ level, from, to }, i) => (
     <i
       aria-hidden="true"
       className="mc-preview-note"
       key={i}
       style={{
         left: (from / size) * 100 + '%',
-        bottom: 4 + (midi - 60) * 1.9,
+        bottom: 4 + level * 22,
         width: `calc(${((to - from) / size) * 100}% - 1px)`,
       }}
     />

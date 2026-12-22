@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { Minus, Plus, Trash2, Volume2 } from 'lucide-react';
 import { barGrid, quartersPerStep } from '../../music/meter';
 import { NOTE_NAMES, NOTE_ROWS } from '../../music/model';
+import { pitchName, pitchRows } from '../../music/pitches';
+import { keyName, toneRole } from '../../music/tonality';
+import './piano-roll.css';
 import {
   barNotes,
   melodyDuration,
@@ -28,7 +31,7 @@ type Drag = {
   viewport: HTMLElement;
   scrollStart: number;
 };
-const name = (n: number) => (n === 72 ? '높은 도' : NOTE_NAMES[n]);
+const guidedName = (n: number) => (n === 72 ? '높은 도' : NOTE_NAMES[n]);
 const clamp = (value: number, max: number) => Math.max(1, Math.min(max, value));
 
 export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }: Props) {
@@ -47,6 +50,24 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
   const sliding = useRef(false);
   const view = draft ?? part;
   const notes = barNotes(view, bar);
+  const [octave, setOctave] = useState(() => {
+    const first = notes[0]?.midi ?? 60;
+    return Math.min(6, Math.floor(first / 12) - 1);
+  });
+  const [scaleOnly, setScaleOnly] = useState(false);
+  const base = (octave + 1) * 12;
+  const chord = part.harmony.chords[bar];
+  const role = (midi: number) => toneRole(midi, song, chord);
+  // Keep the row geometry fixed until the pointer is released.
+  const placed = new Set(barNotes(part, bar).map((n) => n.midi));
+  const rows = pitchRows.filter(
+    (n) =>
+      placed.has(n) ||
+      (guided
+        ? NOTE_ROWS.some((midi) => midi === n)
+        : n >= base && n <= base + 12 && (!scaleOnly || role(n) !== 'outside')),
+  );
+  const name = guided ? guidedName : pitchName;
   const selected =
     notes.find((n) => n.i === selection) ?? notes.find((n) => n.i >= start) ?? notes[0];
   const index = selected?.i ?? start;
@@ -126,7 +147,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
     select(null);
   }
   function relocate(from: number, to: number, row: number, release: boolean) {
-    const midi = NOTE_ROWS[row];
+    const midi = rows[row];
     const outside =
       (to !== from && (to < start || to >= start + size)) ||
       to + melodyDuration(part, from) > part.melody.length ||
@@ -267,22 +288,52 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
           올리면 소리가 커지고 내리면 작아져요.
         </p>
       )}
+      {!guided && (
+        <div className="roll-toolbar">
+          <div className="roll-octaves" role="group" aria-label="건반 음역">
+            {[2, 3, 4, 5, 6].map((n) => (
+              <button
+                key={n}
+                aria-pressed={octave === n}
+                aria-label={`C${n}부터 C${n + 1}까지`}
+                onClick={() => setOctave(n)}
+              >
+                C{n}
+              </button>
+            ))}
+          </div>
+          <div className="roll-legend">
+            <span data-tone="scale">{keyName(song)}</span>
+            {chord && <span data-tone="chord">{chord} 구성음</span>}
+          </div>
+          <label>
+            <input
+              type="checkbox"
+              checked={scaleOnly}
+              onChange={(e) => setScaleOnly(e.target.checked)}
+            />
+            음계·코드음 위주로 보기
+          </label>
+        </div>
+      )}
       <GridScroll fine steps={size}>
         <div
-          className={'mc-grid fine mc-roll' + (blocked ? ' blocked' : '')}
+          className={
+            'mc-grid fine mc-roll' + (guided ? '' : ' roll-free') + (blocked ? ' blocked' : '')
+          }
           role="group"
           aria-label="멜로디 음표 편집"
         >
           <BarGridHeader active={active} meter={song.meter} />
-          {NOTE_ROWS.map((midi, r) => (
-            <div className="mc-row" key={midi}>
+          {rows.map((midi, r) => (
+            <div className="mc-row" key={midi} data-tone={role(midi)}>
               <button
                 className="mc-key"
                 style={{ gridRow: r + 3, gridColumn: 1 }}
                 aria-label={name(midi) + ' 미리 듣기'}
                 onClick={() => transport.preview(midi, part.instrument)}
               >
-                {midi === 72 ? '도↑' : name(midi)}
+                {guided && midi === 72 ? '도↑' : name(midi)}
               </button>
               {cells.map((k) => {
                 const hit = notes.find((n) => n.midi === midi && n.from <= k && k < n.to);
@@ -339,7 +390,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
                 (active >= from && active < to ? ' playing' : '')
               }
               style={{
-                gridRow: NOTE_ROWS.findIndex((n) => n === midi) + 3,
+                gridRow: rows.indexOf(midi) + 3,
                 gridColumn: `${from + 2} / ${to + 2}`,
               }}
             >

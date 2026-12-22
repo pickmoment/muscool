@@ -1,0 +1,39 @@
+.bass-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.bass-editor .mc-line {
+  justify-content: space-between;
+}
+.bass-keys {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 4px;
+}
+.bass-keys button {
+  padding: 4px 0;
+  min-height: 42px;
+  background: #f0f1ea;
+  font-weight: 650;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.bass-keys button[data-tone='true'] {
+  background: #d9edbc;
+}
+.bass-keys button[aria-pressed='true'] {
+  color: white;
+  background: var(--green);
+}
+.bass-line .mc-cell[aria-pressed='true'] {
+  font-size: 11px;
+  color: white;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .bass-keys {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}

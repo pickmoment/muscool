@@ -1,0 +1,138 @@
+.melody-modal .md-fields {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 10px;
+}
+.md-options,
+.md-motif,
+.md-choices,
+.md-options > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.md-options > label {
+  font-weight: 600;
+}
+.md-options > label select {
+  width: auto;
+  min-height: 34px;
+  font-size: 13px;
+}
+.md-options .rg-checks {
+  gap: 9px;
+}
+.md-options,
+.md-motif {
+  margin-bottom: 12px;
+  gap: 12px;
+}
+.md-motif {
+  padding: 10px;
+  border-radius: 10px;
+  background: #f1f5ec;
+}
+.md-motif label {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 76px;
+  font-size: 12px;
+}
+.md-range {
+  padding: 9px 0;
+  border-block: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.md-range summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.md-range .rg-fields {
+  margin-top: 9px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.md-choices button {
+  border-radius: 20px;
+  background: white;
+  border: 1px solid #d6dfd3;
+  padding: 7px 13px;
+  min-height: 34px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.md-choices button:hover {
+  border-color: #457157;
+}
+.md-choices button[aria-pressed='true'] {
+  background: #214b39;
+  color: white;
+}
+.md-choices small {
+  margin-left: auto;
+  color: #526c5e;
+  font-size: 12px;
+}
+.melody-modal .rg-checks select {
+  width: auto;
+  max-width: 58%;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.melody-modal .rg-map {
+  margin-top: 10px;
+}
+.melody-modal label:has(input:disabled) {
+  color: #66746e;
+  cursor: default;
+}
+@media (max-width: 640px) {
+  .melody-modal .md-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .md-options > label {
+    display: grid;
+    flex: 1;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .md-options > label select {
+    width: 100%;
+  }
+  .md-options .rg-checks {
+    flex-basis: 100%;
+  }
+  .md-options,
+  .md-motif {
+    gap: 8px;
+  }
+  .md-choices {
+    gap: 5px;
+  }
+  .md-choices button {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  .md-choices small {
+    margin-left: 0;
+  }
+  .md-motif {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .md-motif:has(label:nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .md-motif label {
+    min-width: 0;
+  }
+  .md-motif select {
+    padding-inline: 3px;
+  }
+  .md-range select {
+    padding-inline: 3px;
+  }
+}

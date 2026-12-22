@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, CircleHelp, LibraryBig, Music2, SlidersHorizontal, X } from 'lucide-react';
 import { storage } from '../storage/database';
 import type { Progress, Work } from '../storage/database';
@@ -6,17 +6,21 @@ import { newSong, fromLesson } from '../music/song';
 import type { Song } from '../music/song';
 import { useTransport } from '../audio/useTransport';
 import { defaultPlaybackLevels, type PlaybackLevels } from '../audio/playbackLevels';
-import Journeys from '../features/lessons/Journeys';
-import Daily from '../features/lessons/Daily';
 import { Modal } from '../shared/Modal';
 import { dateKey } from '../shared/files';
-import { Start, Collection } from '../features/compose/Collection';
-import Composer from '../features/compose/Composer';
-import PlaybackSettings from './PlaybackSettings';
 import '../features/compose/compose.css';
 
+const Start = lazy(() => import('../features/studio/Launcher'));
+const Collection = lazy(() =>
+  import('../features/compose/Collection').then(({ Collection }) => ({ default: Collection })),
+);
+const Journeys = lazy(() => import('../features/lessons/Journeys'));
+const Daily = lazy(() => import('../features/lessons/Daily'));
+const Composer = lazy(() => import('../features/compose/Composer'));
+const PlaybackSettings = lazy(() => import('./PlaybackSettings'));
+
 const nav = [
-  ['make', '만들기', Music2],
+  ['make', '작곡하기', Music2],
   ['lessons', '배우기', BookOpen],
   ['library', '내 음악', LibraryBig],
 ] as const;
@@ -103,9 +107,9 @@ export default function App() {
       })
       .finally(() => setSaving((n) => n - 1));
   };
-  const create = (song: Song, free = false) => {
+  const create = (song: Song, free = false, editorTab?: Work['editorTab']) => {
     transport.stop();
-    save({ song, part: 0, stage: 0, versions: [], free });
+    save({ song, part: 0, editorTab, stage: song.themes ? 2 : 0, versions: [], free });
     location.hash = 'edit/' + song.id;
   };
   const [lastOpened, setLastOpened] = useState<string>();
@@ -160,59 +164,61 @@ export default function App() {
         </div>
       </header>
       <main id="main" tabIndex={-1}>
-        {!ready ? (
-          <p role="status">음악을 준비하고 있어요…</p>
-        ) : work && (path === 'edit' || (path === 'lessons' && work.study)) ? (
-          <Composer
-            key={route}
-            studying={path === 'lessons'}
-            work={work}
-            save={save}
-            status={failed ? '저장 실패' : saving ? '저장 중' : '자동 저장됨'}
-            transport={transport}
-            notify={notify}
-          />
-        ) : current === 'lessons' ? (
-          <>
-            {path === 'daily' ? (
-              <Daily
-                key={id}
-                transport={transport}
-                dates={progress.dailyDates}
-                onComplete={() =>
-                  record({
-                    ...progress,
-                    dailyDates: [...new Set([...progress.dailyDates, dateKey()])],
-                  })
+        <Suspense fallback={<p role="status">화면을 준비하고 있어요…</p>}>
+          {!ready ? (
+            <p role="status">음악을 준비하고 있어요…</p>
+          ) : work && (path === 'edit' || (path === 'lessons' && work.study)) ? (
+            <Composer
+              key={route}
+              studying={path === 'lessons'}
+              work={work}
+              save={save}
+              status={failed ? '저장 실패' : saving ? '저장 중' : '자동 저장됨'}
+              transport={transport}
+              notify={notify}
+            />
+          ) : current === 'lessons' ? (
+            <>
+              {path === 'daily' ? (
+                <Daily
+                  key={id}
+                  transport={transport}
+                  dates={progress.dailyDates}
+                  onComplete={() =>
+                    record({
+                      ...progress,
+                      dailyDates: [...new Set([...progress.dailyDates, dateKey()])],
+                    })
+                  }
+                  onStudio={() => (location.hash = active ? 'edit/' + active.song.id : 'make')}
+                  onImport={async (p) => {
+                    create(fromLesson(p), true);
+                    return true;
+                  }}
+                />
+              ) : (
+                <Journeys works={works} transport={transport} save={save} />
+              )}
+            </>
+          ) : path === 'library' ? (
+            <Collection
+              works={works}
+              transport={transport}
+              create={create}
+              notify={notify}
+              remove={async (song) => {
+                try {
+                  await storage.remove(song.id);
+                  setWorks((prev) => prev.filter((w) => w.song.id !== song.id));
+                } catch {
+                  notify('작품을 삭제하지 못했어요.');
                 }
-                onStudio={() => (location.hash = active ? 'edit/' + active.song.id : 'make')}
-                onImport={async (p) => {
-                  create(fromLesson(p), true);
-                  return true;
-                }}
-              />
-            ) : (
-              <Journeys works={works} transport={transport} save={save} />
-            )}
-          </>
-        ) : path === 'library' ? (
-          <Collection
-            works={works}
-            transport={transport}
-            create={create}
-            notify={notify}
-            remove={async (song) => {
-              try {
-                await storage.remove(song.id);
-                setWorks((prev) => prev.filter((w) => w.song.id !== song.id));
-              } catch {
-                notify('작품을 삭제하지 못했어요.');
-              }
-            }}
-          />
-        ) : (
-          <Start transport={transport} create={create} active={active} />
-        )}
+              }}
+            />
+          ) : (
+            <Start transport={transport} create={create} active={active} />
+          )}
+        </Suspense>
       </main>
       {message && (
         <div role="status" className="toast">
@@ -223,45 +229,42 @@ export default function App() {
         </div>
       )}
       {settingsOpen && (
-        <PlaybackSettings
-          levels={levels}
-          onChange={changeLevels}
-          transport={transport}
-          sample={fallback}
-          onClose={() => {
-            transport.stop();
-            setSettingsOpen(false);
-          }}
-        />
+        <Suspense fallback={<p role="status">소리 설정을 열고 있어요…</p>}>
+          <PlaybackSettings
+            levels={levels}
+            onChange={changeLevels}
+            transport={transport}
+            sample={fallback}
+            onClose={() => {
+              transport.stop();
+              setSettingsOpen(false);
+            }}
+          />
+        </Suspense>
       )}
       {help && (
-        <Modal title="처음 만드는 나의 음악" onClose={() => setHelp(false)}>
+        <Modal title="작곡 작업실 사용법" onClose={() => setHelp(false)}>
           <ol className="help-list">
             <li>
-              배우기에서 만들고 싶은 곡을 고르세요. 예시를 비교하고 내 곡에 직접 써 볼 수 있어요.
-              작품과 현재 단계는 자동으로 저장돼요.
+              건반, 허밍, 코드, 리듬 등 먼저 떠오른 요소를 고르세요. 빈 마디나 템플릿으로도 시작할
+              수 있어요.
             </li>
             <li>
-              만들기에서 허밍으로 가락을 만들거나 빈 마디에 음을 놓아 보세요. 무작위로 시작할 때는
-              마디 수와 가락의 방향을 골라 후보를 들어볼 수 있어요.
+              주제 보관함에서 가락을 만드세요. 곡 구성에 배치한 사본은 원본과 별도로 편집해요.
             </li>
             <li>
-              왼쪽에서 오른쪽으로 한 칸씩 연주해요. 위쪽일수록 높은 음이에요. 켜진 칸을 다시 누르면
-              잠시 쉬어요.
+              곡 구성의 형식과 반주에서 장르와 구조를 따로 바꾸세요. 구간을 끌어 순서를 바꾸고 연결
+              버튼으로 경계 두 마디를 비교할 수 있어요.
             </li>
             <li>
-              한 마디를 네 번 반복한 뒤 끝음을 바꿔보세요. 리듬과 반주를 골라 같은 멜로디에 다른
-              표정을 줄 수 있어요.
+              에너지 곡선의 점을 위아래로 끌어 반주의 밀도를 바꾸세요. 비어 있는 반주는 먼저 장르를
+              적용하세요.
             </li>
             <li>
-              곡 구성에서 네 마디씩 붙이고 마무리에서 이름을 지어 주세요. 이전 버전과 비교하려면
-              버전을 보관하세요.
+              믹스와 출력에서 음량을 조절하고 WAV, MIDI, 작업 파일을 저장하세요. 작품은 현재
+              브라우저에 자동 저장돼요.
             </li>
           </ol>
-          <p>
-            작품은 이 브라우저에만 저장돼요. 다른 곳에서 이어 만들려면 마무리에서 작업 파일을
-            내려받으세요.
-          </p>
           <button className="primary-button" onClick={() => setHelp(false)}>
             확인
           </button>

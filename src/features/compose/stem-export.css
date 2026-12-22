@@ -1,0 +1,199 @@
+.modal.stem-modal {
+  max-width: 680px;
+  max-height: min(94dvh, calc(100dvh - 40px));
+  padding: 22px 24px 0;
+  overscroll-behavior: contain;
+  background: #fffef9;
+  color: #1c4232;
+}
+.stem-modal h2 {
+  margin: 0 32px 10px 0;
+}
+.stem-body {
+  font-size: 13px;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.stem-body p {
+  margin: 7px 0;
+  color: #526c5e;
+}
+.stem-info,
+.stem-row,
+.stem-options,
+.stem-actions,
+.stem-result b {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.stem-info {
+  justify-content: space-between;
+}
+.stem-info span,
+.stem-note {
+  font-size: 12px;
+  color: #526c5e;
+}
+.stem-body fieldset {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid #dfe5d9;
+  min-width: 0;
+}
+.stem-body fieldset:disabled {
+  opacity: 0.65;
+}
+.stem-body label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  cursor: pointer;
+}
+.stem-body input[type='checkbox'] {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #23543a;
+  margin: 0;
+}
+.stem-row {
+  padding: 10px 0;
+}
+.stem-row button {
+  padding: 5px 9px;
+  color: #315744;
+  border-radius: 7px;
+  border: 1px solid #d6dfd3;
+  font-size: 12px;
+  background: white;
+}
+.stem-row label {
+  margin-left: auto;
+}
+.stem-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.stem-list label {
+  border: 1px solid #d7dfd2;
+  border-radius: 9px;
+  padding: 7px 10px;
+  background: white;
+}
+.stem-list label[data-selected='true'] {
+  background: #eff6e1;
+  border-color: #bed4a5;
+}
+.stem-body fieldset:enabled .stem-list label:hover,
+.stem-row button:enabled:hover {
+  border-color: #54804f;
+}
+.stem-list svg {
+  flex-shrink: 0;
+  color: #537154;
+}
+.stem-list span {
+  min-width: 0;
+}
+.stem-list small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 12px;
+  color: #526c5e;
+}
+.stem-options {
+  margin: 12px 0;
+  gap: 8px 20px;
+}
+.stem-body .stem-empty,
+.stem-body .stem-warning {
+  padding: 10px;
+  border-radius: 8px;
+  background: #f1f5ec;
+}
+.stem-body .stem-warning {
+  background: #fbefde;
+  color: #874321;
+}
+.stem-bottom {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0 16px;
+  margin-top: 12px;
+  border-top: 1px solid #dfe5d9;
+  background: #fffef9;
+}
+.stem-result,
+.stem-progress {
+  margin-bottom: 8px;
+  max-height: 20dvh;
+  overflow-y: auto;
+}
+.stem-progress progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: 3px;
+  accent-color: #326347;
+}
+.stem-actions {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.stem-actions b {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 560px) {
+  .modal.stem-modal {
+    padding: 16px 14px 0;
+  }
+  .stem-info {
+    gap: 2px 10px;
+  }
+  .stem-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stem-list span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 1;
+  }
+  .stem-list b {
+    white-space: nowrap;
+  }
+  .stem-list label {
+    min-height: 41px;
+  }
+  .stem-row label {
+    margin-left: 0;
+  }
+  .stem-row button,
+  .stem-row label,
+  .stem-options label {
+    min-height: 32px;
+  }
+  .stem-options {
+    gap: 0 10px;
+    margin: 6px 0;
+  }
+  .stem-bottom {
+    padding: 8px 0 12px;
+  }
+  .stem-actions b {
+    width: 100%;
+  }
+  .stem-actions button {
+    flex: 1;
+  }
+}

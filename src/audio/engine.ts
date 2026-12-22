@@ -1,10 +1,12 @@
+import { playTimbre } from './timbres';
+import { isRecording, type Recording } from '../music/instruments';
 import { sounds, scoreLength, stepSeconds } from './score';
-import type { Score } from './score';
+import type { Score, Sound } from './score';
 import { CHORDS } from '../music/chords';
 import type { ChordId, ChordPreview } from '../music/chords';
 import type { DrumId, Instrument, MusicSection } from '../music/model';
 import { barGrid } from '../music/meter';
-import { barPosition } from '../music/song';
+import { barPosition, type Song } from '../music/song';
 import {
   defaultPlaybackLevels,
   playbackParts,
@@ -32,6 +34,64 @@ export type PlaybackRange = {
 };
 
 type Context = AudioContext | OfflineAudioContext;
+type Sampler = Awaited<ReturnType<typeof import('./samples').prepareSamples>>;
+async function samplerFor(context: Context, requests: Map<Recording, Set<number>>) {
+  if (!requests.size) return;
+  const { prepareSamples } = await import('./samples');
+  return prepareSamples(context, requests);
+}
+function playbackLayer(sound: Sound): PlaybackPart | 'orchestra' {
+  if (sound.drum) return sound.drum;
+  if (sound.channel >= 3) return 'orchestra';
+  return sound.channel === 1 ? 'chords' : sound.channel === 2 ? 'bass' : 'melody';
+}
+
+const pitchedStems = ['melody', 'chords', 'bass', 'layer1', 'layer2', 'layer3', 'layer4'] as const;
+export type StemId = PlaybackPart | (typeof pitchedStems)[number] | 'drums';
+export function stemId(sound: Sound): Exclude<StemId, 'drums'> {
+  return sound.drum ?? pitchedStems[sound.channel];
+}
+type SoundFilter = (sound: Sound) => boolean;
+
+// Resolve pitches from the audible score so arpeggios, power chords and manual
+// bass notes request the same recordings during playback and WAV rendering.
+export function recordingRequests(score: Score, range?: PlaybackRange, include?: SoundFilter) {
+  const requests = new Map<Recording, Set<number>>();
+  if (
+    'parts' in score &&
+    !score.parts.some(
+      (p) =>
+        isRecording(p.instrument) ||
+        isRecording(p.chordInstrument ?? '') ||
+        isRecording(p.bassInstrument ?? '') ||
+        p.orchestra?.some((voice) => isRecording(voice.instrument)),
+    )
+  )
+    return requests;
+  const start = range?.loopStart ?? range?.start ?? 0;
+  const end = range?.end ?? scoreLength(score, range?.arrangement);
+  for (let tick = start; tick < end; tick++) {
+    const notes = sounds(
+      score,
+      tick,
+      range?.arrangement,
+      range?.liveMix ? unityVolumes : undefined,
+      !!range?.audition && tick === range.start,
+    );
+    for (const event of notes) {
+      if (
+        (range?.solo && playbackLayer(event) !== range.solo) ||
+        !isRecording(event.instrument) ||
+        (include && !include(event))
+      )
+        continue;
+      const pitches = requests.get(event.instrument) ?? new Set<number>();
+      pitches.add(event.midi);
+      requests.set(event.instrument, pitches);
+    }
+  }
+  return requests;
+}
 const peakKnee = 0.96;
 const peakCurve = Float32Array.from({ length: 4097 }, (_, index) => {
   const sample = index / 2048 - 1;
@@ -159,8 +219,21 @@ export function note(
   volume: number,
   instrument: Instrument | 'bass' | 'chords',
   duration = 0.35,
+  sampler?: Sampler,
 ) {
   if (volume <= 0) return;
+  if (isRecording(instrument)) {
+    if (sampler?.play(out, instrument, midi, time, volume, duration)) return;
+    instrument = 'soft';
+  }
+  if (
+    instrument !== 'bass' &&
+    instrument !== 'chords' &&
+    instrument !== 'soft' &&
+    instrument !== 'pluck' &&
+    instrument !== 'bell'
+  )
+    return playTimbre(context, out, instrument, midi, time, volume, duration);
   const bass = instrument === 'bass';
   const chords = instrument === 'chords';
   const plucked = instrument === 'pluck';
@@ -239,6 +312,8 @@ function createMix(
   master: GainNode,
   levels: PlaybackLevels,
   { kickGain = defaultKickGain, solo }: Pick<PlaybackRange, 'kickGain' | 'solo'> = {},
+  sampler?: Sampler,
+  include?: SoundFilter,
 ) {
   const backing = connectGain(context, master, 1);
   const accompaniment = connectGain(context, master, accompanimentGain);
@@ -251,7 +326,7 @@ function createMix(
     chords: connectGain(context, chordOutput(context, accompaniment), levels.chords),
     bass: connectGain(context, bass, levels.bass),
   };
-  return { backing, accompaniment, parts, levels, kickGain, solo };
+  return { backing, accompaniment, parts, levels, kickGain, solo, sampler, include };
 }
 
 type SectionVolumes = MusicSection['volumes'];
@@ -298,7 +373,16 @@ function duck(
 
 function scheduleStep(
   context: Context,
-  { backing, accompaniment, parts, levels, kickGain, solo }: ReturnType<typeof createMix>,
+  {
+    backing,
+    accompaniment,
+    parts,
+    levels,
+    kickGain,
+    solo,
+    sampler,
+    include,
+  }: ReturnType<typeof createMix>,
   project: Score,
   step: number,
   time: number,
@@ -314,9 +398,12 @@ function scheduleStep(
     section && unityVolumes,
     slice?.start === step,
   )) {
-    const part =
-      sound.drum ?? (sound.channel === 1 ? 'chords' : sound.channel === 2 ? 'bass' : 'melody');
+    const part = playbackLayer(sound);
     if (solo && solo !== part) continue;
+    // The kick still drives gain automation in the other stems, even though
+    // the kick oscillator itself is only rendered into kick and kit files.
+    const selected = !include || include(sound);
+    if (!selected && sound.drum !== 'kick') continue;
     if (sound.drum === 'kick') {
       if (levels.kick === 0) continue;
       const volume = sound.volume * (section?.volumes.drums ?? 1);
@@ -327,18 +414,22 @@ function scheduleStep(
         const accompanimentLevel = accompanimentGain * Math.max(0.06, 1 - kickLevel * 0.53);
         duck(accompaniment.gain, time, accompanimentGain, accompanimentLevel, 0.012, 0.048);
       }
+      if (!selected) continue;
       const gain = volume ? kickLevel / (volume * levels.kick) : kickGain;
       drum(context, outputs.kick, sound.drum, time, sound.volume, gain, volume);
-    } else if (sound.drum) drum(context, outputs[part], sound.drum, time, sound.volume);
+    } else if (sound.drum) drum(context, outputs[sound.drum], sound.drum, time, sound.volume);
     else
       note(
         context,
-        outputs[part],
+        // Extra voices already carry their individual levels. Route them
+        // through the shared kick ducking and limiter, bypassing base faders.
+        part === 'orchestra' ? backing : outputs[part],
         sound.midi,
         time,
         sound.volume,
-        part === 'bass' || part === 'chords' ? part : sound.instrument,
+        sound.instrument,
         Math.min(sound.duration, (slice?.end ?? Infinity) - step) * stepSeconds(project),
+        sampler,
       );
   }
 }
@@ -360,6 +451,7 @@ function fadeOutput(context: AudioContext, out: GainNode, fade = 0.03) {
 }
 
 export class AudioEngine {
+  constructor(private readonly warn?: (message: string) => void) {}
   private context?: AudioContext;
   private output?: GainNode;
   private mix?: ReturnType<typeof createMix> & { limiter: DynamicsCompressorNode };
@@ -403,9 +495,12 @@ export class AudioEngine {
     const generation = this.generation;
     const context = await this.ready();
     if (generation !== this.generation) return false;
+    const sampler = await samplerFor(context, recordingRequests(getProject(), range));
+    if (generation !== this.generation) return false;
+    if (sampler?.warning) this.warn?.(sampler.warning);
     const { input, output, limiter } = createOutput(context, this.levels);
     this.output = output;
-    const mix = { ...createMix(context, input, this.levels, range), limiter };
+    const mix = { ...createMix(context, input, this.levels, range, sampler), limiter };
     this.mix = mix;
     const score = getProject();
     const sections =
@@ -500,11 +595,26 @@ export class AudioEngine {
     const generation = this.generation;
     const context = await this.ready();
     if (generation !== this.generation) return;
+    const sampler =
+      typeof midiOrDrum === 'number' && isRecording(instrument)
+        ? await samplerFor(context, new Map([[instrument, new Set([midiOrDrum])]]))
+        : undefined;
+    if (generation !== this.generation) return;
+    if (sampler?.warning) this.warn?.(sampler.warning);
     const time = context.currentTime + 0.01;
     const destination = playbackOutput(context);
     if (typeof midiOrDrum === 'number') {
       if (!melody) {
-        note(context, destination, midiOrDrum, time, 0.6 * this.levels.melody, instrument);
+        note(
+          context,
+          destination,
+          midiOrDrum,
+          time,
+          0.6 * this.levels.melody,
+          instrument,
+          undefined,
+          sampler,
+        );
         return;
       }
       if (this.previewOutput) fadeOutput(context, this.previewOutput, 0.01);
@@ -518,6 +628,7 @@ export class AudioEngine {
         melody.volume * this.levels.melody,
         instrument,
         melody.seconds,
+        sampler,
       );
     } else if (midiOrDrum === 'kick') {
       if (this.levels.kick === 0) return;
@@ -574,12 +685,50 @@ export class AudioEngine {
     void this.context?.close();
   }
 }
-export async function renderWav(project: Score, arranged = false, levels = defaultPlaybackLevels) {
+const wavSampleRate = 44100;
+export function wavFrames(project: Score, arranged = false): number {
+  const duration = scoreLength(project, arranged) * stepSeconds(project) + 1;
+  return Math.ceil(wavSampleRate * duration);
+}
+
+export function renderWav(
+  project: Score,
+  arranged = false,
+  levels = defaultPlaybackLevels,
+  warn?: (message: string) => void,
+) {
+  return renderOffline(project, arranged, levels, warn);
+}
+
+export function renderStem(
+  song: Song,
+  id: StemId,
+  levels: PlaybackLevels,
+  warn?: (message: string) => void,
+): Promise<Blob> {
+  return renderOffline(song, false, levels, warn, (sound) => {
+    if (id === 'drums' ? !sound.drum : stemId(sound) !== id) return false;
+    const part = playbackLayer(sound);
+    return part === 'orchestra' || levels[part] > 0;
+  });
+}
+
+async function renderOffline(
+  project: Score,
+  arranged: boolean,
+  levels: PlaybackLevels,
+  warn?: (message: string) => void,
+  include?: SoundFilter,
+) {
   const length = scoreLength(project, arranged);
   const secondsPerStep = stepSeconds(project);
-  const duration = length * secondsPerStep + 1;
-  const context = new OfflineAudioContext(2, Math.ceil(44100 * duration), 44100);
-  const mix = createMix(context, createOutput(context, levels).input, levels);
+  const context = new OfflineAudioContext(2, wavFrames(project, arranged), wavSampleRate);
+  const sampler = await samplerFor(
+    context,
+    recordingRequests(project, { start: 0, end: length, arrangement: arranged }, include),
+  );
+  if (sampler?.warning) warn?.(sampler.warning);
+  const mix = createMix(context, createOutput(context, levels).input, levels, {}, sampler, include);
   for (let step = 0; step < length; step++)
     scheduleStep(context, mix, project, step, step * secondsPerStep, arranged);
   return encodeWav(await context.startRendering());

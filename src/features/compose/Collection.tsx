@@ -1,93 +1,13 @@
 import { useRef, useState } from 'react';
-import {
-  ArrowRight,
-  Dices,
-  Play,
-  Plus,
-  Square,
-  Trash2,
-  Upload,
-  Download,
-  Music2,
-} from 'lucide-react';
+import { ArrowRight, Play, Plus, Square, Trash2, Upload, Download, Music2 } from 'lucide-react';
 import type { Work } from '../../storage/database';
-import {
-  maxSongBars,
-  newSong,
-  parseSong,
-  songBars,
-  songDuration,
-  songLength,
-} from '../../music/song';
+import { parseSong, songBars, songDuration, songLength } from '../../music/song';
 import type { Song } from '../../music/song';
 import type { Transport } from '../../audio/useTransport';
 import { Modal } from '../../shared/Modal';
-import { download } from '../../shared/files';
+import { backup } from '../../shared/files';
 import Cover from './Cover';
-import Hum from './Hum';
-import RandomSketch from './RandomSketch';
-
 type Props = { transport: Transport; create: (s: Song, free?: boolean) => void };
-export function backup(song: Song) {
-  download(
-    new Blob([JSON.stringify(song)], { type: 'application/json' }),
-    song.name + '.muscool.json',
-  );
-}
-export function Start({ transport, create, active }: Props & { active?: Work }) {
-  const [draft] = useState(() => newSong(-1, 1));
-  const [randomOpen, setRandomOpen] = useState(false);
-  return (
-    <div className="mc-start">
-      {active && (
-        <a className="mc-resume" href={'#edit/' + active.song.id}>
-          <Cover mood={active.song.mood} />
-          <b>{active.song.name}</b>
-          <span>
-            이어서 만들기 <ArrowRight size={16} />
-          </span>
-        </a>
-      )}
-      <div className="mc-intro">
-        <h1>새 곡 만들기</h1>
-      </div>
-      <div className="mc-begin">
-        <Hum
-          song={draft}
-          bar={0}
-          idx={0}
-          transport={transport}
-          availableBars={maxSongBars}
-          startFreely
-          apply={(song) => create(song, true)}
-        />
-        <button className="mc-btn" onClick={() => create(newSong(-1, 1), true)}>
-          <Plus size={16} />빈 마디로 시작
-        </button>
-        <button
-          className="mc-btn"
-          onClick={() => {
-            transport.stop();
-            setRandomOpen(true);
-          }}
-        >
-          <Dices size={16} />
-          무작위로 시작
-        </button>
-      </div>
-      {randomOpen && (
-        <RandomSketch
-          transport={transport}
-          close={() => setRandomOpen(false)}
-          apply={(song) => {
-            setRandomOpen(false);
-            create(song, true);
-          }}
-        />
-      )}
-    </div>
-  );
-}
 export function Collection({
   works,
   transport,
@@ -113,7 +33,7 @@ export function Collection({
               e.target.value = '';
               if (!f) return;
               try {
-                if (f.size > 400000) throw Error('400KB 이하의 작업 파일을 선택해 주세요.');
+                if (f.size > 2000000) throw Error('2MB 이하의 작업 파일을 선택해 주세요.');
                 const song = parseSong(JSON.parse(await f.text()));
                 create({ ...song, id: crypto.randomUUID(), updatedAt: Date.now() }, true);
               } catch (err) {

@@ -1,8 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { applyMeasureCandidate, copyMeasure, measureContents, recommendMeasure } from './measure';
+import {
+  applyMeasureCandidate,
+  copyMeasure,
+  measureContents,
+  recommendMeasure,
+  repeatDrumBar,
+} from './measure';
 import { changeMeter, newSong, parseSong } from './song';
 
 describe('마디별 편집과 추천', () => {
+  it('선택한 중간 마디의 드럼만 구간 전체에 반복하고 나머지 파트는 보존한다', () => {
+    const song = changeMeter(newSong(-1, 3), { signature: '7/8 (2+2+3)', division: 2 })!;
+    const part = song.parts[0];
+    part.drums.kick[3] = part.drums.snare[37] = true;
+    part.drums.kick[14] = part.drums.hat[27] = true;
+    part.melody[10] = 67;
+    part.harmony.chords[1] = 'F';
+    part.bassline = Array(42).fill(null);
+    part.bassline[35] = 36;
+    const expected = structuredClone(part);
+    expected.drums.kick = Array.from({ length: 42 }, (_, i) => i % 14 === 0);
+    expected.drums.snare.fill(false);
+    expected.drums.hat = Array.from({ length: 42 }, (_, i) => i % 14 === 13);
+    repeatDrumBar(part, 1);
+    expect(part).toEqual(expected);
+    expect(parseSong(song)).toEqual(song);
+  });
+
   it('길고 강한 음을 우선해 서로 다른 화음을 제안한다', () => {
     const song = newSong(-1);
     const part = song.parts[0];

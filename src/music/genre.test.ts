@@ -8,7 +8,7 @@ import { barGrid } from './meter';
 import { arrange, changeMeter, newSong, parseSong, resizePart } from './song';
 
 describe('장르 반주', () => {
-  it('여덟 반주의 재생이 서로 다르고 원래 멜로디와 다른 마디를 보존한다', () => {
+  it('각 반주의 재생이 서로 다르고 원래 멜로디와 다른 마디를 보존한다', () => {
     const source = newSong(-1, 2);
     source.parts[0].melody[0] = 64;
     source.parts[0].lengths[0] = 8;
@@ -28,7 +28,9 @@ describe('장르 반주', () => {
       expect(sounds(song, 16)).toEqual(sounds(source, 16));
       return Array.from({ length: grid.steps }, (_, step) => sounds(song, step));
     });
-    expect(new Set(arrangements.map((frames) => JSON.stringify(frames))).size).toBe(8);
+    expect(new Set(arrangements.map((frames) => JSON.stringify(frames))).size).toBe(
+      variants.length,
+    );
   });
 
   it('현재 킥에 힙합 베이스를 맞추고 길게 부른 음과 어울리는 화음을 고른다', () => {

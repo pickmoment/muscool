@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Headphones, Lightbulb, Check, ArrowUpRight } from 'lucide-react';
 import {
   coachChoice,
@@ -10,23 +10,12 @@ import {
   partBarSteps,
   songBars,
 } from '../../music/song';
-import { hasAudibleMaterial } from '../../music/arrangement';
+import { audibleRange } from '../../music/sounding';
 import { sounds } from '../../audio/score';
 import type { Editor } from './Composer';
 
-const options = { expectedOutputs: [{ type: 'text', languages: ['en'] }] };
-type LocalModel = {
-  availability: (opts: typeof options) => Promise<string>;
-  create: (
-    opts: typeof options,
-  ) => Promise<{ prompt: (text: string) => Promise<string>; destroy: () => void }>;
-};
-const model = (globalThis as typeof globalThis & { LanguageModel?: LocalModel }).LanguageModel;
-let capability: Promise<string> | undefined;
 export default function Coach({ song, idx, part, offset, play, playing, change, notify }: Editor) {
-  const [chosen, setChosen] = useState<number | null>(null),
-    [ai, setAi] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState<number | null>(null);
   const choice = chosen ?? coachChoice(part),
     tip = coachTips[choice],
     next = useMemo(() => suggestion(song, idx, choice), [song, idx, choice]);
@@ -35,6 +24,10 @@ export default function Coach({ song, idx, part, offset, play, playing, change, 
   const canAdd = songBars(song) + partBars(part) <= maxSongBars;
   const added = choice === 5;
   const target = next.parts[idx + (added ? 1 : 0)];
+  const audible = useMemo(
+    () => !!target && audibleRange({ ...next, parts: [target] }, 0, target.melody.length),
+    [next, target],
+  );
   const changedBar = useMemo(() => {
     if (choice === 5) return 0;
     if (next.bpm !== song.bpm) return 0;
@@ -49,40 +42,6 @@ export default function Coach({ song, idx, part, offset, play, playing, change, 
   const same = part.melody
     .slice(0, size)
     .every((n, i) => n === part.melody[i + size * (partBars(part) - 1)]);
-  useEffect(() => {
-    if (model) {
-      capability ??= model.availability(options).catch(() => 'unavailable');
-      void capability.then((v) => setAi(v === 'available'));
-    }
-  }, []);
-  const ask = async () => {
-    if (!model) return;
-    setBusy(true);
-    try {
-      const session = await model.create(options);
-      try {
-        const text = await session.prompt(
-          'Choose one useful next composition exercise. Return one digit only. 0 vary the melody, 1 simplify, 2 try minor chords, 3 add a cadence, 4 add energy' +
-            (canAdd ? ', 5 add a response' : '') +
-            '. Section data: ' +
-            JSON.stringify({
-              melody: part.melody,
-              chords: part.harmony.chords,
-              bpm: song.bpm,
-              drumHits: Object.values(part.drums).flat().filter(Boolean).length,
-            }),
-        );
-        if (!/^[0-5]$/.test(text.trim()) || (+text === 5 && !canAdd)) throw Error();
-        setChosen(+text);
-      } finally {
-        session.destroy();
-      }
-    } catch {
-      notify('기기 AI가 제안을 고르지 못했어요. 목록에서 직접 골라보세요.');
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <section className="mc-coach">
       <h3>
@@ -112,7 +71,7 @@ export default function Coach({ song, idx, part, offset, play, playing, change, 
       </select>
       {disabled ? (
         <p>응답을 더할 마디가 부족해요. 곡의 길이를 줄인 뒤 다시 시도해 보세요.</p>
-      ) : changedBar < 0 || !hasAudibleMaterial(target) ? (
+      ) : changedBar < 0 || !audible ? (
         <p>이 구간에서는 차이가 잘 들리지 않아요. 다른 제안을 골라보세요.</p>
       ) : (
         <>
@@ -156,11 +115,6 @@ export default function Coach({ song, idx, part, offset, play, playing, change, 
       <a href="#lessons">
         작곡 과정 둘러보기 <ArrowUpRight size={14} />
       </a>
-      {ai && (
-        <button className="mc-link" disabled={busy} onClick={() => void ask()}>
-          {busy ? '추천을 고르고 있어요…' : '기기 AI로 연습 추천받기'}
-        </button>
-      )}
     </section>
   );
 }

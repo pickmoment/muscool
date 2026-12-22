@@ -1,5 +1,6 @@
 import { backingSteps, backingStyles, type BackingStyleId } from './backing';
-import { setBackingPattern } from './chords';
+import { setBackingPattern, shiftChord } from './chords';
+import { relativeMajor, type Key } from './tonality';
 import { applyMeasureCandidate, chordCandidates } from './measure';
 import type { barGrid } from './meter';
 import { barNotes, type Part } from './song';
@@ -12,6 +13,7 @@ export function applyGenre(
   grid: ReturnType<typeof barGrid>,
   style: BackingStyleId,
   layers: GenreLayers,
+  key: Key = {},
 ) {
   const preset = backingStyles[style];
   if (layers !== 'harmony') {
@@ -27,10 +29,11 @@ export function applyGenre(
     });
   }
   if (layers !== 'rhythm') {
-    const home = preset.progression[bar % preset.progression.length];
+    const progression = preset.progression.map((id) => shiftChord(id, relativeMajor(key)));
+    const home = progression[bar % progression.length];
     const notes = barNotes(part, bar);
     const chord = notes.length
-      ? chordCandidates(notes, grid.starts, [home, ...preset.progression])[0].chord
+      ? chordCandidates(notes, grid.starts, [home, ...progression], key)[0].chord
       : (part.harmony.chords[bar] ?? home);
     const start = bar * grid.steps;
     const kick = part.drums.kick

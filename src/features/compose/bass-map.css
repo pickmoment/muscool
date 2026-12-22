@@ -1,0 +1,93 @@
+.bass-map.rg-map {
+  padding: 9px 12px;
+}
+.bass-map .rg-map-title {
+  font-size: 13px;
+}
+.bass-map .bm-key,
+.bass-map .bm-key span,
+.bass-map .rg-bars small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bass-map .bm-key {
+  gap: 10px;
+}
+.bass-map .bm-key span::before {
+  content: '';
+  width: 10px;
+  height: 4px;
+  background: currentColor;
+  border-radius: 2px;
+}
+.bass-map .bm-before {
+  color: #505d80;
+}
+.bass-map .bm-after {
+  color: #175838;
+}
+.bass-map .bm-kick {
+  color: #a34822;
+}
+.bass-map[data-original='true'] .bm-key .bm-before,
+.bass-map[data-original='false'] .bm-key .bm-after {
+  font-weight: 700;
+}
+.bass-map[data-original='true'] svg .bm-after,
+.bass-map[data-original='false'] svg .bm-before {
+  opacity: 0.7;
+}
+.bass-map .rg-bars {
+  padding-block: 4px;
+  margin-bottom: 0;
+}
+.bass-map .rg-bars button {
+  min-width: 84px;
+  padding: 5px 6px;
+  color: #3d5b49;
+  font-variant-numeric: tabular-nums;
+}
+.bass-map .rg-bars button:disabled {
+  opacity: 1;
+  border: 1px dashed #96aa9d;
+  background: #edf1ee;
+}
+.bass-map .rg-bars button:focus-visible {
+  outline-offset: 0;
+}
+.bass-map .rg-bars button span {
+  flex-wrap: nowrap;
+  line-height: 16px;
+}
+.bass-map .rg-bars button > svg {
+  display: block;
+  width: 100%;
+  height: 58px;
+}
+.bass-map .rg-bars button > svg path {
+  stroke: currentColor;
+}
+.bass-map .rg-bars small {
+  justify-content: center;
+  color: inherit;
+  font-size: 11px;
+  line-height: 16px;
+}
+.bass-map .rg-bars small b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+@media (max-width: 640px) {
+  .bass-map.rg-map {
+    padding: 8px;
+  }
+  .bass-map .rg-map-title > span {
+    flex-basis: 100%;
+  }
+  .bass-map .bm-key {
+    gap: 6px;
+  }
+}

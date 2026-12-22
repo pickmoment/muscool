@@ -12,7 +12,7 @@ const styleIds = Object.keys(backingStyles) as BackingStyleId[];
 const genres = [...new Set(styleIds.map((id) => backingStyles[id].genre))];
 const options: { id: GenreLayers; label: string }[] = [
   { id: 'all', label: '반주 전체' },
-  { id: 'rhythm', label: '리듬만' },
+  { id: 'rhythm', label: '드럼만' },
   { id: 'harmony', label: '화음·베이스만' },
 ];
 
@@ -67,7 +67,7 @@ function GenreDialog({
   const listen = (choice?: { style: BackingStyleId; layers: GenreLayers }) => {
     const draft = structuredClone(song);
     const section = draft.parts[idx];
-    if (choice) applyGenre(section, bar, grid, choice.style, choice.layers);
+    if (choice) applyGenre(section, bar, grid, choice.style, choice.layers, song);
     for (const note of melody) {
       // Restart notes carried into the loop and end sustains at its boundary.
       const index = bar * grid.steps + note.from;
@@ -155,7 +155,7 @@ function GenreDialog({
         <button
           className="primary-button"
           onClick={() => {
-            edit((p) => applyGenre(p, bar, grid, style, layers));
+            edit((p) => applyGenre(p, bar, grid, style, layers, song));
             onApply(layers);
             notify(
               `${measure}마디에 ${preset.genre} ${options.find(({ id }) => id === layers)!.label} 적용했어요.`,

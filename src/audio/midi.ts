@@ -1,3 +1,4 @@
+import { programs } from '../music/instruments';
 import type { Song } from '../music/song';
 import { partBars, songLength } from '../music/song';
 import { sounds } from './score';
@@ -8,15 +9,15 @@ function variable(value: number) {
   while ((value >>= 7)) result.unshift((value & 127) | 128);
   return result;
 }
-// Standard MIDI file, format 0, with 480 ticks per quarter note.
-export function renderMidi(s: Song) {
+
+function timing(s: Song) {
   const tempo = Math.round(60000000 / s.bpm);
   const grid = barGrid(s.meter);
   const ticks = 480 * quartersPerStep(s.meter);
   const clocks = grid.beats.every((beat) => beat === grid.beats[0])
     ? Math.round((24 * ticks * grid.beats[0]) / 480)
     : (24 * 4) / grid.denominator;
-  const track = [
+  return [
     0,
     255,
     81,
@@ -32,20 +33,22 @@ export function renderMidi(s: Song) {
     Math.log2(grid.denominator),
     clocks,
     8,
-    0,
-    193,
-    4,
-    0,
-    194,
-    33,
   ];
-  const events: { at: number; bytes: number[] }[] = [];
+}
+
+type MidiEvent = { at: number; bytes: number[] };
+
+function channelEvents(s: Song) {
+  const grid = barGrid(s.meter);
+  const events: MidiEvent[] = [];
   let sectionStart = 0;
   for (const part of s.parts) {
-    events.push({
-      at: sectionStart,
-      bytes: [192, { soft: 0, pluck: 24, bell: 10 }[part.instrument]],
-    });
+    const program = (channel: number, id: number) =>
+      events.push({ at: sectionStart, bytes: [192 + channel, id] });
+    program(1, part.chordInstrument ? programs[part.chordInstrument] : 4);
+    program(2, part.bassInstrument ? programs[part.bassInstrument] : 33);
+    program(0, programs[part.instrument]);
+    part.orchestra?.forEach((voice, i) => program(3 + i, programs[voice.instrument]));
     sectionStart += partBars(part) * grid.steps;
   }
   const end = songLength(s);
@@ -60,41 +63,73 @@ export function renderMidi(s: Song) {
       );
     }
   }
+  // At section boundaries release the old voice before its program changes.
+  // Stable sorting leaves program changes ahead of new attacks at that tick.
+  const release = (event: MidiEvent) => Number((event.bytes[0] & 240) === 128);
+  return events.sort((a, b) => a.at - b.at || release(b) - release(a));
+}
+
+function trackChunk(s: Song, events: MidiEvent[], track: number[]) {
+  const ticks = 480 * quartersPerStep(s.meter);
   let last = 0;
-  for (const { at, bytes } of events.sort((a, b) => a.at - b.at)) {
+  for (const { at, bytes } of events) {
     track.push(...variable((at - last) * ticks), ...bytes);
     last = at;
   }
-  track.push(...variable(Math.max(0, end - last) * ticks), 255, 47, 0);
+  track.push(...variable(Math.max(0, songLength(s) - last) * ticks), 255, 47, 0);
   const size = track.length;
-  return new Blob(
-    [
-      new Uint8Array([
-        77,
-        84,
-        104,
-        100,
-        0,
-        0,
-        0,
-        6,
-        0,
-        0,
-        0,
-        1,
-        1,
-        224,
-        77,
-        84,
-        114,
-        107,
-        size >>> 24,
-        (size >>> 16) & 255,
-        (size >>> 8) & 255,
-        size & 255,
-        ...track,
-      ]),
-    ],
-    { type: 'audio/midi' },
-  );
+  const chunk = new Uint8Array(size + 8);
+  chunk.set([77, 84, 114, 107]); // MTrk
+  new DataView(chunk.buffer).setUint32(4, size);
+  chunk.set(track, 8);
+  return chunk;
+}
+
+function file(format: 0 | 1, tracks: ReturnType<typeof trackChunk>[]) {
+  // MThd, header length, format, track count and 480 ticks per quarter.
+  const header = new Uint8Array([
+    77,
+    84,
+    104,
+    100,
+    0,
+    0,
+    0,
+    6,
+    0,
+    format,
+    0,
+    tracks.length,
+    1,
+    224,
+  ]);
+  return new Blob([header, ...tracks], { type: 'audio/midi' });
+}
+
+export function renderMidi(s: Song) {
+  return file(0, [trackChunk(s, channelEvents(s), timing(s))]);
+}
+
+function trackName(name: string) {
+  const bytes = new TextEncoder().encode(name);
+  return [0, 255, 3, ...variable(bytes.length), ...bytes];
+}
+
+export function renderMultitrackMidi(s: Song) {
+  const events = channelEvents(s);
+  const tracks = [trackChunk(s, [], [...trackName('Conductor'), ...timing(s)])];
+  const layers = Math.max(0, ...s.parts.map((part) => part.orchestra?.length ?? 0));
+  const names = [
+    'Melody',
+    'Chords',
+    'Bass',
+    ...Array.from({ length: layers }, (_, i) => 'Layer ' + (i + 1)),
+  ];
+  function add(channel: number, name: string) {
+    const lane = events.filter((e) => (e.bytes[0] & 15) === channel);
+    tracks.push(trackChunk(s, lane, trackName(name)));
+  }
+  names.forEach((name, channel) => add(channel, name));
+  add(9, 'Drums');
+  return file(1, tracks);
 }

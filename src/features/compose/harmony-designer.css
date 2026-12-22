@@ -1,0 +1,119 @@
+.harmony-modal .rg-fields {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.hd-fit {
+  margin: 12px 0 16px;
+}
+.hd-fit label:has(:disabled) {
+  color: #647469;
+  cursor: default;
+}
+.hd-nav,
+.hd-locks {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.hd-nav b,
+.hd-locks small {
+  margin-right: auto;
+}
+.hd-nav select,
+.harmony-modal .rg-checks select {
+  width: auto;
+  max-width: 55%;
+  font-size: 13px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+.hd-nav button,
+.hd-locks button {
+  border: 1px solid #d6dfd3;
+  background: white;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  min-width: 32px;
+  font-weight: 600;
+}
+.hd-locks {
+  flex-wrap: wrap;
+}
+.hd-locks button {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.hd-choices {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  margin-top: 8px;
+}
+.hd-choices button {
+  text-align: left;
+  padding: 9px 11px;
+  background: #f6f8f1;
+  border: 1px solid #dfe6d8;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.hd-choices button:hover,
+.hd-nav button:hover,
+.hd-locks button:hover {
+  border-color: #638561;
+}
+.hd-choices button[aria-pressed='true'] {
+  background: #214b39;
+  color: white;
+  border-color: #214b39;
+}
+.hd-choices small {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12px;
+}
+.hd-choices button[aria-pressed='true'] small {
+  color: #ddf0c1;
+}
+.hd-description {
+  min-height: 41px;
+}
+.hd-bars button {
+  padding: 5px;
+  min-width: 76px;
+  font-variant-numeric: tabular-nums;
+}
+.hd-bars button small,
+.hd-bars button b {
+  display: block;
+  line-height: 1.5;
+}
+.hd-bars button b {
+  font-size: 14px;
+  color: #183e31;
+}
+@media (max-width: 640px) {
+  .harmony-modal .rg-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hd-nav select {
+    flex: 1;
+  }
+  .hd-choices {
+    gap: 5px;
+    grid-template-columns: 1fr;
+  }
+  .hd-choices button {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  .hd-locks small {
+    width: 100%;
+  }
+  .hd-bars button {
+    min-width: 68px;
+  }
+}

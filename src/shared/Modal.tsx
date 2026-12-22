@@ -6,11 +6,13 @@ export function Modal({
   title,
   children,
   onClose,
+  className = '',
   focusFirstButton = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  className?: string;
   focusFirstButton?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -63,7 +65,7 @@ export function Modal({
       }}
     >
       <div
-        className="modal"
+        className={('modal ' + className).trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"

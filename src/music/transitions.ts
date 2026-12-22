@@ -1,4 +1,4 @@
-import type { ChordId } from './chords';
+import { approachChord } from './tonality';
 import { barGrid } from './meter';
 import { NOTE_NAMES } from './model';
 import { barNotes, drumOrder, partBars, type Part, type Song } from './song';
@@ -9,8 +9,6 @@ type Transition = {
   detail: string;
   song: Song;
 };
-
-const approachChords: Record<ChordId, ChordId> = { C: 'G', Cm: 'G', F: 'C', G: 'F', Am: 'G' };
 
 export function transitionCandidates(song: Song, before: number): Transition[] {
   const left = song.parts[before];
@@ -75,7 +73,7 @@ export function transitionCandidates(song: Song, before: number): Transition[] {
   }
 
   const openingChord = right.harmony.chords[0];
-  const endingChord = openingChord && approachChords[openingChord];
+  const endingChord = openingChord && approachChord(openingChord, song);
   if (endingChord && left.volumes.chords > 0 && left.harmony.chords[lastBar] !== endingChord) {
     const next = structuredClone(left);
     next.harmony.chords[lastBar] = endingChord;

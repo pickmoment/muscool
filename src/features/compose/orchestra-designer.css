@@ -1,0 +1,240 @@
+.orchestra-modal .rg-sub {
+  padding-bottom: 9px;
+}
+.od-body,
+.od-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+}
+.od-body {
+  padding: 12px 0;
+}
+.od-editor,
+.od-empty {
+  background: #f1f5ec;
+  border-radius: 13px;
+  padding: 14px;
+}
+.od-empty {
+  padding: 24px 14px;
+  line-height: 1.65;
+  color: #4d6557;
+  word-break: keep-all;
+}
+.od-tools,
+.od-rack,
+.od-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.od-body button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid #d4dfcf;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: white;
+  color: #26523e;
+  font-weight: 600;
+  font-size: 12px;
+  min-height: 32px;
+}
+.od-body button:enabled:hover {
+  border-color: #4e7e56;
+}
+.od-body button:disabled {
+  opacity: 0.5;
+}
+.od-tools button[aria-pressed='true'] {
+  background: #214c38;
+  color: white;
+  border-color: #214c38;
+}
+.od-tools .od-remove {
+  margin-left: auto;
+  color: #934e34;
+}
+.od-rack {
+  align-items: stretch;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+}
+.od-rack button {
+  flex-direction: column;
+  align-items: start;
+  min-width: 0;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  min-height: 76px;
+}
+.od-rack button[aria-pressed='true'] {
+  background: #e4f1c6;
+  border-color: #83a268;
+}
+.od-rack strong {
+  font-size: 14px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.od-rack small {
+  font-size: 11px;
+  font-weight: 500;
+  color: #52695c;
+}
+.od-rack .od-add {
+  border-style: dashed;
+  align-items: center;
+  justify-content: center;
+  background: #fbfcf8;
+  flex-direction: row;
+}
+.od-fields {
+  display: grid;
+  grid-template-columns: 1.1fr 1.6fr 0.95fr 0.95fr;
+  gap: 14px;
+}
+.od-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  align-items: center;
+}
+.od-fields input {
+  width: 100%;
+  min-width: 0;
+  accent-color: #326347;
+  margin: 0;
+}
+.od-fields span {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.od-strip {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  position: relative;
+  gap: 4px;
+  padding: 2px;
+}
+.od-strip button {
+  min-width: 56px;
+  flex: 1;
+  flex-direction: column;
+  padding: 5px 0;
+  color: #637568;
+  gap: 3px;
+  font-weight: 500;
+}
+.od-strip button div {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 32px;
+  color: #2c4d39;
+  font-size: 11px;
+  background: #f7f9f4;
+}
+.od-strip i {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: #e7ece1;
+  z-index: -1;
+}
+.od-strip button[data-sound='true'] i {
+  background: #c8e49a;
+}
+.od-strip button[data-sound='true'] b {
+  color: #2f6239;
+}
+.od-strip button[aria-pressed='true'] {
+  border-color: #375d3f;
+  box-shadow: 0 0 0 1px #375d3f;
+}
+.od-strip button[aria-current='step'] {
+  background: #214c38;
+  color: white;
+}
+.od-strip button[aria-current='step'] b {
+  color: white;
+}
+.od-hint,
+.od-status,
+.orchestra-modal .tx-silence {
+  font-size: 12px;
+  color: #526c5e;
+  line-height: 1.5;
+  word-break: keep-all;
+  margin: 0;
+}
+.od-status {
+  color: #214c38;
+  font-weight: 600;
+}
+.orchestra-modal .rg-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  padding: 9px 0 12px;
+}
+.orchestra-modal .rg-footer p {
+  width: 100%;
+}
+.orchestra-modal .rg-footer .rg-actions {
+  flex: 1 1 410px;
+  margin: 0;
+}
+.orchestra-modal .rg-footer .rg-checks {
+  gap: 8px;
+}
+.orchestra-modal .rg-footer select {
+  width: auto;
+  max-width: 100%;
+}
+@media (max-width: 680px) {
+  .od-rack,
+  .od-fields {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .od-rack .od-add:only-child {
+    grid-column: 1 / -1;
+  }
+  .od-rack button {
+    padding: 8px;
+  }
+  .od-body button {
+    min-height: 34px;
+    padding-inline: 7px;
+  }
+  .od-editor {
+    padding: 10px;
+  }
+  .od-strip button {
+    min-width: 54px;
+  }
+  .od-fields input {
+    height: 26px;
+  }
+  .od-tools .od-remove {
+    margin-left: 0;
+  }
+  .od-fields label {
+    gap: 3px;
+  }
+}

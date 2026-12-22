@@ -1,0 +1,7 @@
+VS Chamber Orchestra 2 Community Edition (VSCO 2 CE)
+CC0 1.0 Universal · https://creativecommons.org/publicdomain/zero/1.0/
+Original recordings by Sam Gossner and Simon Dalzell.
+Sample cutting by Elan Hickler / Soundemote.
+https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+Muscool uses 63 shortened, mono, 32 kHz MP3 samples. See scripts/prepare-samples.py
+for the exact original paths, selected dynamics, and conversion settings.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  maxSongBars,
   appendTheme,
   arrange,
   barPosition,
@@ -202,15 +203,15 @@ describe('한 곡 만들기', () => {
     expect(partBars(empty.parts[0])).toBe(4);
     expect(partLabel(empty.parts[0])).toBe('거리를 걷는 가락');
   });
-  it('32마디에 맞춰 후보를 만들고 꽉 찬 곡에서는 기존 주제를 다시 만든다', () => {
+  it('최대 마디 수에 맞춰 후보를 만들고 꽉 찬 곡에서는 기존 주제를 다시 만든다', () => {
     const song = newSong(0);
-    song.parts[0] = resizePart(song.parts[0], 31, 4);
+    song.parts[0] = resizePart(song.parts[0], maxSongBars - 1, 4);
     const full = randomTheme(song, 0, { random: () => 0.5 })!;
-    expect(songBars(full)).toBe(32);
+    expect(songBars(full)).toBe(maxSongBars);
     expect(partBars(full.parts[1])).toBe(1);
     expect(randomTheme(full, 0)).toBeNull();
     expect(randomTheme(full, null, { target: 1, bars: 2 })).toBeNull();
-    expect(songBars(randomTheme(full, null, { target: 0 })!)).toBe(32);
+    expect(songBars(randomTheme(full, null, { target: 0 })!)).toBe(maxSongBars);
   });
   it('바탕 주제 없이도 현재 박자와 빠르기로 만들며 자기 자신은 바탕으로 삼지 않는다', () => {
     const base = changeMeter(newSong(0), { signature: '6/8', division: 1 })!;
@@ -343,7 +344,8 @@ describe('한 곡 만들기', () => {
     expect(moveMelodyNote(p, 0, 18, 62)?.melody[18]).toBe(62);
     expect(moveMelodyNote(p, 0, 61, 62)).toBeNull();
     expect(moveMelodyNote(p, 0, -1, 62)).toBeNull();
-    expect(moveMelodyNote(p, 0, 4, 63)).toBeNull();
+    expect(moveMelodyNote(p, 0, 4, 63)?.melody[4]).toBe(63);
+    expect(moveMelodyNote(p, 0, 4, 35)).toBeNull();
     expect(p).toEqual(before);
   });
   it('앞 음의 길이가 가려져 있어도 다른 음의 이동은 현재 들리는 범위를 기준으로 한다', () => {
@@ -402,7 +404,7 @@ describe('한 곡 만들기', () => {
     expect(parseSong(JSON.parse(JSON.stringify(s)))).toEqual(s);
     expect(sounds(s, 496).find((e) => e.channel === 0)).toMatchObject({ duration: 16, midi: 60 });
     expect(sounds(s, 512)).toEqual([]);
-    s.parts.push(s.parts[0]);
+    while (songBars(s) <= maxSongBars) s.parts.push(s.parts[0]);
     expect(() => parseSong(s)).toThrow();
   });
   it.each([
@@ -420,7 +422,7 @@ describe('한 곡 만들기', () => {
     { lengths: Array(64).fill(0) },
     { role: 'end' },
     { lengths: [4] },
-    { melody: Array(64).fill(63) },
+    { melody: Array(64).fill(97) },
   ])('잘못된 구간 거부 %j', (data) => {
     const s = newSong(0);
     expect(() => parseSong({ ...s, parts: [{ ...s.parts[0], ...data }] })).toThrow();
@@ -436,10 +438,10 @@ describe('한 곡 만들기', () => {
       expect(parseSong(next)).toEqual(next);
     },
   );
-  it('응답으로 32마디 한도를 넘지 않는다', () => {
+  it('응답으로 최대 마디 한도를 넘지 않는다', () => {
     const s = newSong(2);
-    s.parts = Array(8).fill(s.parts[0]);
-    expect(suggestion(s, 0, 5).parts).toHaveLength(8);
+    s.parts = Array(maxSongBars / 4).fill(s.parts[0]);
+    expect(suggestion(s, 0, 5).parts).toHaveLength(maxSongBars / 4);
   });
   it.each(lessons)('$id 수업의 두 예시를 실습곡으로 변환해도 음과 구간이 유지된다', (lesson) => {
     for (const variant of ['a', 'b'] as const) {

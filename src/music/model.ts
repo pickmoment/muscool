@@ -1,12 +1,17 @@
+import { isInstrument, type Instrument } from './instruments';
+import { isPitch, pitchName, pitchRows } from './pitches';
+import { isBassPitch } from './bassline';
+export type { Instrument } from './instruments';
 import { emptyHarmony, isChordId } from './chords';
 import type { Harmony } from './chords';
-import { isBackingStyle, type BackingPattern } from './backing';
+import { chordModes, isBackingStyle, type BackingPattern } from './backing';
 
 export const STEPS_PER_BAR = 16;
 export const BARS = 4;
 export const TOTAL_STEPS = STEPS_PER_BAR * BARS;
 export const NOTE_ROWS = [72, 69, 67, 64, 62, 60] as const;
 export const NOTE_NAMES: Record<number, string> = {
+  ...Object.fromEntries(pitchRows.map((n) => [n, pitchName(n)])),
   72: '도',
   69: '라',
   67: '솔',
@@ -15,11 +20,13 @@ export const NOTE_NAMES: Record<number, string> = {
   60: '도',
 };
 export type DrumId = 'kick' | 'snare' | 'hat';
-export type Instrument = 'soft' | 'bell' | 'pluck';
+
 export type SectionId = 'A' | 'B';
 export type MusicSection = {
   drums: Record<DrumId, boolean[]>;
   melody: (number | null)[];
+  /** Manual onsets replace the chord-derived bass for the entire section. */
+  bassline?: (number | null)[];
   volumes: { drums: number; melody: number; chords: number; bass: number };
   harmony: Harmony;
   instrument: Instrument;
@@ -122,13 +129,28 @@ function parsePatterns(value: unknown, bars: number, size: number): (BackingPatt
   return Array.from(value, (pattern) => {
     if (pattern === null) return null;
     if (!pattern || !isBackingStyle(pattern.style)) throw Error('반주 스타일을 확인해 주세요.');
-    return { style: pattern.style, chords: hits(pattern.chords), bass: hits(pattern.bass) };
+    const { chordMode, bassStyle } = pattern;
+    if (
+      chordMode !== undefined &&
+      (typeof chordMode !== 'string' || !Object.hasOwn(chordModes, chordMode))
+    )
+      throw Error('화음 연주법을 확인해 주세요.');
+    if (bassStyle !== undefined && bassStyle !== 'plain' && !isBackingStyle(bassStyle))
+      throw Error('베이스 연주법을 확인해 주세요.');
+    return {
+      style: pattern.style,
+      chords: hits(pattern.chords),
+      bass: hits(pattern.bass),
+      ...(chordMode && { chordMode }),
+      ...(bassStyle && { bassStyle }),
+    };
   });
 }
 export function sectionOf(project: MusicSection): MusicSection {
   return structuredClone({
     drums: project.drums,
     melody: project.melody,
+    ...(project.bassline && { bassline: project.bassline }),
     volumes: project.volumes,
     harmony: project.harmony,
     instrument: project.instrument,
@@ -139,10 +161,18 @@ export function parseMusicSection(
   legacy = false,
   steps = TOTAL_STEPS,
   bars = BARS,
+  chromatic = false,
 ): MusicSection {
   if (!value || typeof value !== 'object')
     throw new Error('구간의 음악 데이터가 올바르지 않습니다.');
   const p = value as MusicSection;
+  if (
+    p.bassline !== undefined &&
+    (!Array.isArray(p.bassline) ||
+      p.bassline.length !== steps ||
+      !Array.from(p.bassline).every((n) => n === null || isBassPitch(n)))
+  )
+    throw new Error('베이스 음표의 높이와 칸 수를 확인해 주세요.');
   if (
     !p.drums ||
     !['kick', 'snare', 'hat'].every((id) => {
@@ -156,7 +186,9 @@ export function parseMusicSection(
     !Array.isArray(p.melody) ||
     p.melody.length !== steps ||
     !Array.from(p.melody).every(
-      (n) => n === null || NOTE_ROWS.includes(n as (typeof NOTE_ROWS)[number]),
+      (n) =>
+        n === null ||
+        (chromatic ? isPitch(n) : NOTE_ROWS.includes(n as (typeof NOTE_ROWS)[number])),
     )
   )
     throw new Error('음표 데이터가 올바르지 않습니다.');
@@ -164,7 +196,7 @@ export function parseMusicSection(
     !p.volumes ||
     !inRange(p.volumes.drums, 0, 1) ||
     !inRange(p.volumes.melody, 0, 1) ||
-    !['soft', 'bell', 'pluck'].includes(p.instrument)
+    !isInstrument(p.instrument)
   )
     throw new Error('악기 설정이 올바르지 않습니다.');
   if (
@@ -187,6 +219,7 @@ export function parseMusicSection(
   return {
     drums: { kick: [...p.drums.kick], snare: [...p.drums.snare], hat: [...p.drums.hat] },
     melody: [...p.melody],
+    ...(p.bassline && { bassline: [...p.bassline] }),
     volumes: {
       drums: p.volumes.drums,
       melody: p.volumes.melody,

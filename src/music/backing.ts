@@ -3,7 +3,7 @@ import type { barGrid } from './meter';
 import type { DrumId } from './model';
 
 type Style = {
-  genre: '팝' | '록' | '힙합' | '발라드';
+  genre: '팝' | '록' | '힙합' | '발라드' | '하우스' | '보사노바' | '실내악' | '시네마틱';
   name: string;
   description: string;
   drums: Record<DrumId, readonly number[]>;
@@ -114,10 +114,73 @@ export const backingStyles = {
     chordSustain: 0.94,
     bassSustain: 0.79,
   },
+  'house-pulse': {
+    genre: '하우스',
+    name: '포 온 더 플로어',
+    description: '네 박의 킥과 엇박의 하이햇이 번갈아 울려요.',
+    drums: { kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14] },
+    progression: ['Am', 'F', 'C', 'G'],
+    chords: [2, 6, 10, 14],
+    bass: [0, 3, 6, 8, 11, 14],
+    voicing: 'triad',
+    chordSustain: 0.46,
+    bassSustain: 0.56,
+  },
+  'bossa-sync': {
+    genre: '보사노바',
+    name: '싱코페이션',
+    description: '당겨 치는 화음과 부드러운 두 박 베이스를 겹쳐요.',
+    drums: { kick: [0, 6, 8, 14], snare: [3, 6, 10, 13], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
+    progression: ['Cmaj7', 'Am7', 'Dm7', 'G7'],
+    chords: [0, 3, 6, 10, 13],
+    bass: [0, 8],
+    voicing: 'triad',
+    chordSustain: 0.71,
+    bassSustain: 0.81,
+  },
+  'chamber-line': {
+    genre: '실내악',
+    name: '분산 화음',
+    description: '타악기를 쉬고 낮은 음 위에 화음을 차례로 쌓아요.',
+    drums: { kick: [], snare: [], hat: [] },
+    progression: ['C', 'Em', 'F', 'G'],
+    chords: [0, 6, 12],
+    bass: [0],
+    voicing: 'arpeggio',
+    chordSustain: 0.88,
+    bassSustain: 0.95,
+  },
+  'film-arc': {
+    genre: '시네마틱',
+    name: '느린 박동',
+    description: '성긴 북소리 위로 긴 화음이 울려요.',
+    drums: { kick: [0, 10], snare: [14], hat: [] },
+    progression: ['Am', 'Fmaj7', 'C', 'Gsus4'],
+    chords: [0],
+    bass: [0, 10],
+    voicing: 'triad',
+    chordSustain: 0.99,
+    bassSustain: 0.94,
+  },
 } as const satisfies Record<string, Style>;
 
 export type BackingStyleId = keyof typeof backingStyles;
-export type BackingPattern = { style: BackingStyleId; chords: number[]; bass: number[] };
+export const chordModes = {
+  block: '리듬 컴핑',
+  arpeggio: '분산 화음',
+  strum: '스트로크',
+  alberti: '알베르티 베이스',
+  short: '스타카토',
+} as const;
+export type ChordMode = keyof typeof chordModes;
+export type BackingPattern = {
+  style: BackingStyleId;
+  chords: number[];
+  bass: number[];
+  // A chord rhythm edit must leave automatic bass articulation alone.
+  bassStyle?: BackingStyleId | 'plain';
+  chordMode?: ChordMode;
+};
 
 export function isBackingStyle(value: unknown): value is BackingStyleId {
   return typeof value === 'string' && Object.hasOwn(backingStyles, value);

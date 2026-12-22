@@ -1,9 +1,12 @@
+import { texture } from '../music/texture';
+import { orchestraNotes } from '../music/orchestraNotes';
+import { bassDuration, matchesAutoBassBar, secondBackingStep } from '../music/bassline';
 import { playbackFrame, playbackLength } from '../music/arrangement';
 import { CHORDS, backingNotes, type ChordId } from '../music/chords';
 import { backingStyles, type BackingPattern } from '../music/backing';
 import type { DrumId, Project, Instrument, MusicSection } from '../music/model';
 import { barPosition, lastNote, melodyDuration, melodySpace, songLength } from '../music/song';
-import type { Song } from '../music/song';
+import type { Part, Song } from '../music/song';
 import { barGrid, quartersPerStep } from '../music/meter';
 
 export type Score = Project | Song;
@@ -18,7 +21,7 @@ export type Sound = {
   midi: number;
   volume: number;
   duration: number;
-  instrument: Instrument;
+  instrument: Instrument | 'bass' | 'chords';
   drum?: DrumId;
 };
 const drums = { kick: 36, snare: 38, hat: 42 };
@@ -29,8 +32,16 @@ function styledBacking(
   step: number,
   size: number,
   volumes: MusicSection['volumes'],
+  autoBass: boolean,
+  part?: Part,
 ) {
-  const { voicing, chordSustain, bassSustain } = backingStyles[pattern.style];
+  const style = backingStyles[pattern.style];
+  const voicing = pattern.chordMode ?? style.voicing;
+  const chordSustain = voicing === 'short' ? 0.25 : style.chordSustain;
+  const bassSustain =
+    pattern.bassStyle === 'plain'
+      ? 5 / 8
+      : backingStyles[pattern.bassStyle ?? pattern.style].bassSustain;
   const chord = CHORDS[id];
   const events: Sound[] = [];
   const nextChord = pattern.chords.find((hit) => hit > step) ?? size;
@@ -39,28 +50,41 @@ function styledBacking(
     const pitches =
       voicing === 'power' ? [chord.root + 12, chord.root + 19, chord.root + 24] : chord.notes;
     const chordSpan = nextChord - chordStart;
-    for (const [voice, midi] of pitches.entries()) {
+    // Use the actual grid for attacks so live, WAV and MIDI have the same timing.
+    const order =
+      voicing === 'alberti' ? [pitches[0], pitches[2], pitches[1], pitches[2]] : pitches;
+    const count = voicing === 'alberti' ? Math.min(4, chordSpan) : order.length;
+    for (let voice = 0; voice < count; voice++) {
       const spread =
-        voicing === 'arpeggio'
-          ? Math.min(chordSpan - 1, Math.floor((voice * chordSpan) / pitches.length))
-          : 0;
+        voicing === 'arpeggio' || voicing === 'alberti'
+          ? Math.floor((voice * chordSpan) / count)
+          : voicing === 'strum'
+            ? Math.min(chordSpan - 1, voice)
+            : 0;
       if (step === chordStart + spread) {
+        const midi =
+          voicing === 'alberti'
+            ? order[(pattern.chords.indexOf(chordStart) * count + voice) % 4]
+            : order[voice];
         events.push({
           channel: 1,
           midi,
-          instrument: 'soft',
+          instrument: part?.chordInstrument ?? 'chords',
           volume: volumes.chords * 0.45,
-          duration: Math.max(1, Math.floor((nextChord - step) * chordSustain)),
+          duration:
+            voicing === 'alberti'
+              ? Math.floor(((voice + 1) * chordSpan) / count) - spread
+              : Math.max(1, Math.floor((nextChord - step) * chordSustain)),
         });
       }
     }
   }
-  if (pattern.bass.includes(step)) {
+  if (autoBass && pattern.bass.includes(step)) {
     const nextBass = pattern.bass.find((hit) => hit > step) ?? size;
     events.push({
       channel: 2,
       midi: chord.root,
-      instrument: 'pluck',
+      instrument: part?.bassInstrument ?? 'bass',
       volume: volumes.bass * 0.7,
       duration: Math.max(1, Math.floor((nextBass - step) * bassSustain)),
     });
@@ -96,11 +120,13 @@ export function sounds(
         instrument: 'soft',
       });
   }
-  const second = grid.starts[Math.ceil(grid.starts.length / 2)] ?? grid.steps;
+  const second = secondBackingStep(grid);
   const bar = Math.floor(i / grid.steps);
   const id = p.harmony.chords[bar];
   const pattern = p.harmony.patterns?.[bar];
-  if (pattern && id) events.push(...styledBacking(pattern, id, withinBar, grid.steps, volumes));
+  const autoBass = !p.bassline || (p.bassline[i] != null && matchesAutoBassBar(p, bar, grid));
+  if (pattern && id)
+    events.push(...styledBacking(pattern, id, withinBar, grid.steps, volumes, autoBass, part));
   const harmony = pattern
     ? null
     : part
@@ -115,17 +141,26 @@ export function sounds(
         channel: 1,
         midi,
         volume: volumes.chords * 0.45,
-        instrument: 'soft',
+        instrument: part?.chordInstrument ?? 'chords',
         duration: Math.max(1, span - 1),
       });
-    if (harmony.bass !== null)
+    if (autoBass && harmony.bass !== null)
       events.push({
         channel: 2,
         midi: harmony.bass,
         volume: volumes.bass * 0.7,
-        instrument: 'pluck',
+        instrument: part?.bassInstrument ?? 'bass',
         duration: Math.max(1, Math.floor((span * 5) / 8)),
       });
+  }
+  if (!autoBass && p.bassline && p.bassline[i] != null) {
+    events.push({
+      channel: 2,
+      midi: p.bassline[i],
+      volume: volumes.bass * 0.7,
+      instrument: part?.bassInstrument ?? 'bass',
+      duration: bassDuration(p.bassline, i, grid.steps, grid.steps / grid.numerator),
+    });
   }
   const previous = carryMelody && part && withinBar === 0 && bar > 0 ? lastNote(part, bar - 1) : -1;
   const noteIndex =
@@ -142,5 +177,13 @@ export function sounds(
       instrument: p.instrument,
     });
   }
-  return events.filter((e) => e.volume > 0);
+  const base =
+    part && (part.energy !== undefined || part.dropout || part.texture)
+      ? texture(events, part, i, grid, noteIndex)
+      : events;
+  // The orchestration has its own bar gates and gain. Its channels must never
+  // pass through the six base-layer gates, even when a source part is muted.
+  if (part?.orchestra?.length && 'parts' in score)
+    base.push(...orchestraNotes(part, i, grid, noteIndex, score));
+  return base.filter((e) => e.volume > 0);
 }

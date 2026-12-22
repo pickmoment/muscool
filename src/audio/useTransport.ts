@@ -8,7 +8,7 @@ export function useTransport(
   onError: (message: string) => void,
   levels: PlaybackLevels,
 ) {
-  const engine = useRef(new AudioEngine());
+  const engine = useRef(new AudioEngine(onError));
   const projectRef = useRef(project);
   projectRef.current = project;
   const [playingId, setPlayingId] = useState('');
