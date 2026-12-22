@@ -16,7 +16,7 @@ export default function SceneLab({
   close: () => void;
 }) {
   const lesson = lessons.find((l) => l.id === sceneLesson[step.topic])!;
-  const session = useLessonSession(lesson, transport, () => {});
+  const session = useLessonSession(transport);
   return (
     <Modal title={lesson.title} className="mc jr-lab-modal" onClose={close} focusFirstButton>
       <p>작품과 분리된 4/4박자 예시예요. {insights[lesson.id].feel}</p>

@@ -12,6 +12,7 @@ import {
 } from '../../music/song';
 import { review, type Finding } from '../../music/songReview';
 import type { Editor } from '../compose/Composer';
+import { useLivePreview } from '../compose/useLivePreview';
 import './song-review.css';
 
 const filters = ['전체', '구조', '멜로디', '화성', '리듬', '편성', '연결'] as const;
@@ -64,20 +65,12 @@ export default function SongReview({
   const current = listening && transport.step >= 0 ? Math.floor(transport.step / steps) : -1;
   useEffect(() => () => stop(), [stop]);
 
-  function listen() {
-    if (listening) return stop();
-    void transport.start(
-      song,
-      {
-        start: start * steps,
-        end: (end + 1) * steps,
-        loop,
-        audition: true,
-      },
-      undefined,
-      'review-range',
-    );
-  }
+  const listen = useLivePreview(transport, {
+    'review-range': {
+      score: song,
+      range: { start: start * steps, end: (end + 1) * steps, loop, audition: true },
+    },
+  });
 
   return (
     <div className="sr-content">
@@ -104,7 +97,6 @@ export default function SongReview({
                 aria-pressed={filter === category}
                 disabled={!count}
                 onClick={() => {
-                  stop();
                   setFilter(category);
                   setIndex(0);
                   if (list.current) list.current.scrollTop = 0;
@@ -120,14 +112,7 @@ export default function SongReview({
         <div className="sr-results">
           <div className="sr-list" ref={list} role="group" aria-label="점검 목록">
             {visible.map((item, i) => (
-              <button
-                key={i}
-                aria-pressed={i === index}
-                onClick={() => {
-                  stop();
-                  setIndex(i);
-                }}
-              >
+              <button key={i} aria-pressed={i === index} onClick={() => setIndex(i)}>
                 <span>
                   <strong data-check={item.severity === '확인'}>{item.severity}</strong>
                   {item.category} · {barsLabel(item.start, item.end)}
@@ -185,7 +170,11 @@ export default function SongReview({
           )}
         </div>
         <div className="sr-controls">
-          <button className="primary-button" onClick={listen} aria-pressed={listening}>
+          <button
+            className="primary-button"
+            onClick={() => listen('review-range')}
+            aria-pressed={listening}
+          >
             {listening ? <Square size={14} /> : <Play size={14} />}
             {listening
               ? current >= 0
@@ -198,23 +187,13 @@ export default function SongReview({
               <input
                 type="checkbox"
                 checked={around}
-                onChange={(e) => {
-                  stop();
-                  setAround(e.target.checked);
-                }}
+                onChange={(e) => setAround(e.target.checked)}
               />
               앞뒤 한 마디 포함
             </label>
           )}
           <label>
-            <input
-              type="checkbox"
-              checked={loop}
-              onChange={(e) => {
-                stop();
-                setLoop(e.target.checked);
-              }}
-            />
+            <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
             반복 듣기
           </label>
           <button className="secondary-button" onClick={close}>

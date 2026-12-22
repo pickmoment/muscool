@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLivePreview } from './useLivePreview';
 import { Music2, Play, Square } from 'lucide-react';
 import { backingStyles, type BackingStyleId } from '../../music/backing';
 import { applyGenre, type GenreLayers } from '../../music/genre';
@@ -53,40 +54,35 @@ function GenreDialog({
   const [style, setStyle] = useState(part.harmony.patterns?.[bar]?.style ?? styleIds[0]);
   const [layers, setLayers] = useState<GenreLayers>('all');
   const preset = backingStyles[style];
-  const grid = barGrid(song.meter);
+  const grid = useMemo(() => barGrid(song.meter), [song.meter]);
   const start = offset + bar * grid.steps;
   const measure = start / grid.steps + 1;
   const contents = measureContents(part, bar);
-  const melody = barNotes(part, bar);
+  const melody = useMemo(() => barNotes(part, bar), [part, bar]);
   const canHearOriginal = contents.rhythm || contents.chord || melody.length > 0;
-  const { playingId, start: startPlayback, stop } = transport;
+  const { playingId, stop } = transport;
   const previewing = playingId === 'genre-preview';
   const original = playingId === 'genre-original';
   useEffect(() => () => stop(), [stop]);
 
-  const listen = (choice?: { style: BackingStyleId; layers: GenreLayers }) => {
-    const draft = structuredClone(song);
-    const section = draft.parts[idx];
-    if (choice) applyGenre(section, bar, grid, choice.style, choice.layers, song);
-    for (const note of melody) {
-      // Restart notes carried into the loop and end sustains at its boundary.
-      const index = bar * grid.steps + note.from;
-      section.melody[index] = note.midi;
-      section.lengths[index] = note.to - note.from;
-      section.strengths[index] = part.strengths[note.i];
-    }
-    void startPlayback(
-      draft,
-      { start, end: start + grid.steps, loop: true },
-      undefined,
-      choice ? 'genre-preview' : 'genre-original',
-    );
-  };
-  const selectStyle = (next: BackingStyleId) => {
-    if (style === next) return;
-    setStyle(next);
-    if (previewing || original) listen({ style: next, layers });
-  };
+  const [source, result] = useMemo(
+    () =>
+      [false, true].map((proposed) => {
+        const draft = structuredClone(song);
+        const section = draft.parts[idx];
+        if (proposed) applyGenre(section, bar, grid, style, layers, song);
+        for (const note of melody) {
+          // Restart notes carried into the loop and end sustains at its boundary.
+          const index = bar * grid.steps + note.from;
+          section.melody[index] = note.midi;
+          section.lengths[index] = note.to - note.from;
+          section.strengths[index] = part.strengths[note.i];
+        }
+        return { score: draft, range: { start, end: start + grid.steps, loop: true } };
+      }),
+    [song, idx, bar, grid, style, layers, melody, part, start],
+  );
+  const listen = useLivePreview(transport, { 'genre-original': source, 'genre-preview': result });
 
   return (
     <Modal title={`${measure}마디 장르 반주`} onClose={close}>
@@ -97,7 +93,7 @@ function GenreDialog({
             aria-pressed={preset.genre === genre}
             onClick={() => {
               if (preset.genre !== genre)
-                selectStyle(styleIds.find((id) => backingStyles[id].genre === genre)!);
+                setStyle(styleIds.find((id) => backingStyles[id].genre === genre)!);
             }}
           >
             {genre}
@@ -108,7 +104,7 @@ function GenreDialog({
         {styleIds
           .filter((id) => backingStyles[id].genre === preset.genre)
           .map((id) => (
-            <button key={id} aria-pressed={style === id} onClick={() => selectStyle(id)}>
+            <button key={id} aria-pressed={style === id} onClick={() => setStyle(id)}>
               {backingStyles[id].name}
             </button>
           ))}
@@ -116,15 +112,7 @@ function GenreDialog({
       <p>{preset.description}</p>
       <div className="mc-chips" role="group" aria-label="바꿀 파트">
         {options.map(({ id, label }) => (
-          <button
-            key={id}
-            aria-pressed={layers === id}
-            onClick={() => {
-              if (layers === id) return;
-              setLayers(id);
-              if (previewing || original) listen({ style, layers: id });
-            }}
-          >
+          <button key={id} aria-pressed={layers === id} onClick={() => setLayers(id)}>
             {label}
           </button>
         ))}
@@ -133,7 +121,7 @@ function GenreDialog({
         <button
           className="mc-btn"
           aria-pressed={previewing}
-          onClick={() => (previewing ? stop() : listen({ style, layers }))}
+          onClick={() => listen('genre-preview')}
         >
           {previewing ? <Square size={15} /> : <Play size={15} />}
           {previewing ? '미리 듣기 정지' : '바꾼 반주 반복 듣기'}
@@ -142,7 +130,7 @@ function GenreDialog({
           className="mc-btn"
           disabled={!canHearOriginal}
           aria-pressed={original}
-          onClick={() => (original ? stop() : listen())}
+          onClick={() => listen('genre-original')}
         >
           {original ? <Square size={15} /> : <Play size={15} />}
           {original ? '현재 마디 정지' : '현재 마디 반복 듣기'}

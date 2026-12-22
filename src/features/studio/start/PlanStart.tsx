@@ -26,7 +26,7 @@ export default function PlanStart({
   const song = useMemo(() => (style ? restyle(layout, style) : layout), [style, layout]);
   const canPreview = style && song.parts.some((p) => (p.energy ?? 100) >= 25);
   return (
-    <div className="seed-controls" onChange={() => transport.stop()}>
+    <div className="seed-controls">
       {energy ? (
         <>
           <div className="seed-line seed-options">
@@ -34,10 +34,7 @@ export default function PlanStart({
               <button
                 key={c.name}
                 aria-pressed={levels.join() === c.values.join()}
-                onClick={() => {
-                  transport.stop();
-                  setLevels(c.values);
-                }}
+                onClick={() => setLevels(c.values)}
               >
                 {c.name}
               </button>
@@ -72,22 +69,10 @@ export default function PlanStart({
           </div>
           <div className="seed-line seed-edit">
             <small>{songBars(song)}마디</small>
-            <button
-              disabled={levels.length <= 2}
-              onClick={() => {
-                transport.stop();
-                setLevels(levels.slice(0, -1));
-              }}
-            >
+            <button disabled={levels.length <= 2} onClick={() => setLevels(levels.slice(0, -1))}>
               구간 빼기
             </button>
-            <button
-              disabled={levels.length >= 6}
-              onClick={() => {
-                transport.stop();
-                setLevels([...levels, 60]);
-              }}
-            >
+            <button disabled={levels.length >= 6} onClick={() => setLevels([...levels, 60])}>
               구간 추가
             </button>
           </div>
@@ -96,14 +81,7 @@ export default function PlanStart({
         <>
           <div className="seed-formats">
             {Object.entries(forms).map(([id, f]) => (
-              <button
-                key={id}
-                aria-pressed={form === id}
-                onClick={() => {
-                  transport.stop();
-                  setForm(id as FormId);
-                }}
-              >
+              <button key={id} aria-pressed={form === id} onClick={() => setForm(id as FormId)}>
                 {f.title}
               </button>
             ))}

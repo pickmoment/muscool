@@ -12,6 +12,7 @@ import { audition, type Scope } from '../../music/candidates/audition';
 import { drumOrder, partBars } from '../../music/song';
 import { layerMode } from '../../music/texture';
 import { CHORDS } from '../../music/chords';
+import { useLivePreview } from './useLivePreview';
 import type { Editor } from './Composer';
 import './candidates.css';
 
@@ -130,8 +131,19 @@ function Choices({
       ? recommendMeasure(song, idx, bar, element)
       : list.slice(startIndex, startIndex + pageSize);
   const number = offset / context.grid.steps + bar + 1;
+  const previews = useMemo(() => {
+    const prefix = 'compare-idea-' + element + '-';
+    return Object.fromEntries(
+      Array.from({ length: 4 }, (_, i) => {
+        const item = list[startIndex + i];
+        if (guided || i >= pageSize || !item) return [prefix + i, null];
+        const { draft, start, end } = audition(context, item, scope);
+        return [prefix + i, { score: draft, range: { start, end, audition: true, loop: false } }];
+      }),
+    );
+  }, [context, element, guided, list, pageSize, scope, startIndex]);
+  const preview = useLivePreview(transport, previews);
   function choose(name: string, nextPage = 0) {
-    transport.stop();
     setGroup(name);
     setPage(nextPage);
   }
@@ -171,7 +183,6 @@ function Choices({
               aria-label="후보 듣기 범위"
               value={scope}
               onChange={(e) => {
-                transport.stop();
                 setScope(e.target.value as Scope);
               }}
             >
@@ -239,6 +250,7 @@ function Choices({
                   aria-label={item.title + ' ' + label}
                   aria-pressed={active}
                   onClick={() => {
+                    if (!guided) return preview(id);
                     if (active) {
                       transport.stop();
                       return;

@@ -2,9 +2,9 @@
 
 ## 작품과 실습
 
-배우기 홈은 `#lessons`, 이론 수업은 `#lessons/<수업 ID>`, 작품 목록은 `#lessons/projects`, 작품별 수업은 `#lessons/<작품 ID>`를 사용합니다. 이론 수업의 위치와 구별·완료 기록은 `Progress`, 연습곡의 실습 마디와 청취 기록은 `Work.course`, 작품별 과정은 `Work.study`로 분리합니다. 작업 파일과 버전에는 곡 데이터만 담습니다.
+배우기 홈은 `#lessons`, 8마디 편곡은 `#lessons/remix`, 이론 수업은 `#lessons/<수업 ID>`, 작품 목록은 `#lessons/projects`, 작품별 수업은 `#lessons/<작품 ID>`를 사용합니다. 이론 수업의 위치와 메모·완료 기록은 `Progress`, 연습곡의 실습 마디와 청취 기록은 `Work.course`, 작품별 과정은 `Work.study`로 분리합니다. 작업 파일과 버전에는 곡 데이터만 담습니다.
 
-수업의 두 예시는 `src/content/examples.ts`, 심화 설명과 도구 안내는 `src/content/insights.ts`, 실험실의 변수와 악보 생성은 `src/music/soundLab.ts`에 있습니다. 실험과 구별 문제는 임시 악보로 재생합니다. `src/music/course.ts`는 연습곡의 실제 음표와 리듬에서 피드백을 만들고 편집 후 재생을 확인합니다. 4/4박자 16칸의 네 마디 구간 한두 개로 구성된 연습곡은 내 음악에서 열어도 실습으로 돌아갑니다. 다른 형식으로 편집된 이전 곡은 일반 편집기에서 엽니다. 일반 편집기로 옮길 때는 `studioCopy`로 새 ID를 발급하고 `#edit/<사본 ID>/<수업 ID>`에서 해당 도구 안내를 표시합니다.
+수업의 두 예시는 `src/content/examples.ts`, 심화 설명과 도구 안내는 `src/content/insights.ts`, 실험실의 변수와 악보 생성은 `src/music/soundLab.ts`에 있습니다. 미션은 `src/content/missions.ts`에 정의합니다. `src/music/missionFeedback.ts`가 연습곡의 수정 전후를 비교해 피드백을 만들고 `src/music/course.ts`가 실습과 청취 여부를 확인합니다. `src/music/remix.ts`는 예시의 여덟 마디에서 파트별 소리를 마디 단위로 켜고 끕니다. 4/4박자 16칸의 네 마디 구간 한두 개로 구성된 연습곡은 내 음악에서 열어도 실습으로 돌아갑니다. 다른 형식으로 편집된 이전 곡은 일반 편집기에서 엽니다. 일반 편집기로 옮길 때는 `studioCopy`로 새 ID를 발급하고 `#edit/<사본 ID>/<수업 ID>`에서 해당 도구 안내를 표시합니다.
 
 세 작품의 단계와 이론은 `src/content/journeys.ts`, 비교 음원에 쓸 악보와 복습 과제는 `src/music/journey.ts`에서 만듭니다. 예시 악보 두 개는 `docs/examples`의 JSON을 빌드할 때 불러옵니다. 예시 실습은 임시 사본에서 수행하며 내 곡에 자동으로 반영하지 않습니다. 수정 전후 비교의 기준은 현재 단계를 열었을 때의 악보입니다. 다시 열어도 비교할 버전은 버전 보관함에 저장합니다.
 
@@ -25,6 +25,8 @@
 - 편곡 제안과 변주는 사본에서 계산합니다. 학습용 Project의 제한된 음역은 기존과 같으며 자유 작곡용 Song은 MIDI 36~96을 허용합니다.
 
 ## 오디오와 입력
+
+`src/audio/playbackCursor.ts`는 새 음을 예약할 때마다 현재 악보와 재생 범위를 확인합니다. 박자가 바뀌면 마디 경계에서 새 격자로 이동합니다. 수업의 `LivePlayer`는 반복을 예약할 때 예시를 교체하고 실제 재생이 경계에 도달했을 때 화면과 청취 상태를 갱신합니다. 도중에 편집하거나 듣는 구간을 바꾼 회차는 실습 청취에서 제외합니다.
 
 `src/audio/score.ts`의 sounds가 각 시점의 멜로디, 화음, 베이스, 드럼과 추가 악기를 같은 이벤트 목록으로 변환합니다. 다음 멜로디나 구간 경계에서 음 길이를 제한합니다. Web Audio 재생과 WAV 출력은 합성기와 녹음 샘플 재생기를 공유합니다. `src/music/texture.ts`가 재생과 출력 시점에 에너지와 마지막 박 쉼을 적용합니다.
 

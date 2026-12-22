@@ -9,7 +9,6 @@
 .sound-lab h3,
 .sl-settings,
 .sl-settings label,
-.sl-actions,
 .sl-options,
 .sl-control,
 .sl-control label,
@@ -187,13 +186,6 @@
 .sl-count-8 .sl-drum {
   font-size: 10px;
 }
-.sl-actions {
-  margin: 4px 0 12px;
-  justify-content: flex-end;
-}
-.sl-actions button[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px #7a9752;
-}
 .sl-tones,
 .sl-tones > div {
   display: flex;
@@ -232,11 +224,6 @@
   .sl-count-4 {
     grid-template-columns: 1fr;
   }
-  .mc .sl-actions > button {
-    flex: 1;
-    padding-inline: 4px;
-    gap: 6px;
-  }
   .sl-control > b {
     min-width: 44px;
   }
@@ -245,4 +232,10 @@
   .sl-count-8 {
     grid-template-columns: 1fr;
   }
+}
+
+.sound-lab .sl-edit-label {
+  display: block;
+  margin-block: 10px 4px;
+  color: #466449;
 }

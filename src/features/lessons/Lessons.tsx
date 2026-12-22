@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { lessonExample, lessonRange } from '../../content/examples';
 import { completedLessonCount, lessons, lessonUnits } from '../../content/lessons';
+import { missions } from '../../content/missions';
 import { insights } from '../../content/insights';
 import { isCourseWork } from '../../music/lessonTransfer';
 import { reviewDue } from '../../music/journey';
@@ -25,6 +26,7 @@ import type { Transport } from '../../audio/useTransport';
 import { ListeningDesk } from './ListeningDesk';
 import './course.css';
 
+const Remix = lazy(() => import('./Remix'));
 const LessonDetail = lazy(() => import('./LessonDetail'));
 const icons = [AudioLines, Drum, Music2, Piano, Layers3, SlidersHorizontal];
 type Props = {
@@ -48,7 +50,7 @@ export default function Lessons({
   status,
 }: Props) {
   const course = openingCourse ?? works.find(isCourseWork);
-  const { lessons: completed, checked = [], focus } = progress;
+  const { lessons: completed, focus } = progress;
   const count = completedLessonCount(completed);
   const last = lessons.find((l) => l.id === focus?.id);
   const lesson = openingCourse
@@ -69,6 +71,8 @@ export default function Lessons({
         const haystack = [
           l.title,
           l.description,
+          missions[l.id].goal,
+          missions[l.id].constraint,
           l.exercise.parameter,
           l.misconception,
           ...l.principle,
@@ -88,6 +92,7 @@ export default function Lessons({
       reviewDue(w.study) &&
       !works.some((other) => other.study?.reviewOf === w.song.id && !other.song.finished),
   );
+  if (activeId === 'remix') return <Remix transport={transport} save={save} />;
   if (lesson)
     return (
       <LessonDetail
@@ -100,9 +105,11 @@ export default function Lessons({
         save={save}
         transport={transport}
         status={status}
-        checked={checked}
+        note={progress.notes?.[lesson.id] ?? ''}
+        onNote={(value) =>
+          record({ ...progress, notes: { ...progress.notes, [lesson.id]: value } })
+        }
         completed={completed}
-        onCheck={(id) => record({ ...progress, checked: [...new Set([...checked, id])] })}
         onComplete={(id) => record({ ...progress, lessons: [...new Set([...completed, id])] })}
         onSelect={(id) => {
           setPicked(id ? undefined : lesson.unit);
@@ -111,7 +118,7 @@ export default function Lessons({
         }}
       />
     );
-  const continuing = last === pick || checked.includes(pick.id) || course?.course?.[pick.id];
+  const continuing = last === pick || course?.course?.[pick.id];
   return (
     <div className="academy">
       <div className="ac-nav">
@@ -186,7 +193,6 @@ export default function Lessons({
             placeholder="당김음, 코드, 구간 설계…"
             value={query}
             onChange={(e) => {
-              transport.stop();
               search(e.target.value);
             }}
           />
@@ -202,7 +208,6 @@ export default function Lessons({
                 key={u.id}
                 aria-pressed={!term && u === unit}
                 onClick={() => {
-                  transport.stop();
                   search('');
                   setPicked(u.id);
                 }}
@@ -260,7 +265,11 @@ export default function Lessons({
                         : l.number + '　'}
                       {l.title}
                     </b>
-                    <p>{term ? insights[l.id].tool + ' · ' + l.description : l.description}</p>
+                    <p>
+                      {term
+                        ? insights[l.id].tool + ' · ' + missions[l.id].goal
+                        : missions[l.id].goal}
+                    </p>
                   </div>
                   <small>
                     {done ? (

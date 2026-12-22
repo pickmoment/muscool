@@ -1,20 +1,25 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { Play, Square } from 'lucide-react';
 import { sounds } from '../../audio/score';
 import type { Transport } from '../../audio/useTransport';
-import { lessonExample } from '../../content/examples';
+import { remixSource, renderMix, mixPattern } from '../../music/remix';
 
 const tracks = [
-  { name: '멜로디', color: '#ecf397', cue: '높아졌다 내려오는 가락을 따라 불러 보세요.' },
-  { name: '화음', color: '#ffbd91', cue: '첫 마디의 C가 둘째 마디에서 G로 바뀌어요.' },
-  { name: '베이스', color: '#a8d8fd', cue: '낮은 도에서 솔로 옮겨 가는 소리를 따라가세요.' },
+  {
+    name: '멜로디',
+    color: '#ecf397',
+    cue: '미에서 출발해 라까지 올라가는 가락을 따라 불러 보세요.',
+  },
+  { name: '화음', color: '#ffbd91', cue: '첫 마디의 C가 둘째 마디에서 Am으로 바뀌어요.' },
+  { name: '베이스', color: '#a8d8fd', cue: '낮은 도에서 라로 옮겨 가는 소리를 따라가세요.' },
   { name: '드럼', color: '#a1e1c0', cue: '쿵과 짝이 번갈아 나올 때마다 발로 박을 짚어요.' },
 ];
 const channels = [0, 1, 2, 9];
 
 export function ListeningDesk({ transport }: { transport: Transport }) {
   const [selected, select] = useState(-1);
-  const score = useMemo(() => lessonExample('part-roles', 'b'), []);
+  const score = useMemo(remixSource, []);
+  const current = useRef(score);
   const events = useMemo(() => Array.from({ length: 32 }, (_, i) => sounds(score, i)), [score]);
   const playing = transport.playingId === 'desk';
   const play = (index: number) => {
@@ -23,14 +28,20 @@ export function ListeningDesk({ transport }: { transport: Transport }) {
       return;
     }
     select(index);
-    const sample = structuredClone(score);
-    if (index >= 0) {
-      const layers = ['melody', 'chords', 'bass', 'drums'] as const;
-      layers.forEach((layer, i) => {
-        if (index !== i) sample.volumes[layer] = 0;
-      });
-    }
-    void transport.start(sample, { start: 0, end: 32, loop: false }, undefined, 'desk');
+    current.current =
+      index < 0
+        ? score
+        : renderMix(
+            score,
+            mixPattern((row) => row === index),
+          );
+    if (!playing)
+      void transport.start(
+        () => current.current,
+        { start: 0, end: 32, loop: true },
+        undefined,
+        'desk',
+      );
   };
   return (
     <section className="ac-desk" aria-label="두 마디 파트별 듣기">
@@ -82,11 +93,11 @@ export function ListeningDesk({ transport }: { transport: Transport }) {
                       x={t * 10 + 2}
                       y={
                         index === 0
-                          ? 23 - (n.midi - 60) * 2.8
+                          ? 23 - (n.midi - 60) * 2.2
                           : index === 1
                             ? 22 - j * 8
                             : index === 2
-                              ? 21 - (n.midi - 36) * 2
+                              ? 21 - (n.midi - 36) * 1.5
                               : n.drum === 'hat'
                                 ? 5
                                 : n.drum === 'snare'
@@ -110,6 +121,9 @@ export function ListeningDesk({ transport }: { transport: Transport }) {
       <p aria-live="polite">
         {tracks[selected]?.cue ?? '파트를 하나씩 눌러 듣고, 함께 들을 때도 찾아보세요.'}
       </p>
+      <a className="ac-remix" href="#lessons/remix">
+        8마디 분해하고 다시 쌓기 →
+      </a>{' '}
     </section>
   );
 }

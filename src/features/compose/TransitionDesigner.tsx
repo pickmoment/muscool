@@ -5,6 +5,7 @@ import { partLabel, partStartBar, maxSongBars } from '../../music/song';
 import { keyName } from '../../music/tonality';
 import { designTransitions, groups, insertLimit, type Group } from '../../music/transition/design';
 import type { TransitionProps } from './SectionTransition';
+import { useLivePreview } from './useLivePreview';
 import TransitionMap from './TransitionMap';
 import './section-designer.css';
 import './transition-designer.css';
@@ -39,19 +40,15 @@ export default function TransitionDesigner({
   const changesRight = selected && !bars && selected.song.parts[before + 1] !== right;
   const changesBass = !bars && selected?.song.parts[before].bassline && !left.bassline;
   function reset() {
-    stop();
     select(0);
   }
-  function listen(candidate: boolean) {
-    if (candidate ? candidateActive : originalActive) return stop();
-    const source = candidate ? selected.window : original;
-    void transport.start(
-      candidate ? selected.song : song,
-      { ...source.range, loop },
-      undefined,
-      candidate ? 'transition-candidate' : 'transition-original',
-    );
-  }
+  const listen = useLivePreview(transport, {
+    'transition-original': { score: song, range: { ...original.range, loop } },
+    'transition-candidate': selected && {
+      score: selected.song,
+      range: { ...selected.window.range, loop },
+    },
+  });
   return (
     <>
       <div className="rg-sub">
@@ -121,7 +118,6 @@ export default function TransitionDesigner({
               key={c.title}
               aria-pressed={index === i}
               onClick={() => {
-                stop();
                 select(i);
               }}
             >
@@ -189,7 +185,6 @@ export default function TransitionDesigner({
               type="checkbox"
               checked={loop}
               onChange={(e) => {
-                stop();
                 setLoop(e.target.checked);
               }}
             />
@@ -201,8 +196,8 @@ export default function TransitionDesigner({
           <button
             className="secondary-button"
             aria-pressed={originalActive}
-            disabled={!original.audible}
-            onClick={() => listen(false)}
+            disabled={!originalActive && !original.audible}
+            onClick={() => listen('transition-original')}
           >
             {originalActive ? <Square size={14} /> : <Play size={14} />}
             {originalActive ? '원본 정지' : '원본 듣기'}
@@ -211,7 +206,7 @@ export default function TransitionDesigner({
             className="secondary-button"
             aria-pressed={candidateActive}
             disabled={!selected}
-            onClick={() => listen(true)}
+            onClick={() => listen('transition-candidate')}
           >
             {candidateActive ? <Square size={14} /> : <Play size={14} />}
             {candidateActive ? '후보 정지' : '후보 듣기'}

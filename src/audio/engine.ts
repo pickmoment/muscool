@@ -2,10 +2,12 @@ import { playTimbre } from './timbres';
 import { isRecording, type Recording } from '../music/instruments';
 import { sounds, scoreLength, stepSeconds } from './score';
 import type { Score, Sound } from './score';
+import { playbackCursor, type PlaybackRange } from './playbackCursor';
+import type { Bank } from './samples';
+import { playbackFrame } from '../music/arrangement';
 import { CHORDS } from '../music/chords';
 import type { ChordId, ChordPreview } from '../music/chords';
 import type { DrumId, Instrument, MusicSection } from '../music/model';
-import { barGrid } from '../music/meter';
 import { barPosition, type Song } from '../music/song';
 import {
   defaultPlaybackLevels,
@@ -21,24 +23,14 @@ const defaultKickGain = 4;
 const maxKickLevel = 1.8;
 export const isolatedKickGain = 4.7;
 
-export type PlaybackRange = {
-  start: number;
-  end: number;
-  loop?: boolean;
-  loopStart?: number;
-  arrangement?: boolean;
-  kickGain?: number;
-  solo?: PlaybackPart;
-  liveMix?: boolean;
-  audition?: boolean;
-};
+export type { PlaybackRange } from './playbackCursor';
 
 type Context = AudioContext | OfflineAudioContext;
 type Sampler = Awaited<ReturnType<typeof import('./samples').prepareSamples>>;
-async function samplerFor(context: Context, requests: Map<Recording, Set<number>>) {
+async function samplerFor(context: Context, requests: Map<Recording, Set<number>>, bank?: Bank) {
   if (!requests.size) return;
   const { prepareSamples } = await import('./samples');
-  return prepareSamples(context, requests);
+  return prepareSamples(context, requests, bank);
 }
 function playbackLayer(sound: Sound): PlaybackPart | 'orchestra' {
   if (sound.drum) return sound.drum;
@@ -57,6 +49,7 @@ type SoundFilter = (sound: Sound) => boolean;
 // bass notes request the same recordings during playback and WAV rendering.
 export function recordingRequests(score: Score, range?: PlaybackRange, include?: SoundFilter) {
   const requests = new Map<Recording, Set<number>>();
+  if (!('parts' in score) && !range?.arrangement && !isRecording(score.instrument)) return requests;
   if (
     'parts' in score &&
     !score.parts.some(
@@ -357,6 +350,21 @@ function createSectionMix(context: Context, outputs: SectionMix['parts'], volume
   };
 }
 
+function adjustVolume(
+  section: SectionMix,
+  layer: keyof SectionVolumes,
+  volume: number,
+  time: number,
+) {
+  section.volumes[layer] = volume;
+  for (const [name] of playbackParts) {
+    if (volumeLayer[name] !== layer) continue;
+    const gain = section.parts[name].gain;
+    holdGain(gain, time);
+    gain.setTargetAtTime(volume, time, 0.01);
+  }
+}
+
 function duck(
   level: AudioParam,
   time: number,
@@ -460,7 +468,7 @@ export class AudioEngine {
   private previewOutput?: GainNode;
   private timer?: ReturnType<typeof setInterval>;
   private frame?: number;
-  private queue: { step: number; time: number }[] = [];
+  private queue: { step: number; time: number; loopHeard?: boolean }[] = [];
   private generation = 0;
   setPlaybackLevels(levels: PlaybackLevels) {
     this.levels = levels;
@@ -474,11 +482,27 @@ export class AudioEngine {
   setSectionVolume(index: number, layer: keyof SectionVolumes, volume: number) {
     const section = this.sections?.[index];
     if (!section || !this.context) return;
-    section.volumes[layer] = volume;
-    for (const [name] of playbackParts) {
-      if (volumeLayer[name] === layer)
-        section.parts[name].gain.setTargetAtTime(volume, this.context.currentTime, 0.01);
+    adjustVolume(section, layer, volume, this.context.currentTime);
+  }
+  private liveSection(project: Score, bar: number, step: number, time: number, arranged = false) {
+    if (!this.sections || !this.mix || !this.context) return;
+    const index = 'parts' in project ? barPosition(project, bar)?.idx : Math.floor(step / 64);
+    if (index === undefined) return;
+    const volumes =
+      'parts' in project
+        ? project.parts[index].volumes
+        : playbackFrame(project, step, arranged)?.section.volumes;
+    if (!volumes) return;
+    const section = (this.sections[index] ??= createSectionMix(
+      this.context,
+      this.mix.parts,
+      volumes,
+    ));
+    for (const layer of Object.keys(volumes) as (keyof SectionVolumes)[]) {
+      if (section.volumes[layer] !== volumes[layer])
+        adjustVolume(section, layer, volumes[layer], time);
     }
+    return section;
   }
   private async ready() {
     if (!this.context || this.context.state === 'closed') this.context = new AudioContext();
@@ -495,25 +519,57 @@ export class AudioEngine {
     const generation = this.generation;
     const context = await this.ready();
     if (generation !== this.generation) return false;
-    const sampler = await samplerFor(context, recordingRequests(getProject(), range));
+    const initial = getProject();
+    const bank: Bank = new Map();
+    const requested = recordingRequests(initial, range);
+    const sampler = await samplerFor(context, requested, bank);
     if (generation !== this.generation) return false;
     if (sampler?.warning) this.warn?.(sampler.warning);
     const { input, output, limiter } = createOutput(context, this.levels);
     this.output = output;
     const mix = { ...createMix(context, input, this.levels, range, sampler), limiter };
     this.mix = mix;
-    const score = getProject();
-    const sections =
-      range?.liveMix && 'parts' in score
-        ? score.parts.map(({ volumes }) => createSectionMix(context, mix.parts, volumes))
-        : undefined;
-    this.sections = sections;
-    const end = range?.end ?? scoreLength(getProject(), range?.arrangement);
-    let step = range?.start ?? 0;
-    const loopStart = range?.loopStart ?? step;
+    this.sections = range?.liveMix ? [] : undefined;
+    const cursor = playbackCursor(getProject, range);
+    let previousScore = initial;
+    let previousBar = -1;
+    let section: SectionMix | undefined;
+    const prepareBar = (project: Score, step: number, size: number, end: number) => {
+      // A live edit can introduce a new pitch or instrument. Decode only the
+      // upcoming material, sharing the session bank even across A/B switches.
+      // Pending samples fall back to a synth, never blocking the audio clock.
+      const wanted = recordingRequests(project, {
+        ...range,
+        solo: mix.solo,
+        start: step,
+        loopStart: undefined,
+        end: Math.min(end, step + size * 2),
+      });
+      for (const [instrument, pitches] of wanted) {
+        const seen = requested.get(instrument) ?? new Set<number>();
+        for (const midi of pitches) {
+          if (seen.has(midi)) pitches.delete(midi);
+          else seen.add(midi);
+        }
+        requested.set(instrument, seen);
+        if (!pitches.size) wanted.delete(instrument);
+      }
+      if (!wanted.size) return;
+      void samplerFor(context, wanted, bank)
+        .then((next) => {
+          if (generation !== this.generation || !next) return;
+          mix.sampler = next;
+          if (next.warning) this.warn?.(next.warning);
+        })
+        .catch(() => {
+          if (generation === this.generation)
+            this.warn?.('새 녹음을 불러오지 못해 건반 소리로 대신해요.');
+        });
+    };
     let time = context.currentTime + 0.05;
     let endsAt: number | undefined;
     let missedAudio = false;
+    let skipped = 0;
     const tick = () => {
       if (endsAt !== undefined) return;
       // A backgrounded tab may delay timers. Skip missed notes instead of playing a burst.
@@ -521,22 +577,33 @@ export class AudioEngine {
         missedAudio = true;
         const secondsPerStep = stepSeconds(getProject());
         const missed = Math.ceil((context.currentTime + 0.02 - time) / secondsPerStep);
-        step += missed;
-        if (step >= end) {
-          if (range?.loop === false) {
-            endsAt = context.currentTime;
-            return;
-          }
-          step = loopStart + ((step - end) % (end - loopStart));
-        }
+        skipped += missed;
         time += missed * secondsPerStep;
       }
       while (time < context.currentTime + 0.12) {
-        const project = getProject();
-        const position =
-          sections && 'parts' in project
-            ? barPosition(project, Math.floor(step / barGrid(project.meter).steps))
-            : null;
+        const next = cursor.next(skipped);
+        if (generation !== this.generation) return;
+        if (!next) {
+          endsAt = time;
+          break;
+        }
+        const { score: project, step, window: bounds, repeat } = next;
+        const bar = Math.floor(step / bounds.size);
+        const changed = previousScore !== project;
+        if (changed || bar !== previousBar || bounds.solo !== mix.solo || repeat) {
+          mix.solo = bounds.solo;
+          if (project !== initial || range?.liveRange) {
+            const start = Math.max(bar * bounds.size, Math.min(bounds.start, bounds.loopStart));
+            prepareBar(project, start, bounds.size, bounds.end);
+          }
+          if (range?.liveMix) {
+            // Let the last hit of A ring out while B is being scheduled.
+            const fade = repeat ? Math.max(time - 0.03, context.currentTime) : context.currentTime;
+            section = this.liveSection(project, bar, step, fade, range.arrangement);
+          }
+          previousBar = bar;
+          previousScore = project;
+        }
         scheduleStep(
           context,
           mix,
@@ -544,26 +611,26 @@ export class AudioEngine {
           step,
           time,
           range?.arrangement,
-          position ? sections?.[position.idx] : undefined,
-          range?.audition ? range : undefined,
+          section,
+          range?.audition ? bounds : undefined,
         );
-        this.queue.push({ step, time });
-        step++;
+        this.queue.push({ step, time, loopHeard: repeat ? !missedAudio : undefined });
+        if (repeat) missedAudio = skipped > 0;
+        skipped = 0;
         time += stepSeconds(project);
-        if (step >= end) {
-          if (range?.loop === false) {
-            endsAt = time;
-            break;
-          }
-          step = loopStart;
-        }
       }
     };
     tick();
+    if (generation !== this.generation) return false;
     this.timer = setInterval(tick, 25);
     const animate = () => {
-      while (this.queue.length && this.queue[0].time <= context.currentTime)
-        onStep(this.queue.shift()!.step);
+      while (this.queue.length && this.queue[0].time <= context.currentTime) {
+        const due = this.queue.shift()!;
+        if (due.loopHeard !== undefined) range?.onLoopHeard?.(due.loopHeard);
+        if (generation !== this.generation) return;
+        onStep(due.step);
+        if (generation !== this.generation) return;
+      }
       if (endsAt !== undefined && context.currentTime >= endsAt) {
         this.stop();
         onEnded?.(!missedAudio);
@@ -645,10 +712,10 @@ export class AudioEngine {
     } else drum(context, destination, midiOrDrum, time, 0.7 * this.levels[midiOrDrum]);
   }
   async previewChord(id: ChordId, kind: ChordPreview = 'chord') {
-    this.stop();
     const generation = this.generation;
     const context = await this.ready();
     if (generation !== this.generation) return;
+    if (this.previewOutput) fadeOutput(context, this.previewOutput, 0.01);
     const { input, output } = createOutput(
       context,
       this.levels,

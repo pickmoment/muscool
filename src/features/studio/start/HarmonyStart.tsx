@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { KeySelect } from '../KeySelect';
 import ChordPicker from '../../compose/ChordPicker';
 import { keyProgressions } from '../../../music/tonality';
@@ -11,7 +11,7 @@ export default function HarmonyStart({ transport, start }: StartProps) {
   const [key, setKey] = useState({ tonic: 0, minor: false });
   const [bpm, setBpm] = useState(92);
   const [chords, setChords] = useState<(ChordId | null)[]>(() => keyProgressions(key)[0].chords);
-  const song = harmonyStart(chords, bpm, key.tonic, key.minor);
+  const song = useMemo(() => harmonyStart(chords, bpm, key.tonic, key.minor), [chords, bpm, key]);
   return (
     <div className="seed-controls">
       <div className="seed-line">
@@ -20,7 +20,6 @@ export default function HarmonyStart({ transport, start }: StartProps) {
           <KeySelect
             {...key}
             change={(tonic, minor) => {
-              transport.stop();
               setChords(rekey(song, tonic, minor).parts[0].harmony.chords);
               setKey({ tonic, minor });
             }}
@@ -31,7 +30,6 @@ export default function HarmonyStart({ transport, start }: StartProps) {
           <select
             value={keyProgressions(key).find((p) => p.chords.join() === chords.join())?.name ?? ''}
             onChange={(e) => {
-              transport.stop();
               setChords(
                 keyProgressions(key).find((p) => p.name === e.target.value)?.chords ??
                   Array(4).fill(null),
@@ -58,9 +56,8 @@ export default function HarmonyStart({ transport, start }: StartProps) {
               guided={false}
               chord={chord}
               onPick={(next) => {
-                transport.stop();
                 setChords(chords.map((c, j) => (i === j ? next : c)));
-                if (next) transport.previewChord(next);
+                if (next && !transport.playing) transport.previewChord(next);
               }}
             />
           </label>
@@ -68,32 +65,14 @@ export default function HarmonyStart({ transport, start }: StartProps) {
       </div>
       <div className="seed-line seed-edit">
         <small>한 마디에 화음 하나</small>
-        <button
-          disabled={chords.length <= 1}
-          onClick={() => {
-            transport.stop();
-            setChords(chords.slice(0, -1));
-          }}
-        >
+        <button disabled={chords.length <= 1} onClick={() => setChords(chords.slice(0, -1))}>
           마디 빼기
         </button>
-        <button
-          disabled={chords.length >= 8}
-          onClick={() => {
-            transport.stop();
-            setChords([...chords, null]);
-          }}
-        >
+        <button disabled={chords.length >= 8} onClick={() => setChords([...chords, null])}>
           마디 추가
         </button>
       </div>
-      <Tempo
-        value={bpm}
-        set={(v) => {
-          transport.stop();
-          setBpm(v);
-        }}
-      />
+      <Tempo value={bpm} set={setBpm} />
       <Launch
         song={song}
         start={start}

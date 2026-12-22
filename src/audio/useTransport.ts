@@ -20,13 +20,18 @@ export function useTransport(
     setStep(-1);
   }, []);
   const start = useCallback(
-    async (example?: Score, range?: PlaybackRange, onEnded?: () => void, id = '') => {
+    async (
+      example?: Score | (() => Score),
+      range?: PlaybackRange,
+      onEnded?: () => void,
+      id = '',
+    ) => {
       setPlayingId(id);
       setPlaying(true);
       setStep(-1);
       try {
         return await engine.current.play(
-          () => example ?? projectRef.current,
+          typeof example === 'function' ? example : () => example ?? projectRef.current,
           setStep,
           range,
           (completed) => {
@@ -64,12 +69,11 @@ export function useTransport(
   );
   const previewChord = useCallback(
     (...args: Parameters<AudioEngine['previewChord']>) => {
-      stop();
       void engine.current
         .previewChord(...args)
         .catch(() => onError('화음을 재생하지 못했어요. 다시 눌러주세요.'));
     },
-    [stop, onError],
+    [onError],
   );
   const setSectionVolume = useCallback(
     (...args: Parameters<AudioEngine['setSectionVolume']>) =>

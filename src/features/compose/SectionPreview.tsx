@@ -3,6 +3,7 @@ import { Play, Square } from 'lucide-react';
 import type { Song } from '../../music/song';
 import { preview, type Scope } from '../../music/sectionPreview';
 import type { Editor } from './Composer';
+import { useLivePreview } from './useLivePreview';
 
 export default function SectionPreview({
   editor,
@@ -28,7 +29,6 @@ export default function SectionPreview({
   close: () => void;
 }) {
   const { song, idx, change, notify, transport, playing } = editor;
-  const { stop } = transport;
   const [repeat, setRepeat] = useState(false);
   const prefix = {
     화성: 'harmony',
@@ -42,16 +42,10 @@ export default function SectionPreview({
   const around = arranged && song.parts.length > 1;
   const source = useMemo(() => preview(song, idx, scope, bar), [song, idx, scope, bar]);
   const result = useMemo(() => preview(draft, idx, scope, bar), [draft, idx, scope, bar]);
-  function listen(proposed: boolean) {
-    if (proposed ? candidate : original) return stop();
-    const { score, range } = proposed ? result : source;
-    void transport.start(
-      score,
-      { ...range, loop: repeat },
-      undefined,
-      prefix + (proposed ? '-candidate' : '-original'),
-    );
-  }
+  const listen = useLivePreview(transport, {
+    [prefix + '-original']: { score: source.score, range: { ...source.range, loop: repeat } },
+    [prefix + '-candidate']: { score: result.score, range: { ...result.range, loop: repeat } },
+  });
   return (
     <div className="rg-footer">
       {notice}
@@ -62,10 +56,7 @@ export default function SectionPreview({
         <select
           aria-label={kind + ' 듣기 범위'}
           value={scope}
-          onChange={(e) => {
-            stop();
-            setScope(e.target.value as Scope);
-          }}
+          onChange={(e) => setScope(e.target.value as Scope)}
         >
           <option>합주</option>
           <option>
@@ -80,14 +71,7 @@ export default function SectionPreview({
           {around && kind === '편성' && <option>곡 전체</option>}
         </select>
         <label>
-          <input
-            type="checkbox"
-            checked={repeat}
-            onChange={(e) => {
-              stop();
-              setRepeat(e.target.checked);
-            }}
-          />
+          <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
           반복 듣기
         </label>
       </div>
@@ -95,8 +79,8 @@ export default function SectionPreview({
         <button
           className="secondary-button"
           aria-pressed={original}
-          disabled={!source.audible}
-          onClick={() => listen(false)}
+          disabled={!original && !source.audible}
+          onClick={() => listen(prefix + '-original')}
         >
           {original ? <Square size={14} /> : <Play size={14} />}
           {original ? '원본 정지' : '원본 듣기'}
@@ -104,8 +88,8 @@ export default function SectionPreview({
         <button
           className="secondary-button"
           aria-pressed={candidate}
-          disabled={!changed || !result.audible}
-          onClick={() => listen(true)}
+          disabled={!candidate && (!changed || !result.audible)}
+          onClick={() => listen(prefix + '-candidate')}
         >
           {candidate ? <Square size={14} /> : <Play size={14} />}
           {candidate ? '후보 정지' : '후보 듣기'}

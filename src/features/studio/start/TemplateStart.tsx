@@ -8,6 +8,7 @@ import { voices } from '../../../music/instruments';
 import { KeySelect } from '../KeySelect';
 import { Notes } from '../Notes';
 import type { StartProps } from './Controls';
+import { useLivePreview } from '../../compose/useLivePreview';
 import './template.css';
 export default function TemplateStart({ start, transport }: StartProps) {
   const [form, setForm] = useState<FormId>('pop');
@@ -20,20 +21,16 @@ export default function TemplateStart({ start, transport }: StartProps) {
     return preset ? arrange(base, 0, ensemble(preset, partBars(base.parts[0])), true).draft : base;
   }, [form, style, key, preset]);
   const playing = transport.playingId === 'template';
+  const listen = useLivePreview(transport, {
+    template: { score: song, range: { start: 0, end: songLength(song), loop: true } },
+  });
 
   return (
     <section className="sk-launch">
       <div className="sk-options">
         <div className="sk-genres" role="group" aria-label="장르">
           {styles.map(({ id }, i) => (
-            <button
-              key={id}
-              aria-pressed={i === styleIndex}
-              onClick={() => {
-                transport.stop();
-                setStyle(i);
-              }}
-            >
+            <button key={id} aria-pressed={i === styleIndex} onClick={() => setStyle(i)}>
               {backingStyles[id].genre}
             </button>
           ))}
@@ -41,13 +38,7 @@ export default function TemplateStart({ start, transport }: StartProps) {
         <div className="sk-fields">
           <label>
             곡 형식
-            <select
-              value={form}
-              onChange={(e) => {
-                transport.stop();
-                setForm(e.target.value as FormId);
-              }}
-            >
+            <select value={form} onChange={(e) => setForm(e.target.value as FormId)}>
               {Object.entries(forms).map(([id, f]) => (
                 <option value={id} key={id}>
                   {f.title}
@@ -57,25 +48,13 @@ export default function TemplateStart({ start, transport }: StartProps) {
           </label>
           <label>
             조성
-            <KeySelect
-              {...key}
-              change={(tonic, minor) => {
-                transport.stop();
-                setKey({ tonic, minor });
-              }}
-            />
+            <KeySelect {...key} change={(tonic, minor) => setKey({ tonic, minor })} />
           </label>
         </div>
         <div className="sk-fields sk-orchestra">
           <label>
             추가 악기 편성
-            <select
-              value={preset}
-              onChange={(e) => {
-                transport.stop();
-                setPreset(e.target.value);
-              }}
-            >
+            <select value={preset} onChange={(e) => setPreset(e.target.value)}>
               <option value="">기본 파트만</option>
               {Object.keys(presets).map((name) => (
                 <option key={name}>{name}</option>
@@ -123,19 +102,7 @@ export default function TemplateStart({ start, transport }: StartProps) {
           ))}
         </div>
         <div className="sk-audition">
-          <button
-            aria-label={playing ? '정지' : '스케치 듣기'}
-            onClick={() =>
-              playing
-                ? transport.stop()
-                : void transport.start(
-                    song,
-                    { start: 0, end: songLength(song) },
-                    undefined,
-                    'template',
-                  )
-            }
-          >
+          <button aria-label={playing ? '정지' : '스케치 듣기'} onClick={() => listen('template')}>
             {playing ? (
               <Square size={16} fill="currentColor" />
             ) : (

@@ -59,12 +59,11 @@ describe('수업 콘텐츠', () => {
   it('모든 수업 예시를 유효한 작품으로 생성한다', () => {
     expect(new Set(lessons.map((l) => l.id)).size).toBe(24);
     lessons.forEach((l) => {
-      expect(lessonExample(l.id, l.target)).toBeTruthy();
       expect(() => parseProject(lessonExample(l.id, 'a'))).not.toThrow();
       expect(() => parseProject(lessonExample(l.id, 'b'))).not.toThrow();
     });
   });
-  it('청음 문제의 비교 예시가 설명과 일치한다', () => {
+  it('소리 실험의 비교 예시가 설명과 일치한다', () => {
     expect(lessonExample('pulse', 'a').drums.kick.filter(Boolean)).toHaveLength(16);
     expect(lessonExample('pulse', 'b').drums.kick.filter(Boolean)).toHaveLength(8);
     expect(

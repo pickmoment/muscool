@@ -13,6 +13,7 @@ import { pitchName, solfege } from '../../music/pitches';
 import { songLength, type Song } from '../../music/song';
 import { KeySelect } from './KeySelect';
 import { Notes } from './Notes';
+import { useLivePreview } from '../compose/useLivePreview';
 import './motif.css';
 
 type Props = { transport: Transport; start: (song: Song) => void };
@@ -30,29 +31,20 @@ export default function MotifStart({ transport, start }: Props) {
     [degrees, key, rhythm, answer],
   );
   const playing = playingId === 'motif';
+  const listen = useLivePreview(transport, {
+    motif: song && { score: song, range: { start: 0, end: songLength(song), loop: true } },
+  });
 
   return (
     <div className="mf-start">
       <div className="mf-settings">
         <label>
           조성
-          <KeySelect
-            {...key}
-            change={(tonic, minor) => {
-              stop();
-              setKey({ tonic, minor });
-            }}
-          />
+          <KeySelect {...key} change={(tonic, minor) => setKey({ tonic, minor })} />
         </label>
         <label>
           리듬
-          <select
-            value={rhythm}
-            onChange={(e) => {
-              stop();
-              setRhythm(e.target.value as MotifRhythm);
-            }}
-          >
+          <select value={rhythm} onChange={(e) => setRhythm(e.target.value as MotifRhythm)}>
             {Object.entries(motifRhythms).map(([id, pattern]) => (
               <option key={id} value={id}>
                 {pattern.name}
@@ -68,8 +60,7 @@ export default function MotifStart({ transport, start }: Props) {
             disabled={degrees.length === 5}
             aria-label={solfege[midi % 12] + ' ' + pitchName(midi) + ' 추가'}
             onClick={() => {
-              stop();
-              preview(midi, 'soft');
+              if (!playing) preview(midi, 'soft');
               setDegrees([...degrees, degree]);
             }}
           >
@@ -88,10 +79,7 @@ export default function MotifStart({ transport, start }: Props) {
           aria-label="마지막 음 지우기"
           title="마지막 음 지우기"
           disabled={!degrees.length}
-          onClick={() => {
-            stop();
-            setDegrees(degrees.slice(0, -1));
-          }}
+          onClick={() => setDegrees(degrees.slice(0, -1))}
         >
           <Undo2 size={16} />
         </button>
@@ -101,10 +89,7 @@ export default function MotifStart({ transport, start }: Props) {
           <button
             key={id}
             aria-pressed={answer === id}
-            onClick={() => {
-              stop();
-              setAnswer(id as MotifAnswer);
-            }}
+            onClick={() => setAnswer(id as MotifAnswer)}
           >
             {label}
           </button>
@@ -121,15 +106,7 @@ export default function MotifStart({ transport, start }: Props) {
         )}
       </div>
       <div className="mf-actions">
-        <button
-          disabled={!song}
-          onClick={() => {
-            if (!song) return;
-            if (playing) stop();
-            else
-              void transport.start(song, { start: 0, end: songLength(song) }, undefined, 'motif');
-          }}
-        >
+        <button disabled={!song} onClick={() => listen('motif')}>
           {playing ? <Square size={14} /> : <Play size={14} />}
           {playing ? '정지' : '듣기'}
         </button>

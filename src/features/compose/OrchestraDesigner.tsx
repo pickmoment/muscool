@@ -16,6 +16,7 @@ import { partBars, partBarSteps, partLabel, partRange } from '../../music/song';
 import { energyAt } from '../../music/texture';
 import type { Editor } from './Composer';
 import SectionPreview from './SectionPreview';
+import { useLivePreview } from './useLivePreview';
 import './section-designer.css';
 import './orchestra-designer.css';
 
@@ -65,7 +66,6 @@ export default function OrchestraDesigner({
   }, [current, voice !== undefined]);
 
   function replace(next: Voice[], i = 0) {
-    stop();
     setList(next);
     setSlot(i);
   }
@@ -75,15 +75,13 @@ export default function OrchestraDesigner({
       slot,
     );
   }
-  function hear() {
-    if (solo) return stop();
-    void transport.start(
-      isolate(draft, idx, slot),
-      { start: offset, end: offset + part.melody.length, audition: true },
-      undefined,
-      'orchestra-solo',
-    );
-  }
+  const isolated = useMemo(() => voice && isolate(draft, idx, slot), [voice, draft, idx, slot]);
+  const listen = useLivePreview(transport, {
+    'orchestra-solo': isolated && {
+      score: isolated,
+      range: { start: offset, end: offset + part.melody.length, audition: true },
+    },
+  });
   const canPlay = voice && soundingCount(slot) > 0;
   const automatic = voice?.bars[bar] === null;
   const material =
@@ -129,7 +127,6 @@ export default function OrchestraDesigner({
               key={j}
               aria-pressed={slot === j}
               onClick={() => {
-                stop();
                 setSlot(j);
               }}
             >
@@ -208,7 +205,11 @@ export default function OrchestraDesigner({
                 {voice.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
                 {voice.muted ? '음소거 해제' : '음소거'}
               </button>
-              <button disabled={!canPlay} aria-pressed={solo} onClick={hear}>
+              <button
+                disabled={!solo && !canPlay}
+                aria-pressed={solo}
+                onClick={() => listen('orchestra-solo')}
+              >
                 {solo ? <Square size={14} /> : <Headphones size={15} />}
                 {solo ? '단독 정지' : '이 악기만 듣기'}
               </button>
@@ -238,7 +239,6 @@ export default function OrchestraDesigner({
                   <button
                     key={i}
                     onClick={() => {
-                      stop();
                       setBar(i);
                     }}
                     aria-label={
@@ -308,7 +308,6 @@ export default function OrchestraDesigner({
                 type="checkbox"
                 checked={all}
                 onChange={(e) => {
-                  stop();
                   setAll(e.target.checked);
                   setScope(e.target.checked ? '곡 전체' : '합주');
                 }}

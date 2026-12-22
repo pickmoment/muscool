@@ -1,26 +1,27 @@
 import { BarPicker, DrumGrid } from '../compose/Editors';
 import { MelodyGrid } from '../compose/MelodyGrid';
 import { useMemo, useState } from 'react';
-import { Play, Square, Undo2, Redo2, ArrowRight, Check, Lightbulb } from 'lucide-react';
+import { Undo2, Redo2, ArrowRight, Check, Lightbulb } from 'lucide-react';
 import type { Transport } from '../../audio/useTransport';
+import { missions } from '../../content/missions';
+import { missionFeedback } from '../../music/missionFeedback';
+import { LivePlayer, useLivePlayer } from './LivePlayer';
 import { tasks } from '../../content/workshop';
 import type { Panel } from '../../content/workshop';
 import type { Lesson } from '../../content/lessons';
 import { hasAudibleMaterial } from '../../music/arrangement';
 import {
   addSection,
-  audibleBar,
   editCourse,
   repeatBar,
   comparePractice,
   heardPractice,
-  observation,
   milestone,
 } from '../../music/course';
 import { NOTE_NAMES, NOTE_ROWS } from '../../music/model';
 import type { Instrument } from '../../music/model';
 import { CHORDS, isChordId } from '../../music/chords';
-import { lastNote, songLength, voices, type Part } from '../../music/song';
+import { lastNote, songLength, voices, type Part, type Song } from '../../music/song';
 import type { Work } from '../../storage/database';
 import type { useLessonSession } from './useLessonSession';
 import './workshop.css';
@@ -29,8 +30,6 @@ export type CourseProps = {
   course?: Work;
   save: (work: Work) => void;
   status: string;
-  checked: string[];
-  onCheck: (id: string) => void;
 };
 type Props = Pick<CourseProps, 'save'> & {
   next: () => void;
@@ -72,6 +71,7 @@ function Slider({
   max = 100,
   unit = '%',
   change,
+  preview,
 }: {
   label: string;
   value: number;
@@ -79,6 +79,7 @@ function Slider({
   max?: number;
   unit?: string;
   change: (n: number) => void;
+  preview: (n?: number) => void;
 }) {
   const [draft, setDraft] = useState<number>();
   return (
@@ -94,14 +95,23 @@ function Slider({
           e.currentTarget.setPointerCapture(e.pointerId);
           setDraft(value);
         }}
-        onChange={(e) =>
-          draft === undefined ? change(e.target.valueAsNumber) : setDraft(e.target.valueAsNumber)
-        }
+        onChange={(e) => {
+          const n = e.target.valueAsNumber;
+          if (draft === undefined) change(n);
+          else {
+            setDraft(n);
+            preview(n);
+          }
+        }}
         onPointerUp={(e) => {
           setDraft(undefined);
+          preview();
           change(e.currentTarget.valueAsNumber);
         }}
-        onLostPointerCapture={() => setDraft(undefined)}
+        onLostPointerCapture={() => {
+          setDraft(undefined);
+          preview();
+        }}
       />
       <b>
         {draft ?? value}
@@ -112,7 +122,13 @@ function Slider({
 }
 
 export function Workshop({ work, save, next, lesson, session, transport }: Props) {
-  const { song } = work;
+  const [draft, setDraft] = useState<Song>();
+  const song = draft ?? work.song;
+  const mission = missions[lesson.id];
+  const [hints, reveal] = useState(0);
+  const [scope, setScope] = useState<'bar' | 'passage' | 'song'>(
+    lesson.id === 'complete-piece' ? 'song' : lesson.bars === 1 ? 'bar' : 'passage',
+  );
   const task = tasks[lesson.id];
   const entry = work.course?.[lesson.id];
   const count = song.parts.length * 4;
@@ -126,10 +142,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
   const [panel, setPanel] = useState(task.panel);
   const [future, setFuture] = useState<Work[]>([]);
   const [past, setPast] = useState<Work[]>([]);
-  const playing = session.playing?.startsWith('course-') && session.playing !== 'course-before';
-  const tick = playing ? transport.step : -1;
-  const playingBar = tick >= 0 ? Math.floor(tick / 16) : null;
-  const bar = Math.min(count - 1, playingBar ?? selectedBar);
+  const bar = Math.min(count - 1, selectedBar);
   const index = Math.floor(bar / 4);
   const part = song.parts[index];
   const offset = index * 64;
@@ -137,14 +150,50 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
   const chord = part.harmony.chords[bar % 4];
   const end = last < 0 ? null : part.melody[last];
   const guide = milestone(lesson.id, song);
-  const feedback = panel === task.panel && observation(lesson.id, song, bar);
+  const feedback = useMemo(
+    () => missionFeedback(lesson.id, reference, song, bar),
+    [lesson.id, reference, song, bar],
+  );
   const comparison = useMemo(
-    () => comparePractice(lesson, reference, song, selectedBar),
-    [lesson, reference, song, selectedBar],
+    () => comparePractice(lesson, reference, song, bar),
+    [lesson, reference, song, bar],
   );
   const audible = song.parts.some(hasAudibleMaterial);
+  const start = scope === 'song' ? 0 : scope === 'bar' ? bar * 16 : comparison.start;
+  const limit = scope === 'song' ? songLength(song) : scope === 'bar' ? start + 16 : comparison.end;
+  const beforeEnd = Math.min(limit, songLength(reference));
+  const player = useLivePlayer({
+    id: 'mission',
+    session,
+    range: { start, end: limit, audition: true },
+    tracks: {
+      before:
+        beforeEnd > start && reference.parts.some(hasAudibleMaterial)
+          ? { label: '수정 전', score: reference, start, end: beforeEnd }
+          : undefined,
+      after: { label: '내 곡', score: song, start, end: limit },
+    },
+    heard: (track) => {
+      if (track.score !== work.song) return;
+      if (!reference.parts.some(hasAudibleMaterial) && audible) setReference(song);
+      const heard = heardPractice(work, lesson.id, track.start, track.end);
+      if (heard !== work) save(heard);
+    },
+  });
+  const tick = player.playing ? transport.step : -1;
+  const playingBar = tick >= 0 ? Math.floor(tick / 16) : null;
+  const preview = (n: number | undefined, apply: (s: Song, p: Part, n: number) => void) => {
+    if (n === undefined) {
+      setDraft(undefined);
+      return;
+    }
+    player.choose('after');
+    const copy = structuredClone(work.song);
+    apply(copy, copy.parts[index], n);
+    setDraft(copy);
+  };
   const edit = (fn: Parameters<typeof editCourse>[3], target = bar) => {
-    session.cancel();
+    player.choose('after');
     const next = editCourse(work, lesson.id, target, fn);
     if (next === work) return;
     setBar(target);
@@ -156,37 +205,14 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
   const undo = (redo = false) => {
     const previous = (redo ? future : past).at(-1);
     if (!previous) return;
-    session.cancel();
+    player.choose('after');
     setPast(redo ? [...past, work] : past.slice(0, -1));
     setFuture(redo ? future.slice(0, -1) : [...future, work]);
     setBar(Math.min(bar, previous.song.parts.length * 4 - 1));
     save(previous);
   };
-  const listen = (mode: 'all' | 'bar' | 'before' | 'after') => {
-    const start = mode === 'all' ? 0 : mode === 'bar' ? bar * 16 : comparison.start;
-    const end =
-      mode === 'all'
-        ? songLength(song)
-        : mode === 'bar'
-          ? start + 16
-          : mode === 'before'
-            ? comparison.originalEnd
-            : comparison.end;
-    void session.play(
-      'course-' + mode,
-      mode === 'before' ? reference : song,
-      { start, end, loop: false, audition: true },
-      () => {
-        if (mode === 'before') return;
-        // When the learner starts from silence, their first audition becomes the reference.
-        if (!reference.parts.some(hasAudibleMaterial)) setReference(song);
-        const heard = heardPractice(work, lesson.id, start, end);
-        if (heard !== work) save(heard);
-      },
-    );
-  };
   const selectBar = (number: number) => {
-    session.cancel();
+    player.choose('after');
     setBar(index * 4 + number);
   };
   const controls = {
@@ -222,26 +248,82 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
           </button>
         </div>
       </div>
-      <p className="workshop-task">{lesson.exercise.task}</p>
-      <ol className="workshop-steps">
-        {lesson.exercise.steps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
-      <details className="workshop-tip">
-        <summary>
+      <p className="workshop-task">{mission.goal}</p>
+      <small>{mission.constraint}</small>
+      <div className="workshop-tip">
+        <button
+          className="mc-link"
+          onClick={() => reveal(hints === mission.hints.length ? 0 : hints + 1)}
+        >
           <Lightbulb size={15} />
-          실습 힌트
-        </summary>
-        <p>{task.tip}</p>
-      </details>
+          {hints === mission.hints.length ? '힌트 접기' : hints ? '다음 힌트' : '힌트 보기'}
+        </button>
+        {hints > 0 && (
+          <ol className="workshop-steps">
+            {mission.hints.slice(0, hints).map((h) => (
+              <li key={h}>{h}</li>
+            ))}
+          </ol>
+        )}
+      </div>
+      {lesson.id === 'pulse' &&
+        !part.drums.kick.slice((bar % 4) * 16, (bar % 4) * 16 + 16).some(Boolean) && (
+          <button
+            className="mc-btn"
+            onClick={() => {
+              const result = edit((_, p) => {
+                for (const beat of bars) p.drums.kick[(bar % 4) * 16 + beat * 4] = true;
+              });
+              if (result && !reference.parts.some(hasAudibleMaterial)) setReference(result.song);
+            }}
+          >
+            네 박 채우기
+          </button>
+        )}
+      <LivePlayer player={player} step={tick}>
+        <select
+          aria-label="재생 구간"
+          value={scope}
+          onChange={(e) => {
+            player.choose('after');
+            setScope(e.target.value as typeof scope);
+          }}
+        >
+          <option value="bar">{bar + 1}마디만</option>
+          {lesson.bars > 1 && <option value="passage">{comparison.label} 구간</option>}
+          <option value="song">곡 전체</option>
+        </select>
+      </LivePlayer>
+      <div className="mc-line">
+        <small>
+          {!audible
+            ? '빈 마디예요. 재생을 켜고 칸을 눌러 보세요.'
+            : player.source === 'before'
+              ? '편집하면 내 곡으로 전환돼요.'
+              : !comparison.hasAfter
+                ? '이 구간은 쉬어요. 다른 마디도 들어 보세요.'
+                : comparison.originalEnd < comparison.end
+                  ? '수정 전에는 첫 구간만 있어요.'
+                  : mission.listenFor}
+        </small>
+        {audible && reference !== song && (
+          <button
+            className="mc-link"
+            onClick={() => {
+              player.choose('after');
+              setReference(work.song);
+            }}
+          >
+            지금 소리를 비교 기준으로
+          </button>
+        )}
+      </div>
       <div className="mc-chips workshop-tabs" role="group" aria-label="편집할 요소">
         {panels.map((tab) => (
           <button
             key={tab}
             aria-pressed={panel === tab}
             onClick={() => {
-              session.cancel();
               setPanel(tab);
             }}
           >
@@ -256,7 +338,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
               key={i}
               aria-pressed={index === i}
               onClick={() => {
-                session.cancel();
+                player.choose('after');
                 setBar(i * 4);
               }}
             >
@@ -272,6 +354,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
           min={50}
           max={220}
           unit=" BPM"
+          preview={(n) => preview(n, (s, _, value) => (s.bpm = value))}
           change={(value) => edit((s) => (s.bpm = value))}
         />
       )}
@@ -287,21 +370,6 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
                     ? '멜로디 편집'
                     : '음색과 음량'}
             </h3>
-            <button
-              className="mc-btn"
-              onClick={() => listen('bar')}
-              disabled={!audibleBar(song, bar)}
-            >
-              {session.playing === 'course-bar' ? (
-                <>
-                  <Square size={13} /> 정지
-                </>
-              ) : (
-                <>
-                  <Play size={13} fill="currentColor" />한 마디 듣기
-                </>
-              )}
-            </button>
           </div>
           {panel !== '반주' && <BarPicker {...controls} />}
         </>
@@ -370,7 +438,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
                     const next = isChordId(value) ? value : null;
                     setBar(index * 4 + b);
                     edit((_, p) => (p.harmony.chords[b] = next), index * 4 + b);
-                    if (next)
+                    if (next && !transport.playing)
                       transport.previewChord(next, part.harmony.bass ? 'with-bass' : 'chord');
                   }}
                 >
@@ -410,7 +478,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
                 key={i}
                 aria-pressed={i === index}
                 onClick={() => {
-                  session.cancel();
+                  player.choose('after');
                   setBar(i * 4);
                   setPanel('멜로디');
                 }}
@@ -439,7 +507,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
               ))}
             </div>
           ) : (
-            <p>구간을 골라 선율을 바꿔보세요. 내 곡 듣기로 두 구간이 이어지는 곳을 확인해요.</p>
+            <p>구간을 골라 선율을 바꿔보세요. 곡 전체를 재생해 두 구간이 이어지는 곳을 확인해요.</p>
           )}
         </>
       )}
@@ -468,67 +536,20 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
                 key={c}
                 label={channels[c] + ' 음량'}
                 value={Math.round(part.volumes[c] * 100)}
+                preview={(n) => preview(n, (_, p, value) => (p.volumes[c] = value / 100))}
                 change={(value) => edit((_, p) => (p.volumes[c] = value / 100))}
               />
             ))}
           </div>
         </>
       )}
-      {feedback && (
-        <p className="workshop-feedback">
-          <b>{bar + 1}마디</b> {feedback}
-        </p>
-      )}
-      {audible && (
-        <div className="workshop-compare">
-          <div>
-            <h3>{comparison.label} 비교</h3>
-            <small>
-              {!comparison.hasBefore
-                ? '수정 전에는 비어 있었어요.'
-                : !comparison.hasAfter
-                  ? '지금은 이 부분에 소리가 없어요.'
-                  : !comparison.changed
-                    ? '비교할 소리를 정했어요. 한 곳을 바꿔 보세요.'
-                    : comparison.originalEnd < comparison.end
-                      ? '수정 전에는 첫 구간만 있었어요.'
-                      : '수정 전과 후를 번갈아 들어 보세요.'}
-            </small>
-          </div>
-          <div className="mc-line">
-            {comparison.hasBefore && comparison.changed && (
-              <button
-                className="mc-btn"
-                aria-pressed={session.playing === 'course-before'}
-                onClick={() => listen('before')}
-              >
-                {session.playing === 'course-before' ? <Square size={14} /> : <Play size={14} />}
-                수정 전
-              </button>
-            )}
-            <button
-              className="mc-btn"
-              disabled={!comparison.hasAfter}
-              aria-pressed={session.playing === 'course-after'}
-              onClick={() => listen('after')}
-            >
-              {session.playing === 'course-after' ? <Square size={14} /> : <Play size={14} />}
-              {comparison.changed && comparison.hasBefore ? '수정 후' : comparison.label + ' 듣기'}
-            </button>
-            {comparison.hasAfter && comparison.changed && (
-              <button
-                className="mc-link"
-                onClick={() => {
-                  session.cancel();
-                  setReference(song);
-                }}
-              >
-                비교 기준으로 정하기
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      <div className="workshop-feedback">
+        <b>
+          {bar + 1}마디 · {feedback.title}
+        </b>
+        <p>{feedback.detail}</p>
+        <small>{feedback.next}</small>
+      </div>
       <p className="mc-hint workshop-progress" role="status">
         {guide ||
           (!audible ? (
@@ -545,23 +566,14 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
               task.panel + ' 탭에서 바꿔 볼 요소 · ' + lesson.exercise.parameter
             )
           ) : lesson.id === 'complete-piece' ? (
-            '내 곡 듣기로 마지막까지 들어주세요.'
+            '곡 전체를 선택하고 처음부터 끝까지 들어 주세요.'
           ) : (
             `수정한 ${entry.bar + 1}마디 또는 곡 전체를 끝까지 들어 주세요.`
           ))}
       </p>
       <div className="mc-bottom">
-        <button className="mc-listen" disabled={!audible} onClick={() => listen('all')}>
-          {session.playing === 'course-all' ? (
-            <>
-              <Square size={16} fill="currentColor" />
-              멈추기
-            </>
-          ) : (
-            <>
-              <Play size={16} fill="currentColor" />내 곡 듣기
-            </>
-          )}
+        <button className="mc-btn" onClick={player.toggle}>
+          {player.playing ? '정지' : '재생'}
         </button>
         <small>
           {tick >= 0
@@ -569,7 +581,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
             : count + '마디 · ' + song.bpm + ' BPM'}
         </small>
         <button className="mc-primary" onClick={next}>
-          돌아보기 <ArrowRight size={17} />
+          발견 기록 <ArrowRight size={17} />
         </button>
       </div>
     </section>

@@ -77,6 +77,17 @@ describe('실제 악기 녹음', () => {
     expect(quietAttack.gain).toBeCloseTo(0.24);
     expect(() => analyze(mockBuffer([0, 0]))).toThrow();
   });
+  it('같은 재생 세션에서 악기를 추가해도 앞서 준비한 음원과 함께 쓸 수 있다', async () => {
+    vi.stubGlobal('fetch', async () => new Response(new ArrayBuffer(4)));
+    const { context } = mockAudio();
+    const bank = new Map();
+    const sampler = await prepareSamples(context, request('trumpet', 60), bank);
+    const out = {} as AudioNode;
+    expect(sampler.play(out, 'fluteLive', 64, 1, 0.5, 0.4)).toBe(false);
+    await prepareSamples(context, request('fluteLive', 64), bank);
+    expect(sampler.play(out, 'fluteLive', 64, 1, 0.5, 0.4)).toBe(true);
+    expect(sampler.play(out, 'trumpet', 60, 1, 0.5, 0.4)).toBe(true);
+  });
   it('실패한 다운로드는 대체음으로 넘기고 다음번에 다시 요청한다', async () => {
     vi.stubGlobal(
       'fetch',

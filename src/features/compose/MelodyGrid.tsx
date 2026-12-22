@@ -93,8 +93,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
 
   function preview(p: Part, i: number) {
     const midi = p.melody[i];
-    if (midi === null) return;
-    if (transport.playing) transport.stop();
+    if (midi === null || transport.playing) return;
     transport.preview(midi, p.instrument, {
       seconds: (melodyDuration(p, i) * quartersPerStep(song.meter) * 60) / song.bpm,
       volume: (p.volumes.melody * p.strengths[i]) / 100,
@@ -191,7 +190,6 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
   }
   function begin(e: PointerEvent<HTMLButtonElement>, i: number, row: number, filled: boolean) {
     if (e.button !== 0 || !e.isPrimary) return;
-    if (transport.playing) transport.stop();
     setWarning(null);
     const cell = e.currentTarget;
     cell.setPointerCapture(e.pointerId);
@@ -440,7 +438,6 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
                 value={strength}
                 aria-label="음 세기"
                 onPointerDown={(e) => {
-                  if (transport.playing) transport.stop();
                   sliding.current = true;
                   e.currentTarget.setPointerCapture(e.pointerId);
                 }}

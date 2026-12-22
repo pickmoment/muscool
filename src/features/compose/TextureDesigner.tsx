@@ -75,7 +75,6 @@ export default function TextureDesigner({
   }, [selected, active]);
 
   function select(i: number) {
-    stop();
     selectBar(i);
   }
   function toggle(i: number) {
@@ -83,7 +82,6 @@ export default function TextureDesigner({
     setLocked(locked.includes(i) ? locked.filter((x) => x !== i) : [...locked, i]);
   }
   function update(patch: Partial<Mix>) {
-    stop();
     setMix({ ...mix, ...patch });
   }
   function setLevels(values: number[]) {
@@ -195,7 +193,6 @@ export default function TextureDesigner({
           {!!locked.length && (
             <button
               onClick={() => {
-                stop();
                 setLocked([]);
               }}
             >

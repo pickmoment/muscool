@@ -52,6 +52,8 @@ import {
   type Signature,
 } from '../../music/meter';
 import type { Song, Part, Role } from '../../music/song';
+import { editorRange } from '../../music/editorPlayback';
+import { useLatest } from './useLivePreview';
 import { audibleRange } from '../../music/sounding';
 import { renderMidi, renderMultitrackMidi } from '../../audio/midi';
 import OrchestraButton from './OrchestraButton';
@@ -153,12 +155,13 @@ export default function Composer({
   const listenScope = themesOnly ? '주제' : sectionEditor ? '구간' : null;
   const playing = transport.playingId;
   const songPlayback = useRef('');
+  const [pinned, setPinned] = useState(false);
   const playingBar =
     playing && playing === songPlayback.current && transport.step >= 0
       ? Math.floor(transport.step / barSteps)
       : null;
   const followBar =
-    stage === 3 || playing.startsWith('timeline-') || playing.startsWith('compare-')
+    pinned || stage === 3 || playing.startsWith('timeline-') || playing.startsWith('compare-')
       ? null
       : playingBar;
   const requestedBar = Math.min(followBar ?? selectedBar, totalBars - 1);
@@ -175,6 +178,24 @@ export default function Composer({
       : undefined;
   const sectionSteps = barSteps * partBars(part);
   const offset = sectionStart * barSteps;
+  const bassSolo = useMemo(() => {
+    const parts = [...song.parts];
+    parts[idx] = {
+      ...part,
+      texture: undefined,
+      energy: 100,
+      dropout: false,
+      volumes: { ...part.volumes, bass: part.volumes.bass || 0.65 },
+    };
+    return { ...song, parts };
+  }, [song, idx, part]);
+  const latest = useLatest({ song, idx, bar, loop, bassSolo });
+  // Keep the same grid mounted while dragging a note across a playback boundary.
+  const pinMeasure = () => {
+    if (followBar === null) return;
+    setSelectedBar(visibleBar);
+    setPinned(true);
+  };
   useEffect(() => {
     if (followBar !== null && followBar === visibleBar) setSelectedBar(followBar);
   }, [followBar, visibleBar]);
@@ -187,18 +208,23 @@ export default function Composer({
     repeat = false,
     solo,
   ) => {
-    songPlayback.current =
-      s === song || id === 'sample' || id.startsWith('measure-candidate-') ? id : '';
+    setPinned(false);
+    const live =
+      id === 'sample' ||
+      id === 'bass-solo' ||
+      (s === song && !id.startsWith('compare-') && !id.startsWith('coach'));
+    songPlayback.current = live || s === song || id.startsWith('measure-candidate-') ? id : '';
     const liveMix = stage === 3 && s === song && !id.startsWith('compare-');
     const audition = id.startsWith('timeline-') || id.startsWith('compare-');
+    const liveRange = () => ({
+      ...editorRange(id, start / barSteps, end / barSteps, latest.current),
+      solo,
+    });
+    const currentScore = () => (id === 'bass-solo' ? latest.current.bassSolo : latest.current.song);
     void transport.start(
-      liveMix ? undefined : s,
+      live ? currentScore : s,
       {
-        start,
-        end,
-        loop: repeat,
-        loopStart: id === 'all' ? 0 : undefined,
-        solo,
+        ...(live ? { ...liveRange(), liveRange } : { start, end, loop: repeat, solo }),
         liveMix,
         audition,
       },
@@ -210,9 +236,10 @@ export default function Composer({
     if (playing === id && id !== 'sample') transport.stop();
     else startPlayback(id, ...args);
   };
-  const update = (patch: Partial<Work>, nextBar = bar, keepPlaying = false) => {
-    if (!keepPlaying) transport.stop();
+  const update = (patch: Partial<Work>, nextBar = bar) => {
     const nextStage = patch.stage ?? stage;
+    if (nextStage !== stage || (patch.study && patch.study.step !== study?.step)) transport.stop();
+    else if (transport.playing) setPinned(true);
     const draft = patch.song ?? { ...storedSong, updatedAt: Date.now() };
     const nextSong =
       nextStage >= 2 || draft.parts.some((part) => !isTheme(part))
@@ -292,7 +319,7 @@ export default function Composer({
     const next = structuredClone(song);
     fn(next.parts[idx]);
     change(next);
-    if (preview !== undefined)
+    if (preview !== undefined && !transport.playing)
       play('sample', next, offset + preview * barSteps, offset + (preview + 1) * barSteps);
   };
   const undo = (redo = false) => {
@@ -318,7 +345,7 @@ export default function Composer({
     if (!position || (listenScope && position.idx !== idx)) return;
     if (study || position.idx !== idx) update({ part: position.idx }, position.bar);
     else {
-      transport.stop();
+      setPinned(true);
       setSelectedBar(absoluteBar);
     }
   };
@@ -402,7 +429,7 @@ export default function Composer({
       update({ part });
       return;
     }
-    update({ part }, 0, true);
+    update({ part }, 0);
     startPlayback('all', song, partStartBar(song, part) * barSteps, songLength(song), loop);
   };
   const listenWorkspace = () => {
@@ -497,6 +524,7 @@ export default function Composer({
           {themeIndexes.length > 0 ? (
             <MeasureEditor
               key={topic ?? 'free'}
+              pinMeasure={pinMeasure}
               editor={editor}
               initial={
                 !study
@@ -528,6 +556,7 @@ export default function Composer({
           </div>
           <MeasureEditor
             crossSections
+            pinMeasure={pinMeasure}
             editor={editor}
             initial={study ? (topic === 'space' ? '리듬' : '멜로디') : (work.editorTab ?? '멜로디')}
             onTab={study ? undefined : (editorTab) => save({ ...work, part: idx, editorTab })}
@@ -657,10 +686,7 @@ export default function Composer({
               }}
               theme={(i) => update({ stage: 0, part: i }, 0)}
               loop={loop}
-              toggle={() => {
-                transport.stop();
-                setLoop(!loop);
-              }}
+              toggle={() => setLoop(!loop)}
               mix={() => move(3)}
             />
           ) : (
@@ -681,10 +707,7 @@ export default function Composer({
                       className="mc-icon"
                       aria-label={listenScope ? listenScope + ' 반복' : '전체 곡 반복'}
                       aria-pressed={loop}
-                      onClick={() => {
-                        transport.stop();
-                        setLoop(!loop);
-                      }}
+                      onClick={() => setLoop(!loop)}
                     >
                       <Repeat2 size={19} />
                     </button>

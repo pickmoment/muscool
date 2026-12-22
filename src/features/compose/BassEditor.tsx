@@ -9,7 +9,7 @@ import { BarGridHeader, GridScroll } from './GridScroll';
 import './bass-editor.css';
 
 export function BassEditor({ editor }: { editor: Editor }) {
-  const { song, part, bar, offset, idx, edit, transport, play, playing } = editor;
+  const { song, part, bar, offset, edit, transport, play, playing } = editor;
   const grid = barGrid(song.meter);
   const start = bar * grid.steps;
   const row = part.bassline ?? autoBassline(part, grid);
@@ -22,7 +22,6 @@ export function BassEditor({ editor }: { editor: Editor }) {
   const selected = playing === 'bass-solo';
   const choose = (n: number) => {
     setPitch(n);
-    transport.stop();
     transport.preview(n, part.bassInstrument ?? 'pluck');
   };
   const write = (next: (number | null)[]) => {
@@ -32,22 +31,7 @@ export function BassEditor({ editor }: { editor: Editor }) {
     });
   };
   const solo = () => {
-    const parts = [...song.parts];
-    parts[idx] = {
-      ...part,
-      texture: undefined,
-      energy: 100,
-      dropout: false,
-      volumes: { ...part.volumes, bass: part.volumes.bass || 0.65 },
-    };
-    play(
-      'bass-solo',
-      { ...song, parts },
-      offset + start,
-      offset + start + grid.steps,
-      false,
-      'bass',
-    );
+    play('bass-solo', song, offset + start, offset + start + grid.steps, false, 'bass');
   };
   return (
     <section className="bass-editor" aria-label="베이스라인 편집">
@@ -107,7 +91,8 @@ export function BassEditor({ editor }: { editor: Editor }) {
               onClick={() => {
                 const next = n === pitch ? null : pitch;
                 write(notes.map((v, j) => (i === j ? next : v)));
-                if (next !== null) transport.preview(next, part.bassInstrument ?? 'pluck');
+                if (next !== null && !transport.playing)
+                  transport.preview(next, part.bassInstrument ?? 'pluck');
               }}
             >
               {n !== null && bassName(n)}

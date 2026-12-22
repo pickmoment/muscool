@@ -5,7 +5,7 @@
 }
 .workshop-steps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 14px;
   padding: 14px;
   margin: 0;
@@ -36,25 +36,13 @@
 .workshop-tip {
   border-bottom: 1px solid var(--line);
 }
-.workshop-tip summary {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  min-height: 40px;
-  gap: 4px;
+.workshop-tip {
+  padding: 6px 0 10px;
+  margin-bottom: 10px;
+}
+.workshop-tip .mc-link {
+  min-height: 36px;
   color: #79552b;
-  font-size: 13px;
-  font-weight: 600;
-}
-.workshop-tip summary::after {
-  content: '+';
-}
-.workshop-tip[open] summary::after {
-  content: '−';
-}
-.workshop-tip p {
-  margin: 0 0 12px;
-  font-size: 13px;
 }
 .workshop-tabs {
   display: grid;
@@ -124,24 +112,15 @@
   color: var(--accent);
   margin-right: 5px;
 }
-.workshop-compare {
-  margin-block: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  background: #f1f5ec;
-  padding: 14px 16px;
+.workshop-feedback {
+  padding: 15px;
   border-radius: 12px;
+  background: #f3f6ee;
+  line-height: 1.65;
 }
-.workshop-compare .mc-btn[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--sage);
-}
-.workshop-compare .mc-line {
-  justify-content: flex-start;
-  gap: 6px;
+.workshop .workshop-feedback p {
+  font-size: 14px;
+  margin: 5px 0;
 }
 .workshop .workshop-progress {
   display: flex;

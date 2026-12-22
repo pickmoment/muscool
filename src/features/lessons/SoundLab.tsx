@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef, useEffect } from 'react';
 import { FlaskConical, Play, RotateCcw, Square } from 'lucide-react';
 import type { Transport } from '../../audio/useTransport';
 import { lessonExample, lessonRange } from '../../content/examples';
@@ -9,6 +9,7 @@ import type { Project } from '../../music/model';
 import { solfege } from '../../music/pitches';
 import { labScore, soundLabs, unpackChord } from '../../music/soundLab';
 import type { useLessonSession } from './useLessonSession';
+import { LivePlayer, useLivePlayer } from './LivePlayer';
 import './sound-lab.css';
 
 const rows = [
@@ -119,33 +120,43 @@ export function SoundLab({
   const { controls, prompt, focus } = soundLabs[id];
   const initial = controls.map((c) => c.initial);
   const [values, setValues] = useState(initial);
-  const [loop, setLoop] = useState(false);
+
   const [short, setShort] = useState(!!focus);
   const original = useMemo(() => lessonExample(id, 'a'), [id]);
   const edited = useMemo(() => labScore(id, values), [id, values]);
-  const reference = session.playing === 'lab-original';
-  const playing = session.playing === 'lab-edited';
-  const score = reference ? original : edited;
-  const step = reference || playing ? transport.step : -1;
+  const example = useMemo(() => lessonExample(id, 'b'), [id]);
+  const range = lessonRange(
+    lesson,
+    focus && short ? { start: (focus[0] - 1) * 16, end: focus[1] * 16 } : undefined,
+  );
+  const player = useLivePlayer({
+    id: 'lab',
+    session,
+    range,
+    tracks: {
+      before: { ...range, label: '예시 A', score: original },
+      example: { ...range, label: '예시 B', score: example },
+      after: { ...range, label: '내 설정', score: edited },
+    },
+  });
+  const score =
+    player.source === 'before' ? original : player.source === 'example' ? example : edited;
+  const step = player.playing ? transport.step : -1;
   const unpacking = session.playing === 'lab-tones';
   const [toneBar, selectToneBar] = useState(0);
-  const chord = edited.harmony.chords[toneBar];
+  const chord = score.harmony.chords[toneBar];
   const chordDemo = useMemo(
     () => (lesson.category === 'harmony' && chord ? unpackChord(chord, score.bpm) : null),
     [lesson.category, chord, score.bpm],
   );
   const toneStep = unpacking ? transport.step : -1;
-  function play(source: 'original' | 'edited') {
-    const range = focus && short ? { start: (focus[0] - 1) * 16, end: focus[1] * 16 } : undefined;
-    void session.play(
-      'lab-' + source,
-      source === 'original' ? original : edited,
-      { ...lessonRange(lesson, range), loop },
-      () => {},
-    );
-  }
+  const tones = useRef({ chordDemo, loop: player.loop });
+  tones.current = { chordDemo, loop: player.loop };
+  useEffect(() => {
+    if (unpacking && !chordDemo) session.cancel();
+  }, [unpacking, chordDemo, session.cancel]);
   function change(index: number, value: number) {
-    session.cancel();
+    player.choose('after');
     setValues(values.map((n, i) => (i === index ? value : n)));
   }
   return (
@@ -158,7 +169,7 @@ export function SoundLab({
         <button
           className="mc-link"
           onClick={() => {
-            session.cancel();
+            player.choose('after');
             setValues(initial);
           }}
         >
@@ -167,6 +178,26 @@ export function SoundLab({
         </button>
       </div>
       <p>{prompt}</p>
+      <LivePlayer player={player} step={step}>
+        {focus && (
+          <label>
+            <input type="checkbox" checked={short} onChange={(e) => setShort(e.target.checked)} />
+            {focus.join('~')}마디만
+          </label>
+        )}
+      </LivePlayer>
+      <div className="sl-settings">
+        <b>
+          {player.tracks[player.source]?.label} · {score.bpm} BPM
+        </b>
+        <span>
+          A · {lesson.exercise.settings[0]}　 /　B · {lesson.exercise.settings[1]}
+        </span>
+      </div>
+
+      <small className="sl-edit-label">
+        내 설정 · 아래에서 값을 바꾸면 재생 중에도 바로 전환돼요.
+      </small>
       {controls.map((control, index) => (
         <div className="sl-control" role="group" aria-label={control.label} key={control.label}>
           <b>{control.label}</b>
@@ -198,53 +229,6 @@ export function SoundLab({
           )}
         </div>
       ))}
-      <div className="sl-settings">
-        <b>
-          {reference ? '원본 A' : '내 설정'} · {score.bpm} BPM
-        </b>
-        {focus && (
-          <label>
-            <input
-              type="checkbox"
-              checked={short}
-              onChange={(e) => {
-                session.cancel();
-                setShort(e.target.checked);
-              }}
-            />
-            {focus.join('~')}마디만
-          </label>
-        )}
-        <label>
-          <input
-            type="checkbox"
-            checked={loop}
-            onChange={(e) => {
-              session.cancel();
-              setLoop(e.target.checked);
-            }}
-          />
-          반복 듣기
-        </label>
-      </div>
-      <div className="sl-actions">
-        <button className="mc-btn" aria-pressed={reference} onClick={() => play('original')}>
-          {reference ? (
-            <Square size={14} fill="currentColor" />
-          ) : (
-            <Play size={14} fill="currentColor" />
-          )}
-          원본 A {reference ? '정지' : '듣기'}
-        </button>
-        <button className="mc-primary" aria-pressed={playing} onClick={() => play('edited')}>
-          {playing ? (
-            <Square size={14} fill="currentColor" />
-          ) : (
-            <Play size={14} fill="currentColor" />
-          )}
-          내 설정 {playing ? '정지' : '듣기'}
-        </button>
-      </div>
       <div className={'sl-bars sl-count-' + bars}>
         {Array.from({ length: bars }, (_, i) => (
           <LabBar key={i} score={score} bar={i} step={step} />
@@ -257,11 +241,10 @@ export function SoundLab({
               value={toneBar}
               aria-label="구성음을 들을 마디"
               onChange={(e) => {
-                session.cancel();
                 selectToneBar(+e.target.value);
               }}
             >
-              {edited.harmony.chords.slice(0, bars).map((id, i) => (
+              {score.harmony.chords.slice(0, bars).map((id, i) => (
                 <option key={i} value={i}>
                   {i + 1}마디 · {id}
                 </option>
@@ -272,13 +255,23 @@ export function SoundLab({
             className="mc-btn"
             aria-pressed={unpacking}
             onClick={() => {
-              void session.play('lab-tones', chordDemo.song, { start: 0, end: 24, loop }, () => {});
+              if (unpacking) session.cancel();
+              else
+                void session.play(
+                  'lab-tones',
+                  () => tones.current.chordDemo?.song ?? chordDemo.song,
+                  {
+                    start: 0,
+                    end: 24,
+                    liveRange: () => ({ start: 0, end: 24, loop: tones.current.loop }),
+                  },
+                );
             }}
           >
             {unpacking ? <Square size={13} /> : <Play size={13} />}구성음{' '}
             {unpacking ? '정지' : '펼쳐 듣기'}
           </button>
-          <div role="group" aria-label="내 설정의 구성음">
+          <div role="group" aria-label="선택한 화음의 구성음">
             {CHORDS[chord].tones.map((tone, i) => (
               <span
                 key={tone}

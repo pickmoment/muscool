@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Delete, RotateCcw } from 'lucide-react';
 import { pitchName, solfege } from '../../../music/pitches';
 import { melodyStart } from '../../../music/starts';
@@ -13,7 +13,10 @@ export default function MelodyStart({ transport, start }: StartProps) {
   const [bpm, setBpm] = useState(100);
   const [notes, setNotes] = useState<(number | null)[]>([]);
   const full = notes.length >= 16;
-  const song = melodyStart(notes, steps, bpm, instrument);
+  const song = useMemo(
+    () => melodyStart(notes, steps, bpm, instrument),
+    [notes, steps, bpm, instrument],
+  );
   const audible = notes.some((n) => n !== null);
   const playing = transport.playingId === 'seed' ? Math.floor(transport.step / steps) : -1;
   function key(n: number, index: number, black = false) {
@@ -27,8 +30,7 @@ export default function MelodyStart({ transport, start }: StartProps) {
         title={pitchName(midi)}
         data-playing={notes[playing] === midi}
         onClick={() => {
-          transport.stop();
-          transport.preview(midi, instrument);
+          if (!transport.playing || full) transport.preview(midi, instrument);
           if (!full) setNotes([...notes, midi]);
         }}
       >
@@ -42,7 +44,7 @@ export default function MelodyStart({ transport, start }: StartProps) {
     );
   }
   return (
-    <div className="seed-controls" onChange={() => transport.stop()}>
+    <div className="seed-controls">
       <div className="seed-line">
         <label>
           악기
@@ -90,32 +92,17 @@ export default function MelodyStart({ transport, start }: StartProps) {
       </div>
       <div className="seed-line seed-edit">
         <small>{full ? '이어서 편집기에서 더 입력하세요.' : notes.length + ' / 16'}</small>
-        <button
-          disabled={full}
-          onClick={() => {
-            transport.stop();
-            setNotes([...notes, null]);
-          }}
-        >
+        <button disabled={full} onClick={() => setNotes([...notes, null])}>
           쉼표
         </button>
-        <button
-          disabled={!notes.length}
-          onClick={() => {
-            transport.stop();
-            setNotes(notes.slice(0, -1));
-          }}
-        >
+        <button disabled={!notes.length} onClick={() => setNotes(notes.slice(0, -1))}>
           <Delete size={16} />한 음 지우기
         </button>
         <button
           title="모두 비우기"
           aria-label="모두 비우기"
           disabled={!notes.length}
-          onClick={() => {
-            transport.stop();
-            setNotes([]);
-          }}
+          onClick={() => setNotes([])}
         >
           <RotateCcw size={15} />
         </button>

@@ -4,8 +4,6 @@ import {
   ArrowRight,
   Check,
   Lightbulb,
-  Play,
-  Square,
   Headphones,
   Circle,
   BookOpen,
@@ -13,17 +11,29 @@ import {
 } from 'lucide-react';
 import type { Transport } from '../../audio/useTransport';
 import { lessons, lessonUnits, type Lesson } from '../../content/lessons';
-import { lessonExample } from '../../content/examples';
+import { missions } from '../../content/missions';
 import { insights } from '../../content/insights';
 import { useLessonSession } from './useLessonSession';
 import { tasks, training } from '../../content/workshop';
-import { finishCourse, milestone, startCourse } from '../../music/course';
+import { LivePlayer, useLivePlayer } from './LivePlayer';
+import { missionFeedback } from '../../music/missionFeedback';
+import {
+  comparePractice,
+  heardPractice,
+  finishCourse,
+  milestone,
+  startCourse,
+} from '../../music/course';
 import { studioCopy } from '../../music/lessonTransfer';
 import { Workshop, type CourseProps } from './Workshop';
 import { SoundLab } from './SoundLab';
-import { ExperimentSummary } from './ExperimentSummary';
 
-const stages = ['비교 듣기', '원리 실험', '귀로 구별', '내 곡 실습', '돌아보기'];
+// Retain the persisted stage numbers of the original course.
+const stages = [
+  { id: 1, label: '소리 실험' },
+  { id: 3, label: '내 곡 미션' },
+  { id: 4, label: '발견 기록' },
+];
 export default function LessonDetail({
   lesson,
   onSelect,
@@ -33,8 +43,8 @@ export default function LessonDetail({
   course,
   save,
   status,
-  checked,
-  onCheck,
+  note,
+  onNote,
   initialStage,
   onFocus,
   fromLibrary,
@@ -45,12 +55,14 @@ export default function LessonDetail({
   onComplete: (id: string) => void;
   transport: Transport;
   initialStage?: number;
+  note: string;
+  onNote: (value: string) => void;
   fromLibrary: boolean;
   onFocus: (stage: number) => void;
 }) {
   const [seed] = useState(() => course ?? startCourse(lesson));
   const work = course ?? seed;
-  const session = useLessonSession(lesson, transport, () => onCheck(lesson.id));
+  const session = useLessonSession(transport);
   const [title, setTitle] = useState(
     work.song.name === '배우기 · 나의 첫 곡' ? '' : work.song.name,
   );
@@ -58,31 +70,58 @@ export default function LessonDetail({
   const task = tasks[lesson.id];
   const insight = insights[lesson.id];
   const entry = work.course?.[lesson.id];
-  const passed = checked.includes(lesson.id);
+  const mission = missions[lesson.id];
+  const review = useMemo(() => {
+    if (!entry) return;
+    const scope = comparePractice(lesson, seed.song, work.song, entry.bar);
+    return { ...scope, feedback: missionFeedback(lesson.id, seed.song, work.song, entry.bar) };
+  }, [entry, lesson, seed.song, work.song]);
+  const player = useLivePlayer({
+    id: 'discovery',
+    session,
+    tracks: {
+      before:
+        review?.changed && review.hasBefore
+          ? {
+              label: '수업 시작 때',
+              score: seed.song,
+              start: review.start,
+              end: review.originalEnd,
+            }
+          : undefined,
+      after: {
+        label: '내 곡',
+        score: work.song,
+        start: review?.start ?? 0,
+        end: review?.end ?? 16,
+      },
+    },
+    range: review && { start: review.start, end: review.end, audition: true },
+    heard: (track) => {
+      const heard = heardPractice(work, lesson.id, track.start, track.end);
+      if (heard !== work) save(heard);
+    },
+  });
   const remaining = milestone(lesson.id, work.song);
-  const ready = passed && entry?.heard && !remaining && (!final || title.trim().length > 0);
+  const ready = entry?.heard && !remaining && (!final || title.trim().length > 0);
   const index = lessons.indexOf(lesson);
   const unit = lessonUnits.find((u) => u.id === lesson.unit)!;
   const done = completed.includes(lesson.id);
   const next = lessons[index + 1];
   const [stage, setStage] = useState(() => {
     if (fromLibrary) return work.song.finished ? 4 : 3;
-    if (initialStage !== undefined && stages[initialStage]) return initialStage;
-    if (done) return 0;
-    if (passed && entry?.heard && !remaining) return 4;
-    return passed || entry ? 3 : 0;
+    if (initialStage !== undefined && initialStage >= 0 && initialStage <= 4)
+      return initialStage <= 1 ? 1 : initialStage <= 3 ? 3 : 4;
+    if (done) return 1;
+    if (entry?.heard && !remaining) return 4;
+    return entry ? 3 : 1;
   });
-  const [reveal, show] = useState(false);
-  const explained = reveal || session.heard.length === 2;
-  const examples = useMemo(
-    () => ({ a: lessonExample(lesson.id, 'a'), b: lessonExample(lesson.id, 'b') }),
-    [lesson.id],
-  );
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (initialStage !== stage) onFocus(stage);
   }, [stage, initialStage, onFocus]);
   const move = (i: number) => {
+    if (i === stage) return;
     session.cancel();
     setStage(i);
     heading.current?.focus({ preventScroll: true });
@@ -124,10 +163,10 @@ export default function LessonDetail({
         </div>
       </div>
       <div className="mc-stages" role="group" aria-label="수업 단계">
-        {stages.map((s, i) => (
-          <button key={s} aria-pressed={stage === i} onClick={() => move(i)}>
+        {stages.map(({ id, label }, i) => (
+          <button key={id} aria-pressed={stage === id} onClick={() => move(id)}>
             <span aria-hidden="true">{i + 1}</span>
-            {s}
+            {label}
           </button>
         ))}
       </div>
@@ -137,173 +176,29 @@ export default function LessonDetail({
         </p>
       )}
       <div className="mc-layout">
-        {stage === 0 && (
+        <div hidden={stage !== 1} className="learn-edit">
           <section className="mc-panel">
             <h2>{lesson.prediction}</h2>
             <p>{insight.feel}</p>
-            <div className="ac-key">
-              <small>옅은 배경 한 칸이 한 박이에요. 왼쪽부터 따라가세요.</small>
-              {lesson.category === 'rhythm' && <small>쿵 · 킥　짝 · 스네어　칫 · 하이햇</small>}
-            </div>
-            {(['a', 'b'] as const).map((v, i) => {
-              const playing = session.playing === 'example-' + v;
-              return (
-                <button
-                  key={v}
-                  className="learn-example"
-                  aria-pressed={playing}
-                  aria-describedby={explained ? 'example-' + v : undefined}
-                  aria-label={'예시 ' + v.toUpperCase() + (playing ? ' 정지' : ' 듣기')}
-                  onClick={() => void session.example(v)}
-                >
-                  <span className="mc-line">
-                    <b id={'example-' + v}>
-                      {v.toUpperCase()} ·{' '}
-                      {explained ? lesson.exercise.settings[i] : lesson.bars + '마디'}
-                    </b>
-                    <span className="mc-listen">
-                      {playing ? (
-                        <Square size={14} fill="currentColor" />
-                      ) : (
-                        <Play size={14} fill="currentColor" />
-                      )}
-                      {playing ? '멈추기' : session.heard.includes(v) ? '다시 듣기' : '듣기'}
-                    </span>
-                  </span>
-                  <ExperimentSummary
-                    project={examples[v]}
-                    bars={lesson.bars}
-                    step={playing ? transport.step : -1}
-                  />
-                </button>
-              );
-            })}
-            {explained ? (
-              <div className="ac-answer" role="status">
-                <b>무엇이 달랐나요?</b>
-                <p>{lesson.instruction}</p>
-              </div>
-            ) : (
-              <div className="mc-line">
-                <small>{session.heard.length}/2 듣기 완료</small>
-                <button className="mc-link" onClick={() => show(true)}>
-                  차이 먼저 확인하기
-                </button>
-              </div>
-            )}
-            <div className="mc-bottom">
-              <button className="mc-primary" onClick={() => move(1)}>
-                직접 바꿔 보기 <ArrowRight size={17} />
-              </button>
-            </div>
-          </section>
-        )}
-        <div hidden={stage !== 1} className="learn-edit">
-          <section className="mc-panel">
-            <h2>{lesson.exercise.parameter}</h2>
-            <p>{lesson.principle[0]}</p>
             <SoundLab lesson={lesson} transport={transport} session={session} />
             <div className="ac-reason">
               <h3>
                 <Lightbulb size={18} />왜 그렇게 들릴까요?
               </h3>
+              <p>{lesson.instruction}</p>
+              <p>{lesson.principle[0]}</p>
               <p>{lesson.principle[1]}</p>
               <p>{insight.why}</p>
               <b>{insight.tryIt}</b>
             </div>
             <div className="mc-bottom">
-              <button className="mc-link" onClick={() => move(0)}>
-                <ArrowLeft size={16} />
-                예시 듣기
-              </button>
-              <button className="mc-primary" onClick={() => move(2)}>
-                귀로 구별하기 <ArrowRight size={17} />
+              <strong>{mission.goal}</strong>
+              <button className="mc-primary" onClick={() => move(3)}>
+                내 곡에 적용하기 <ArrowRight size={17} />
               </button>
             </div>
           </section>
         </div>
-        {stage === 2 && (
-          <section className="mc-panel learn-quiz">
-            <h2>{lesson.question}</h2>
-            <p>
-              앞의 두 예시를 다른 빠르기로 연주해요. 두 소리를 끝까지 듣고 골라 보세요. 순서는
-              무작위예요.
-            </p>
-            <div className="learn-pair">
-              {session.clips.map((clip, i) => {
-                const playing = session.playing === 'quiz-' + i;
-                const heard = session.listened.includes(i);
-                return (
-                  <div key={i}>
-                    <button
-                      className="learn-play"
-                      aria-pressed={playing}
-                      onClick={() => void session.listen(i)}
-                      aria-label={'소리 ' + (i + 1) + (playing ? ' 정지' : ' 듣기')}
-                    >
-                      {playing ? (
-                        <Square fill="currentColor" size={22} />
-                      ) : (
-                        <Play fill="currentColor" size={22} />
-                      )}
-                      <b>
-                        소리 {i + 1} {playing ? '멈추기' : '듣기'}
-                      </b>
-                      <small>
-                        {session.correct
-                          ? '예시 ' + clip.variant.toUpperCase() + '와 같은 구성'
-                          : playing
-                            ? Math.floor(Math.max(0, transport.step) / 16) + 1 + '마디 재생 중'
-                            : heard
-                              ? '끝까지 들었어요'
-                              : lesson.bars + '마디'}
-                      </small>
-                    </button>
-                    <button
-                      className="mc-btn"
-                      aria-pressed={session.answer === i}
-                      disabled={
-                        session.listened.length < 2 || session.playing !== null || session.correct
-                      }
-                      onClick={() => session.choose(i)}
-                    >
-                      {session.correct && session.answer === i && <Check size={15} />}소리 {i + 1}{' '}
-                      선택
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="ac-answer" role="status">
-              {session.correct ? (
-                <>
-                  <b>차이를 찾았어요!</b>
-                  <p>처음 비교한 예시에서 {lesson.explanation}</p>
-                </>
-              ) : session.retry ? (
-                <>
-                  <b>다시 들어볼까요? 두 소리의 순서를 새로 정했어요.</b>
-                  <p>{lesson.instruction}</p>
-                </>
-              ) : passed ? (
-                '이미 구별한 문제예요. 다시 풀어도 좋아요.'
-              ) : session.listened.length === 2 ? (
-                '어느 쪽인지 골라 보세요.'
-              ) : (
-                '두 소리를 들으면 선택할 수 있어요.'
-              )}
-            </div>
-            <div className="mc-bottom">
-              <button className="mc-link" onClick={() => move(1)}>
-                <ArrowLeft size={16} />
-                원리 실험
-              </button>
-              <button className="mc-primary" onClick={() => move(3)}>
-                내 곡 실습하기 <ArrowRight size={17} />
-              </button>
-            </div>
-          </section>
-        )}
         <div hidden={stage !== 3} className="learn-edit">
           <Workshop
             key={work.versions[0]?.updatedAt}
@@ -326,7 +221,28 @@ export default function LessonDetail({
                   ? '첫 곡에 이름을 붙여요'
                   : '내가 바꾼 소리 떠올리기'}
             </h2>
+            {review && (
+              <>
+                <p>
+                  <b>
+                    {review.label} · {review.feedback.title}
+                  </b>
+                </p>
+                {review.hasAfter && <LivePlayer player={player} step={transport.step} />}
+              </>
+            )}
             <p>{lesson.exercise.reflection}</p>
+            <label>
+              내가 고른 소리와 그 이유 · 선택
+              <textarea
+                className="learn-title"
+                rows={3}
+                maxLength={300}
+                value={note}
+                onChange={(e) => onNote(e.target.value)}
+                placeholder="어디를 바꿨을 때 어떤 느낌이 들었나요?"
+              />
+            </label>
             {final && !complete && (
               <label>
                 곡 제목
@@ -342,7 +258,6 @@ export default function LessonDetail({
             {!complete && (
               <div className="learn-checks">
                 {[
-                  { ok: passed, name: '두 소리 구별하기', to: 2 },
                   { ok: !!entry, name: lesson.exercise.parameter + ' 편집하기', to: 3 },
                   { ok: entry?.heard, name: final ? '전체 곡 듣기' : '수정한 곡 듣기', to: 3 },
                 ].map(({ ok, name, to }) => (
@@ -372,7 +287,7 @@ export default function LessonDetail({
             <div className="mc-bottom">
               <button className="mc-link" onClick={() => move(3)}>
                 <ArrowLeft size={16} />
-                실습으로 돌아가기
+                미션으로 돌아가기
               </button>
               {complete ? (
                 next ? (
@@ -420,8 +335,11 @@ export default function LessonDetail({
               <>
                 <h3>
                   <Headphones size={17} />
-                  오늘의 목표
+                  오늘의 미션
                 </h3>
+                <p>
+                  <b>{mission.goal}</b>
+                </p>
                 <p>{lesson.objective}</p>
                 <details>
                   <summary>헷갈리기 쉬운 점</summary>
@@ -440,7 +358,7 @@ export default function LessonDetail({
                 key={l.id}
                 className="mc-flow learn-item"
                 aria-pressed={lesson.id === l.id}
-                onClick={() => (l.id === lesson.id ? move(0) : onSelect(l.id))}
+                onClick={() => (l.id === lesson.id ? move(1) : onSelect(l.id))}
               >
                 <span>
                   {i + 1} · {l.title}

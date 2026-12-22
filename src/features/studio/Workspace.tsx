@@ -1,5 +1,5 @@
 import ArrangeDialog from './ArrangeDialog';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Library,
   Play,
@@ -51,6 +51,7 @@ export default function Workspace({
   meter,
 }: Props) {
   const { song, idx, change, play, playing, notify } = editor;
+  const [editingTempo, setEditingTempo] = useState<string>();
   const move = (from: number, to: number) => {
     if (from === to || !song.parts[from] || !song.parts[to]) return;
     const parts = [...song.parts];
@@ -85,16 +86,21 @@ export default function Workspace({
           <input
             aria-label="빠르기"
             type="number"
-            key={song.bpm}
             min={50}
             max={220}
-            defaultValue={song.bpm}
+            value={editingTempo ?? song.bpm}
+            onChange={(e) => {
+              setEditingTempo(e.target.value);
+              const bpm = e.target.valueAsNumber;
+              if (Number.isInteger(bpm) && bpm >= 50 && bpm <= 220 && bpm !== song.bpm)
+                change({ ...song, bpm });
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') e.currentTarget.blur();
             }}
             onBlur={(e) => {
               const bpm = Math.max(50, Math.min(220, Math.round(+e.target.value || song.bpm)));
-              e.target.value = String(bpm);
+              setEditingTempo(undefined);
               if (song.bpm !== bpm) change({ ...song, bpm });
             }}
           />{' '}

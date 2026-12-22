@@ -96,7 +96,6 @@ export default function BassDesigner({
     return false;
   }
   function update(patch: Partial<Settings>) {
-    stop();
     const next = { ...settings, ...patch };
     if (bars === 1 || (next.rhythm !== '스타일 기본' && next.rhythm !== '엇박'))
       next.development = '반복';
@@ -283,7 +282,6 @@ export default function BassDesigner({
                 key={c.variant}
                 aria-pressed={c === choice}
                 onClick={() => {
-                  stop();
                   setVariant(c.variant);
                 }}
               >

@@ -26,6 +26,7 @@ import BackingLayers from './BackingLayers';
 import EnsemblePicker from './EnsemblePicker';
 import { restyle } from '../../music/forms';
 import type { Editor } from '../compose/Composer';
+import { useLivePreview } from '../compose/useLivePreview';
 import SectionDesignButtons from '../compose/SectionDesignButtons';
 import SectionTransition from '../compose/SectionTransition';
 import SampleManager from './SampleManager';
@@ -46,7 +47,16 @@ export default function Inspector({
     part.harmony.patterns?.[0]?.style ?? 'pop-steady',
   );
   const variant = useMemo(() => develop(part, kind, song.tonic), [part, kind, song.tonic]);
-  const preview = { ...song, parts: song.parts.map((p, i) => (i === idx ? variant : p)) };
+  const preview = useMemo(
+    () => ({ ...song, parts: song.parts.map((p, i) => (i === idx ? variant : p)) }),
+    [song, idx, variant],
+  );
+  const listen = useLivePreview(transport, {
+    variation: {
+      score: preview,
+      range: { start: editor.offset, end: editor.offset + variant.melody.length, loop: false },
+    },
+  });
   const room = songBars(song) + partBars(variant) <= maxSongBars;
   const canCopy = songBars(song) + partBars(part) <= maxSongBars;
   function insert(p: Part) {
@@ -56,7 +66,7 @@ export default function Inspector({
   }
   const choose = (id: Instrument) => {
     edit((p) => (p.instrument = id));
-    transport.preview(part.melody.find((n) => n !== null) ?? 60, id);
+    if (!transport.playing) transport.preview(part.melody.find((n) => n !== null) ?? 60, id);
   };
   const changed =
     JSON.stringify([
@@ -147,10 +157,7 @@ export default function Inspector({
             <select
               aria-label="변주 기법"
               value={kind}
-              onChange={(e) => {
-                transport.stop();
-                setKind(e.target.value as Transformation);
-              }}
+              onChange={(e) => setKind(e.target.value as Transformation)}
             >
               {Object.entries(transformations).map(([id, label]) => (
                 <option value={id} key={id}>
@@ -164,10 +171,8 @@ export default function Inspector({
           </div>
           <div className="st-row">
             <button
-              disabled={!changed}
-              onClick={() =>
-                play('variation', preview, editor.offset, editor.offset + variant.melody.length)
-              }
+              disabled={!changed && playing !== 'variation'}
+              onClick={() => listen('variation')}
             >
               <Play size={14} />
               {playing === 'variation' ? '멈추기' : '미리 듣기'}

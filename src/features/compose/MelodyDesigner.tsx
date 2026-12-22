@@ -77,7 +77,6 @@ export default function MelodyDesigner({
   const peakMissing = peak !== null && !bars[peak].notes.length;
   const allLocked = locked.length === target;
   function update(patch: Partial<Options>) {
-    stop();
     const next = { ...settings, ...patch };
     const length = next.source === '내 마디' ? total - next.start : next.target;
     next.span = Math.min(next.span, length);
@@ -187,7 +186,7 @@ export default function MelodyDesigner({
                   onChange={(e) => {
                     const midi = Number(e.target.value);
                     update({ motif: motif.map((p, j) => (i === j ? midi : p)) });
-                    transport.preview(midi, part.instrument);
+                    if (!transport.playing) transport.preview(midi, part.instrument);
                   }}
                 >
                   {pitchOptions()}
@@ -299,7 +298,6 @@ export default function MelodyDesigner({
               key={c.variant}
               aria-pressed={choice === c}
               onClick={() => {
-                stop();
                 setVariant(c.variant);
               }}
             >

@@ -156,7 +156,6 @@ export default function App() {
               aria-label="소리 설정"
               disabled={!ready}
               onClick={() => {
-                transport.stop();
                 setSettingsOpen(true);
               }}
             >
@@ -257,7 +256,7 @@ export default function App() {
             transport={transport}
             sample={fallback}
             onClose={() => {
-              transport.stop();
+              if (transport.playingId === 'settings') transport.stop();
               setSettingsOpen(false);
             }}
           />
@@ -267,8 +266,8 @@ export default function App() {
         <Modal title="작곡 작업실 사용법" onClose={() => setHelp(false)}>
           <ol className="help-list">
             <li>
-              배우기에서 두 소리를 비교하고 소리 실험실을 열어 보세요. 연습곡을 작곡하기로 옮기면
-              별도 사본에서 도구를 익힐 수 있어요.
+              배우기에서 8마디를 분해하거나 내 곡 미션을 골라 보세요. 반복 재생 중에 한 곳을 바꾸고
+              수정 전과 번갈아 들을 수 있어요.
             </li>
             <li>
               건반, 허밍, 코드, 리듬 등 먼저 떠오른 요소를 고르세요. 빈 마디나 템플릿으로도 시작할

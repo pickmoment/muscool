@@ -1,4 +1,6 @@
 import { Play, Square } from 'lucide-react';
+import { useMemo } from 'react';
+import { useLatest } from '../compose/useLivePreview';
 import type { Transport } from '../../audio/useTransport';
 import { isRecording, voices, type Instrument } from '../../music/instruments';
 import { newSong, type Part } from '../../music/song';
@@ -29,13 +31,13 @@ function audition(part: Part) {
   return song;
 }
 export default function EnsemblePicker({ part, change, transport }: Props) {
+  const example = useLatest(useMemo(() => audition(part), [part]));
   function listen(solo?: (typeof layers)[number][2]) {
     const id = 'ensemble-' + (solo ?? 'all');
     if (transport.playingId === id) return transport.stop();
-    const song = audition(part);
     void transport.start(
-      song,
-      { start: 0, end: song.parts[0].melody.length, solo, loop: false, audition: true },
+      () => example.current,
+      { start: 0, end: example.current.parts[0].melody.length, solo, loop: false, audition: true },
       undefined,
       id,
     );
@@ -53,7 +55,6 @@ export default function EnsemblePicker({ part, change, transport }: Props) {
                 aria-label={label + ' 악기'}
                 value={part[field] ?? ''}
                 onChange={(e) => {
-                  transport.stop();
                   change({ [field]: e.target.value || undefined });
                 }}
               >

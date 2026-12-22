@@ -16,19 +16,9 @@ export const harmonyLessons: LessonContent[] = [
     ],
     misconception:
       '코드는 아무 음이나 많이 누르는 것과 같지 않아요. 어떤 음을 함께 쓰고 어떻게 이어갈지가 관계를 만들어요.',
-    question: '낮은 도·미·솔의 반주가 함께 더해진 것은?',
-    target: 'b',
-    explanation:
-      'B에는 높은 도 아래 낮은 도·미·솔이 동시에 나와요. 선율을 바꾸지 않고 반주의 층을 더했어요.',
     exercise: {
       parameter: '멜로디 아래 반주',
       settings: ['도 선율만', 'C 반주 추가'],
-      task: '같은 도 선율 아래 C 반주를 더해 겹치는 울림을 들어보세요.',
-      steps: [
-        '멜로디 탭에서 첫 마디에 도를 놓아요.',
-        '반주 탭에서 첫 마디 코드를 ‘쉼’으로 두고 한 마디를 들어요.',
-        '같은 마디에 C를 골라 다시 듣고, 도 아래에 겹친 음을 찾아요.',
-      ],
       reflection: '코드가 들어온 뒤에도 위에서 울리는 도를 따로 따라 부를 수 있었나요?',
     },
   },
@@ -48,18 +38,9 @@ export const harmonyLessons: LessonContent[] = [
     ],
     misconception:
       '장화음은 항상 기쁘고 단화음은 항상 슬프다는 공식은 없어요. 먼저 어떤 구성음이 다른지 들어요.',
-    question: '가운데 음이 미♭으로 내려간 화음은?',
-    target: 'b',
-    explanation: 'B는 도·미♭·솔이에요. 바탕음 도와 위의 솔은 그대로예요.',
     exercise: {
       parameter: '첫 마디 화음',
       settings: ['C', 'Cm'],
-      task: '같은 자리의 C를 Cm으로 바꾸어 비교해보세요.',
-      steps: [
-        '반주 탭에서 첫 마디 코드로 C를 고르고 한 마디를 들어요.',
-        'Cm으로 바꾸고 같은 빠르기로 들어요.',
-        '멜로디에 미가 있다면 미♭과 어떤 울림을 만드는지 들어요.',
-      ],
       reflection: '느낌을 한 단어로 고정하지 않고 차이를 어떻게 표현할 수 있나요?',
     },
   },
@@ -79,19 +60,9 @@ export const harmonyLessons: LessonContent[] = [
     ],
     misconception:
       '코드를 많이 바꿔야 곡이 풍부해지는 것은 아니에요. 한 코드 위에서도 리듬과 멜로디로 변화를 만들 수 있어요.',
-    question: '둘째·넷째 마디에서 G로 바뀌는 것은?',
-    target: 'b',
-    explanation:
-      'B는 한 마디마다 C와 G가 번갈아 나와요. 베이스와 드럼을 꺼 두어서 화음이 바뀌는 순간을 듣기 쉬워요.',
     exercise: {
       parameter: '네 마디 코드 순서',
       settings: ['C–C–C–C', 'C–G–C–G'],
-      task: '둘째·넷째 마디를 G로 바꿔 화음의 흐름을 만드세요.',
-      steps: [
-        '네 마디를 C로 채워요.',
-        '둘째·넷째 마디에 G를 놓아요.',
-        '마지막만 다시 C로 바꾸어 끝맺음을 비교해요.',
-      ],
       reflection: '어느 코드 다음에 다시 첫 마디를 듣고 싶어졌나요?',
     },
   },
@@ -111,18 +82,9 @@ export const harmonyLessons: LessonContent[] = [
     ],
     misconception:
       '베이스가 항상 코드의 바탕음만 연주해야 하는 것은 아니에요. 지금은 관계를 익히기 위해 단순한 자동 패턴을 사용해요.',
-    question: '화음 아래에 낮은 베이스가 더해진 것은?',
-    target: 'b',
-    explanation: 'B는 C에서 낮은 도, G에서 낮은 솔이 나와요. 코드의 순서와 음량은 같아요.',
     exercise: {
       parameter: '자동 베이스',
       settings: ['꺼짐', '켜짐'],
-      task: '자동 베이스를 켜고 코드와 함께 바뀌는 낮은 음을 들어보세요.',
-      steps: [
-        'C–G–C–G 반주를 놓아요.',
-        '반주 탭에서 ‘자동 베이스’를 끈 뒤 들어 보고 다시 켜요.',
-        '소리 탭에서 베이스 음량을 조절해 반주와 섞이는 정도를 찾아요.',
-      ],
       reflection: '베이스를 껐을 때 가장 달라지는 부분은 무엇인가요?',
     },
   },

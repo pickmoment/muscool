@@ -18,7 +18,11 @@ function sharedChunk(id: string) {
     )
   )
     return 'music';
-  if (/\/src\/audio\/(engine|playbackLevels|score|timbres|useTransport)\.ts$/.test(path))
+  if (
+    /\/src\/audio\/(engine|playbackCursor|playbackLevels|score|timbres|useTransport)\.ts$/.test(
+      path,
+    )
+  )
     return 'audio';
   // The engine dynamically imports the sampler. Its preloader must not import the app.
   if (path.endsWith('vite/preload-helper.js')) return 'preload';

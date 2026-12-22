@@ -14,6 +14,7 @@ import {
 } from '../../music/sectionRhythm/design';
 import type { Settings, Layer, Development, BassMode } from '../../music/sectionRhythm/types';
 import type { Editor } from './Composer';
+import { useLivePreview } from './useLivePreview';
 import './section-designer.css';
 import './rhythm-designer.css';
 
@@ -85,13 +86,19 @@ export default function RhythmDesigner({ editor, close }: { editor: Editor; clos
     [song, idx, settings, pattern, source],
   );
   const { draft, plans, before, rows, skipped, changed, wroteBass, levels } = result;
-  const playable = useMemo(
+  const [sourcePreview, resultPreview] = useMemo(
     () =>
-      [part, draft.parts[idx]].map((p) =>
-        audibleRange({ ...song, parts: [monitor(p, full)] }, 0, p.melody.length),
-      ),
-    [part, draft, idx, song, full],
+      [part, draft.parts[idx]].map((p) => {
+        const score = { ...song, parts: [monitor(p, full)] };
+        const range = { start: 0, end: p.melody.length, loop: repeat, audition: true };
+        return { score, range, audible: audibleRange(score, 0, range.end) };
+      }),
+    [part, draft, idx, song, full, repeat],
   );
+  const listen = useLivePreview(transport, {
+    'groove-original': sourcePreview,
+    'groove-candidate': resultPreview,
+  });
   const count = changed.filter(Boolean).length;
   const { layers: chosen, locked } = settings;
   const low = Math.min(...levels);
@@ -115,21 +122,7 @@ export default function RhythmDesigner({ editor, close }: { editor: Editor; clos
       track.scrollLeft = cell.offsetLeft;
   }, [current]);
   function update(patch: Partial<Settings>) {
-    stop();
     setSettings((s) => ({ ...s, ...patch }));
-  }
-  function listen(candidate: boolean) {
-    if (candidate ? previewing : original) {
-      stop();
-      return;
-    }
-    const section = monitor(candidate ? draft.parts[idx] : part, full);
-    void transport.start(
-      { ...song, parts: [section] },
-      { start: 0, end: section.melody.length, loop: repeat, audition: true },
-      undefined,
-      candidate ? 'groove-candidate' : 'groove-original',
-    );
   }
   const isQuiet = levels.some((_, bar) =>
     chosen.some((id) =>
@@ -166,7 +159,6 @@ export default function RhythmDesigner({ editor, close }: { editor: Editor; clos
             <select
               value={source === undefined ? pattern.genre : 'source'}
               onChange={(e) => {
-                stop();
                 if (e.target.value === 'source') setSource(firstSource);
                 else {
                   setSource(undefined);
@@ -188,7 +180,6 @@ export default function RhythmDesigner({ editor, close }: { editor: Editor; clos
               <select
                 value={pattern.id}
                 onChange={(e) => {
-                  stop();
                   setPattern(patterns.find((p) => p.id === e.target.value)!);
                 }}
               >
@@ -204,7 +195,6 @@ export default function RhythmDesigner({ editor, close }: { editor: Editor; clos
               <select
                 value={source}
                 onChange={(e) => {
-                  stop();
                   setSource(+e.target.value);
                 }}
               >
@@ -433,7 +423,6 @@ export default function RhythmDesigner({ editor, close }: { editor: Editor; clos
               type="checkbox"
               checked={repeat}
               onChange={(e) => {
-                stop();
                 setRepeat(e.target.checked);
               }}
             />
@@ -445,7 +434,6 @@ export default function RhythmDesigner({ editor, close }: { editor: Editor; clos
                 type="checkbox"
                 checked={full}
                 onChange={(e) => {
-                  stop();
                   setFull(e.target.checked);
                 }}
               />
@@ -457,8 +445,8 @@ export default function RhythmDesigner({ editor, close }: { editor: Editor; clos
           <button
             className="secondary-button"
             aria-pressed={original}
-            disabled={!playable[0]}
-            onClick={() => listen(false)}
+            disabled={!original && !sourcePreview.audible}
+            onClick={() => listen('groove-original')}
           >
             {original ? <Square size={14} /> : <Play size={14} />}
             {original ? '원본 정지' : '원본 듣기'}
@@ -466,8 +454,8 @@ export default function RhythmDesigner({ editor, close }: { editor: Editor; clos
           <button
             className="secondary-button"
             aria-pressed={previewing}
-            disabled={!count || !playable[1]}
-            onClick={() => listen(true)}
+            disabled={!previewing && (!count || !resultPreview.audible)}
+            onClick={() => listen('groove-candidate')}
           >
             {previewing ? <Square size={14} /> : <Play size={14} />}
             {previewing ? '후보 정지' : '후보 듣기'}

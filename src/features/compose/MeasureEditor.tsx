@@ -39,6 +39,7 @@ type Props = {
   guided: boolean;
   genre?: boolean;
   crossSections?: boolean;
+  pinMeasure: () => void;
 };
 
 export default function MeasureEditor({
@@ -48,6 +49,7 @@ export default function MeasureEditor({
   guided,
   genre,
   crossSections = false,
+  pinMeasure,
   onTab,
 }: Props) {
   const { bar, offset, idx, song, part, edit, play, playing, transport, change, notify } = editor;
@@ -102,13 +104,12 @@ export default function MeasureEditor({
   const deleteLast = () => {
     const contents = measureContents(part, count - 1);
     if (barNotes(part, count - 1).length || contents.rhythm || contents.chord || contents.bass) {
-      transport.stop();
       setRemoveLast(true);
     } else changeLength(count - 1);
   };
 
   return (
-    <div className="mc-measure">
+    <div className="mc-measure" onPointerDownCapture={pinMeasure}>
       <div className="mc-line mc-measure-heading">
         <h2>{absoluteBar + 1}마디 편집</h2>
         <div className="mc-line">
@@ -183,7 +184,7 @@ export default function MeasureEditor({
             aria-pressed={element === name}
             onClick={() => {
               if (element === name) return;
-              transport.stop();
+              if (playing.startsWith('measure-candidate-')) transport.stop();
               setElement(name);
             }}
           >

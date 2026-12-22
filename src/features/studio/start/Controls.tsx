@@ -2,6 +2,7 @@ import { ArrowRight, Play, Square } from 'lucide-react';
 import type { Transport } from '../../../audio/useTransport';
 import { songLength, type Song } from '../../../music/song';
 import type { Work } from '../../../storage/database';
+import { useLivePreview } from '../../compose/useLivePreview';
 export type StartProps = {
   transport: Transport;
   start: (s: Song, editorTab?: Work['editorTab']) => void;
@@ -62,22 +63,13 @@ export function Launch({
   disabled?: boolean;
 }) {
   const playing = transport.playingId === 'seed';
+  const listen = useLivePreview(transport, {
+    seed: preview && { score: preview, range: { start: 0, end: songLength(preview), loop: true } },
+  });
   return (
     <div className="seed-launch">
       {preview && (
-        <button
-          className="seed-play"
-          onClick={() =>
-            playing
-              ? transport.stop()
-              : void transport.start(
-                  preview,
-                  { start: 0, end: songLength(preview) },
-                  undefined,
-                  'seed',
-                )
-          }
-        >
+        <button className="seed-play" onClick={() => listen('seed')}>
           {playing ? (
             <Square size={15} fill="currentColor" />
           ) : (

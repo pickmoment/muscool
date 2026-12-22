@@ -25,12 +25,17 @@ export default function PlaybackSettings({
   sample: Song;
 }) {
   const [preview, setPreview] = useState<PlaybackPart | 'all'>('all');
-  const active = transport.playing ? preview : null;
+  const active = transport.playingId === 'settings' ? preview : null;
   const play = (part: PlaybackPart | 'all') => {
     if (active === part) transport.stop();
     else {
       setPreview(part);
-      void transport.start(sample, { start: 0, end: 32, solo: part === 'all' ? undefined : part });
+      void transport.start(
+        sample,
+        { start: 0, end: 32, solo: part === 'all' ? undefined : part },
+        undefined,
+        'settings',
+      );
     }
   };
   return (

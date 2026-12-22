@@ -104,7 +104,7 @@ export function Melody(props: NoteEditor & { guided?: boolean }) {
   const pick = (i: number, n: number) => {
     const add = part.melody[i] !== n;
     edit((p) => changePitch(p, i, add ? n : null, true));
-    if (add) transport.preview(n, part.instrument);
+    if (add && !transport.playing) transport.preview(n, part.instrument);
   };
   const end = lastNote(part, 0),
     ending = endingPitch(part);
@@ -283,7 +283,7 @@ export function DrumGrid({
                 aria-label={drumNames[id] + ' ' + (i + 1) + '칸'}
                 onClick={() => {
                   edit((p) => (p.drums[id][bar * size + i] = !on));
-                  if (!on) transport.preview(id);
+                  if (!on && !transport.playing) transport.preview(id);
                 }}
               >
                 {on && <i />}

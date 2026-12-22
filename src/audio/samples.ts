@@ -3,7 +3,7 @@ import { sampleStore, type UserSample } from '../storage/samples';
 
 type Key = { midi: number; id: string; file?: File };
 type Clip = { buffer: AudioBuffer; gain: number; offset: number };
-type Bank = Map<Recording, Map<number, Clip>>;
+export type Bank = Map<Recording, Map<number, Clip>>;
 
 // Source octave conventions differ between VSCO sessions. Use measured roots.
 function keys(prefix: string, roots: Record<string, number>): Key[] {
@@ -139,8 +139,8 @@ export async function removeSample(sample: UserSample) {
 export async function prepareSamples(
   context: BaseAudioContext,
   requests: Map<Recording, Set<number>>,
+  bank: Bank = new Map(),
 ) {
-  const bank: Bank = new Map();
   let warning: string | undefined;
   await Promise.all(
     [...requests].map(async ([instrument, pitches]) => {
@@ -150,13 +150,13 @@ export async function prepareSamples(
         warning = '내 샘플에 녹음이 없어 건반 소리를 사용해요. 샘플을 등록해 주세요.';
         return;
       }
-      const clips = new Map<number, Clip>();
+      const clips = bank.get(instrument) ?? new Map<number, Clip>();
       bank.set(instrument, clips);
       const roots = keys.map((k) => k.midi);
       const needed = new Set([...pitches].map((n) => nearest(roots, n)));
       await Promise.all(
         keys
-          .filter((key) => needed.has(key.midi))
+          .filter((key) => needed.has(key.midi) && !clips.has(key.midi))
           .map(async (key) => {
             try {
               clips.set(key.midi, await load(context, key));

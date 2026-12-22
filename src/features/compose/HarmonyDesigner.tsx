@@ -76,11 +76,9 @@ export default function HarmonyDesigner({
       track.scrollLeft = cell.offsetLeft;
   }, [active]);
   function choose(n: number) {
-    stop();
     setSelected(patternId(list[n].pattern));
   }
   function update(patch: Partial<Settings>) {
-    stop();
     setSelected(patch.locked || patch.development || patch.color ? patternId(choice.pattern) : '');
     setSettings({ ...settings, ...patch });
   }

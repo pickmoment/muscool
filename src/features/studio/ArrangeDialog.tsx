@@ -7,9 +7,10 @@ import BackingLayers from './BackingLayers';
 import type { GenreLayers } from '../../music/genre';
 import { Modal } from '../../shared/Modal';
 import type { Editor } from '../compose/Composer';
+import { useLivePreview } from '../compose/useLivePreview';
 
 export default function ArrangeDialog({ editor }: { editor: Editor }) {
-  const { song, change, transport, play, playing } = editor;
+  const { song, change, transport, playing } = editor;
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<FormId | ''>('');
   const [style, setStyle] = useState<BackingStyleId | ''>('');
@@ -20,6 +21,10 @@ export default function ArrangeDialog({ editor }: { editor: Editor }) {
     const layout = form ? arrangeThemes(song, form, fromParts) : song;
     return layout && style ? restyle(layout, style, undefined, layers) : layout;
   }, [open, form, style, song, layers, fromParts]);
+  const listen = useLivePreview(transport, {
+    'current-form': { score: song, range: { start: 0, end: songLength(song), loop: false } },
+    'new-form': draft && { score: draft, range: { start: 0, end: songLength(draft), loop: false } },
+  });
   function close() {
     transport.stop();
     setOpen(false);
@@ -44,13 +49,7 @@ export default function ArrangeDialog({ editor }: { editor: Editor }) {
           <div className="st-form">
             <label>
               형식
-              <select
-                value={form}
-                onChange={(e) => {
-                  transport.stop();
-                  setForm(e.target.value as FormId | '');
-                }}
-              >
+              <select value={form} onChange={(e) => setForm(e.target.value as FormId | '')}>
                 <option value="">현재 구간 유지</option>
                 {Object.entries(forms).map(([id, f]) => (
                   <option key={id} value={id}>
@@ -63,10 +62,7 @@ export default function ArrangeDialog({ editor }: { editor: Editor }) {
               장르 반주
               <select
                 value={style}
-                onChange={(e) => {
-                  transport.stop();
-                  setStyle(e.target.value as BackingStyleId | '');
-                }}
+                onChange={(e) => setStyle(e.target.value as BackingStyleId | '')}
               >
                 <option value="">기존 반주 유지</option>
                 {Object.entries(backingStyles).map(([id, p]) => (
@@ -82,10 +78,7 @@ export default function ArrangeDialog({ editor }: { editor: Editor }) {
                   주제 가져오기
                   <select
                     value={fromParts ? 'parts' : 'themes'}
-                    onChange={(e) => {
-                      transport.stop();
-                      setFromParts(e.target.value === 'parts');
-                    }}
+                    onChange={(e) => setFromParts(e.target.value === 'parts')}
                   >
                     <option value="themes">원본 주제 보관함</option>
                     <option value="parts">현재 편집한 구간</option>
@@ -101,13 +94,7 @@ export default function ArrangeDialog({ editor }: { editor: Editor }) {
               <>
                 <label>
                   반주 적용 범위
-                  <BackingLayers
-                    value={layers}
-                    change={(value) => {
-                      transport.stop();
-                      setLayers(value);
-                    }}
-                  />
+                  <BackingLayers value={layers} change={setLayers} />
                 </label>
                 <p>모든 구간에 선택한 반주를 적용해요. 직접 입력한 베이스라인은 유지해요.</p>
               </>
@@ -120,13 +107,13 @@ export default function ArrangeDialog({ editor }: { editor: Editor }) {
               <p>최대 {maxSongBars}마디를 넘어요. 더 짧은 형식을 골라 주세요.</p>
             )}
             <div className="st-row">
-              <button onClick={() => play('current-form', song, 0, songLength(song))}>
+              <button onClick={() => listen('current-form')}>
                 <Play size={14} />
                 {playing === 'current-form' ? '정지' : '현재 곡'}
               </button>
               <button
-                disabled={!draft || (!form && !style)}
-                onClick={() => draft && play('new-form', draft, 0, songLength(draft))}
+                disabled={playing !== 'new-form' && (!draft || (!form && !style))}
+                onClick={() => listen('new-form')}
               >
                 <Play size={14} />
                 {playing === 'new-form' ? '정지' : '새 편곡'}

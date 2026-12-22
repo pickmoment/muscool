@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Copy, LockKeyhole, Play, Plus, Square, Trash2 } from 'lucide-react';
 import type { Editor } from '../compose/Composer';
+import { useLivePreview } from '../compose/useLivePreview';
 import { forms, type FormId } from '../../music/forms';
 import { transformations, type Transformation } from '../../music/development';
 import { barGrid } from '../../music/meter';
@@ -86,7 +87,6 @@ export default function StructureDesigner({
       el.scrollLeft = item.offsetLeft - (el.clientWidth - item.offsetWidth) / 2;
   }, [index, rows]);
   function update(next: Placement[], i = index) {
-    stop();
     setRows(next);
     select(i);
   }
@@ -111,24 +111,20 @@ export default function StructureDesigner({
     setTarget(String(Math.min(maxSongBars, total(next))));
     setUnit('마디');
   }
-  function listen(key: string) {
-    const id = 'design-' + key;
-    if (playing === id) return stop();
-    const score = key === 'before' ? song : draft;
-    if (!score) return;
-    const range = key === 'section';
-    void transport.start(
-      score,
-      {
-        start: range ? start * steps : 0,
-        end: (range ? start + row.bars : songBars(score)) * steps,
-        loop,
-        audition: true,
-      },
-      undefined,
-      id,
-    );
-  }
+  const listen = useLivePreview(transport, {
+    'design-before': {
+      score: song,
+      range: { start: 0, end: songBars(song) * steps, loop, audition: true },
+    },
+    'design-all': draft && {
+      score: draft,
+      range: { start: 0, end: length * steps, loop, audition: true },
+    },
+    'design-section': draft && {
+      score: draft,
+      range: { start: start * steps, end: (start + row.bars) * steps, loop, audition: true },
+    },
+  });
   let pos = 0;
   return (
     <div className="sd-content">
@@ -195,7 +191,6 @@ export default function StructureDesigner({
               style={{ flex: r.bars + ' 0 0' }}
               title={range + ' · ' + caption(r)}
               onClick={() => {
-                stop();
                 select(i);
               }}
             >
@@ -378,7 +373,7 @@ export default function StructureDesigner({
               key={key}
               aria-pressed={active}
               disabled={i > 0 && !draft}
-              onClick={() => listen(key)}
+              onClick={() => listen('design-' + key)}
             >
               {active ? <Square size={13} /> : <Play size={13} />}
               {active ? '정지' : label}
@@ -390,7 +385,6 @@ export default function StructureDesigner({
             type="checkbox"
             checked={loop}
             onChange={(e) => {
-              stop();
               setLoop(e.target.checked);
             }}
           />

@@ -59,6 +59,7 @@ for (const name of [
   'Collection',
   'Journeys',
   'Lessons',
+  'Remix',
   'LessonDetail',
   'SceneLab',
   'ToolGuide',

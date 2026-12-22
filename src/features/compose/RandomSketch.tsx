@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLivePreview } from './useLivePreview';
 import { Play, Square } from 'lucide-react';
 import type { Transport } from '../../audio/useTransport';
 import { hasAudibleMaterial } from '../../music/arrangement';
@@ -111,7 +112,6 @@ export default function RandomSketch({ transport, close, apply, theme }: Props) 
   useEffect(() => () => stop(), [stop]);
 
   function change(changes: Partial<Selection> = {}, reroll = false) {
-    stop();
     const nextSelection = { ...selection, ...changes };
     let next = generate(nextSelection);
     if (reroll && next && candidate) {
@@ -128,21 +128,31 @@ export default function RandomSketch({ transport, close, apply, theme }: Props) 
   const joining = playingId === 'random-sketch-join';
   const playhead = joining || playingId === 'random-sketch' ? transport.step : -1;
   const basisSteps = joining ? (basis?.melody.length ?? 0) : 0;
-  function preview(join = false) {
-    if (!candidate || !proposed) return;
-    const id = join ? 'random-sketch-join' : 'random-sketch';
-    if (playingId === id) {
-      stop();
-      return;
-    }
-    const score = { ...candidate, parts: join && basis ? [basis, proposed] : [proposed] };
-    void transport.start(
-      score,
-      { start: 0, end: songLength(score), loop: false, solo: join ? 'melody' : undefined },
-      undefined,
-      id,
-    );
-  }
+  const single = useMemo(
+    () => candidate && proposed && { ...candidate, parts: [proposed] },
+    [candidate, proposed],
+  );
+  const joined = useMemo(
+    () =>
+      candidate &&
+      proposed &&
+      basis &&
+      basis.volumes.melody > 0 &&
+      basis.melody.some((note) => note !== null)
+        ? { ...candidate, parts: [basis, proposed] }
+        : null,
+    [candidate, basis, proposed],
+  );
+  const preview = useLivePreview(transport, {
+    'random-sketch': single && {
+      score: single,
+      range: { start: 0, end: songLength(single), loop: false },
+    },
+    'random-sketch-join': joined && {
+      score: joined,
+      range: { start: 0, end: songLength(joined), loop: false, solo: 'melody' },
+    },
+  });
 
   return (
     <Modal title={theme ? '무작위 주제 변주' : '무작위로 새 곡 만들기'} onClose={close}>
@@ -211,16 +221,16 @@ export default function RandomSketch({ transport, close, apply, theme }: Props) 
         <button
           disabled={!candidate}
           aria-pressed={playingId === 'random-sketch'}
-          onClick={() => preview()}
+          onClick={() => preview('random-sketch')}
         >
           {playingId === 'random-sketch' ? <Square size={14} /> : <Play size={14} />}
           {playingId === 'random-sketch' ? '정지' : '후보 듣기'}
         </button>
-        {basis && basis.volumes.melody > 0 && basis.melody.some((note) => note !== null) && (
+        {joined && (
           <button
             disabled={!candidate}
             aria-pressed={playingId === 'random-sketch-join'}
-            onClick={() => preview(true)}
+            onClick={() => preview('random-sketch-join')}
           >
             {playingId === 'random-sketch-join' ? <Square size={14} /> : <Play size={14} />}
             {playingId === 'random-sketch-join' ? '이어 듣기 정지' : '바탕 주제와 이어 듣기'}

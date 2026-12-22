@@ -12,14 +12,9 @@ export type LessonContent = {
   instruction: string;
   principle: [string, string];
   misconception: string;
-  question: string;
-  target: 'a' | 'b';
-  explanation: string;
   exercise: {
     parameter: string;
     settings: [string, string];
-    task: string;
-    steps: [string, string, string];
     reflection: string;
   };
 };

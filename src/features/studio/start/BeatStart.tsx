@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { bassStart, rhythmStart } from '../../../music/starts';
 import { drumOrder, hasBeat, newSong, rhythms, setBeat, type Part } from '../../../music/song';
 import { pitchName } from '../../../music/pitches';
@@ -25,23 +25,23 @@ export default function BeatStart({
   const [bars, setBars] = useState(2);
   const [drums, setDrums] = useState<Part['drums']>(() => beat(1));
   const [notes, setNotes] = useState(patterns[0].notes);
-  const song = bass ? bassStart(notes, bars, bpm) : rhythmStart(drums, bars, bpm);
+  const song = useMemo(
+    () => (bass ? bassStart(notes, bars, bpm) : rhythmStart(drums, bars, bpm)),
+    [bass, notes, drums, bars, bpm],
+  );
   const audible = bass
     ? notes.some(Boolean)
     : Object.values(drums).some((row) => row.some(Boolean));
   const active = transport.playingId === 'seed' ? transport.step % 16 : -1;
   return (
-    <div className="seed-controls" onChangeCapture={() => transport.stop()}>
+    <div className="seed-controls">
       <div className="seed-line seed-options">
         {bass
           ? patterns.map((p) => (
               <button
                 key={p.name}
                 aria-pressed={notes.every((n, i) => n === p.notes[i])}
-                onClick={() => {
-                  transport.stop();
-                  setNotes(p.notes);
-                }}
+                onClick={() => setNotes(p.notes)}
               >
                 {p.name}
               </button>
@@ -50,10 +50,7 @@ export default function BeatStart({
               <button
                 key={name}
                 aria-pressed={i === rhythms.length ? !audible : hasBeat(song.parts[0], i)}
-                onClick={() => {
-                  transport.stop();
-                  setDrums(beat(i === rhythms.length ? -1 : i));
-                }}
+                onClick={() => setDrums(beat(i === rhythms.length ? -1 : i))}
               >
                 {name}
               </button>
@@ -69,11 +66,15 @@ export default function BeatStart({
                 value={n ?? ''}
                 onChange={(e) => {
                   const pitch = e.target.value ? +e.target.value : null;
-                  transport.stop();
                   setNotes(notes.map((v, j) => (i === j ? pitch : v)));
-                  if (pitch !== null) {
+                  if (pitch !== null && transport.playingId !== 'seed') {
                     const one = bassStart([pitch], 1, bpm);
-                    void transport.start(one, { start: 0, end: 4 }, undefined, 'bass-key');
+                    void transport.start(
+                      one,
+                      { start: 0, end: 4, loop: false },
+                      undefined,
+                      'bass-key',
+                    );
                   }
                 }}
               >
@@ -105,9 +106,8 @@ export default function BeatStart({
                   aria-pressed={on}
                   data-now={i === active}
                   onClick={() => {
-                    transport.stop();
                     setDrums({ ...drums, [id]: drums[id].map((v, j) => (j === i ? !v : v)) });
-                    if (!on) transport.preview(id);
+                    if (!on && !transport.playing) transport.preview(id);
                   }}
                 />
               ))}

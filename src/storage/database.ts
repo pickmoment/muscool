@@ -17,6 +17,7 @@ export type Work = {
 };
 export type Progress = {
   checked?: string[];
+  notes?: Record<string, string>;
   lessons: string[];
   dailyDates: string[];
   focus?: { id: string; stage: number };
@@ -100,6 +101,14 @@ export const storage = {
         typeof value.focus?.id === 'string' && Number.isInteger(value.focus.stage)
           ? { id: value.focus.id, stage: value.focus.stage }
           : undefined,
+      notes:
+        value.notes && typeof value.notes === 'object'
+          ? Object.fromEntries(
+              Object.entries(value.notes).filter(
+                (entry): entry is [string, string] => typeof entry[1] === 'string',
+              ),
+            )
+          : {},
       checked: Array.isArray(value.checked)
         ? value.checked.filter((s: unknown) => typeof s === 'string')
         : [],
