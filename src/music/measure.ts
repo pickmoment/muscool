@@ -1,0 +1,210 @@
+import { CHORDS, setBackingPattern, type ChordId } from './chords';
+import { barGrid } from './meter';
+import { NOTE_NAMES, NOTE_ROWS, type DrumId } from './model';
+import { barNotes, drumOrder, partBarSteps, type Part, type Song } from './song';
+
+export const measureElements = ['멜로디', '리듬', '화음'] as const;
+export type MeasureElement = (typeof measureElements)[number];
+type Note = { step: number; midi: number; length: number };
+type Choice =
+  | { element: '멜로디'; notes: Note[] }
+  | { element: '리듬'; hits: Record<DrumId, number[]> }
+  | { element: '화음'; chord: ChordId };
+export type MeasureCandidate = Choice & { title: string; reason: string };
+
+export function measureContents(part: Part, bar: number) {
+  const size = partBarSteps(part);
+  const start = bar * size;
+  const end = start + size;
+  return {
+    melody: part.melody.slice(start, end).some((n) => n !== null),
+    rhythm: drumOrder.some((id) => part.drums[id].slice(start, end).some(Boolean)),
+    chord: part.harmony.chords[bar],
+  };
+}
+
+export function copyMeasure(source: Part, from: number, target: Part, to: number) {
+  const size = partBarSteps(source);
+  for (const field of ['melody', 'lengths', 'strengths'] as const) {
+    target[field].splice(to * size, size, ...source[field].slice(from * size, (from + 1) * size));
+  }
+  for (const id of drumOrder) {
+    target.drums[id].splice(
+      to * size,
+      size,
+      ...source.drums[id].slice(from * size, (from + 1) * size),
+    );
+  }
+  target.harmony.chords[to] = source.harmony.chords[from];
+  setBackingPattern(target.harmony, to, structuredClone(source.harmony.patterns?.[from] ?? null));
+}
+
+export function applyMeasureCandidate(part: Part, bar: number, candidate: MeasureCandidate) {
+  const size = partBarSteps(part);
+  const start = bar * size;
+  if (candidate.element === '화음') {
+    part.harmony.chords[bar] = candidate.chord;
+  } else if (candidate.element === '리듬') {
+    for (const id of drumOrder) {
+      part.drums[id].fill(false, start, start + size);
+      for (const step of candidate.hits[id]) part.drums[id][start + step] = true;
+    }
+  } else {
+    part.melody.fill(null, start, start + size);
+    for (const { step, midi, length } of candidate.notes) {
+      const index = start + step;
+      part.melody[index] = midi;
+      part.lengths[index] = length;
+      part.strengths[index] = 80;
+    }
+  }
+}
+
+const hasTone = (chord: ChordId, midi: number) =>
+  CHORDS[chord].notes.some((n) => n % 12 === midi % 12);
+
+export function chordCandidates(
+  notes: ReturnType<typeof barNotes>,
+  beats: number[],
+  preferred: readonly ChordId[] = [],
+): Extract<MeasureCandidate, { element: '화음' }>[] {
+  if (!notes.length) {
+    return [
+      {
+        element: '화음',
+        chord: 'C',
+        title: 'C · 도 장화음',
+        reason: '도를 중심으로 밝은 느낌을 들어보세요.',
+      },
+      {
+        element: '화음',
+        chord: 'Am',
+        title: 'Am · 라 단화음',
+        reason: '라를 중심으로 차분한 느낌을 들어보세요.',
+      },
+      {
+        element: '화음',
+        chord: 'F',
+        title: 'F · 파 장화음',
+        reason: '파를 중심으로 시작해 보세요.',
+      },
+    ];
+  }
+  return [...new Set([...preferred, ...(Object.keys(CHORDS) as ChordId[])])]
+    .map((chord) => {
+      const matching = notes.filter((n) => hasTone(chord, n.midi));
+      const weight = (n: (typeof notes)[number]) =>
+        n.to - n.from + (beats.includes(n.from) ? 2 : 0);
+      const score = matching.reduce((sum, n) => sum + weight(n), 0);
+      const names = [
+        ...new Set(matching.sort((a, b) => weight(b) - weight(a)).map((n) => NOTE_NAMES[n.midi])),
+      ];
+      return { chord, score, names };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map(({ chord, names }) => ({
+      element: '화음',
+      chord,
+      title: chord + ' · ' + CHORDS[chord].name,
+      reason: names.length
+        ? `가락의 ${names.join('·')} 음이 화음에도 들어 있어요.`
+        : '가락과 화음 사이에 생기는 긴장을 들어보세요.',
+    }));
+}
+
+export function recommendMeasure(
+  song: Song,
+  idx: number,
+  bar: number,
+  element: MeasureElement,
+): MeasureCandidate[] {
+  const part = song.parts[idx];
+  const { starts, beats, steps } = barGrid(song.meter);
+  const notes = barNotes(part, bar);
+  if (element === '화음') return chordCandidates(notes, starts);
+
+  if (element === '리듬') {
+    const openBeats = starts.filter((step) => !notes.some((n) => n.from <= step && step < n.to));
+    const attack = [...new Set(notes.map((n) => n.from))];
+    const middle = starts[Math.floor(starts.length / 2)];
+    const anchors = [...new Set([0, middle])];
+    const backbeat = starts.filter((_, beat) => beat % 2 === 1);
+    const offbeats = starts.flatMap((step, i) =>
+      beats[i] > 1 ? [step + Math.floor(beats[i] / 2)] : [],
+    );
+    const patterns: MeasureCandidate[] = [
+      {
+        element,
+        title: '박을 짚는 리듬',
+        reason:
+          anchors.length > 1
+            ? '쿵으로 마디의 시작과 중간을 짚어요.'
+            : '쿵으로 마디의 시작을 짚어요.',
+        hits: { kick: anchors, snare: backbeat, hat: [] },
+      },
+      {
+        element,
+        title: openBeats.length && notes.length ? '쉼에 칫 더하기' : '박 사이에 칫 더하기',
+        reason:
+          openBeats.length && notes.length
+            ? '가락이 쉬는 박의 시작에 칫을 놓아요.'
+            : '박 사이에 칫을 놓아 움직임을 더해요.',
+        hits: {
+          kick: anchors,
+          snare: [],
+          hat: notes.length && openBeats.length ? openBeats : offbeats.length ? offbeats : starts,
+        },
+      },
+    ];
+    if (attack.length > 1) {
+      patterns.push({
+        element,
+        title: '가락과 함께 시작',
+        reason: '음이 시작하는 곳에 쿵이나 짝을 가볍게 겹쳐요.',
+        hits: {
+          kick: attack.filter((_, i) => i % 2 === 0),
+          snare: attack.filter((_, i) => i % 2 === 1),
+          hat: [],
+        },
+      });
+    }
+    return patterns;
+  }
+
+  const chord = part.harmony.chords[bar];
+  const pitches = [...NOTE_ROWS].reverse().filter((midi) => hasTone(chord ?? 'C', midi));
+  const base = bar * steps;
+  const drumAt = (step: number) => drumOrder.some((id) => part.drums[id][base + step]);
+  const hasDrums = measureContents(part, bar).rhythm;
+  const anchors = starts.map((step, i) => {
+    const length = beats[i];
+    for (let j = 0; j < length; j++) if (drumAt(step + j)) return step + j;
+    return step;
+  });
+  const gaps = starts.map((step, i) => {
+    for (let j = 1; j < beats[i]; j++) if (!drumAt(step + j)) return step + j;
+    return step;
+  });
+  const line = (onsets: number[], order: number[]) =>
+    onsets.map((step, i) => ({
+      step,
+      midi: pitches[order[i % order.length] % pitches.length],
+      length: Math.max(1, Math.min((onsets[i + 1] ?? steps) - step, Math.ceil(beats[i] / 2))),
+    }));
+  const foundation = chord ? chord + ' 코드의 구성음으로' : '도 화음의 음으로';
+  return [
+    {
+      element,
+      title: hasDrums ? '드럼과 함께 시작' : '낮게 시작하는 가락',
+      reason: `${foundation} ${hasDrums ? '드럼이 나는 자리를 따라가요.' : '박의 시작을 짚어요.'}`,
+      notes: line(anchors, [0, 1, 2, 1]),
+    },
+    {
+      element,
+      title: '박 사이에서 시작',
+      reason: `${foundation} ${gaps.some((step, i) => step > starts[i]) ? '박 사이의 빈 칸에 들어가요.' : '높은 음에서 시작해요.'}`,
+      notes: line(gaps, [pitches.length - 1, 1, 0, 1]),
+    },
+  ];
+}

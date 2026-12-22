@@ -1,8 +1,11 @@
+import type { Study } from '../music/journey';
 import { parseRhythmHistory, parseRhythmProfile } from '../music/rhythmPractice';
 import type { RhythmProfile, RhythmSummary } from '../music/rhythmPractice';
 import { parseSong } from '../music/song';
 import type { Song } from '../music/song';
+import { parsePlaybackLevels, type PlaybackLevels } from '../audio/playbackLevels';
 export type Work = {
+  study?: Study;
   course?: Record<string, { bar: number; heard: boolean }>;
   song: Song;
   versions: Song[];
@@ -45,6 +48,14 @@ async function transaction<T>(
   });
 }
 export const storage = {
+  async loadPlaybackLevels(): Promise<PlaybackLevels> {
+    return parsePlaybackLevels(
+      await transaction('settings', 'readonly', (s) => s.get('playbackLevels')),
+    );
+  },
+  async savePlaybackLevels(levels: PlaybackLevels) {
+    await transaction('settings', 'readwrite', (s) => s.put(levels, 'playbackLevels'));
+  },
   async loadRhythmProfile(): Promise<RhythmProfile> {
     return parseRhythmProfile(
       await transaction('settings', 'readonly', (s) => s.get('rhythmProfile')),

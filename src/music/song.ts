@@ -2,20 +2,114 @@ import { createProject, parseMusicSection, sectionOf, NOTE_ROWS } from './model'
 import type { Project, MusicSection, Instrument, DrumId } from './model';
 import type { ChordId } from './chords';
 import { getSection } from './arrangement';
+import { barGrid, defaultMeter, parseMeter, quartersPerStep, type Meter } from './meter';
 
 export const roles = ['도입', '주제', '응답', '후렴', '마무리'] as const;
 export type Role = (typeof roles)[number];
-export type Part = MusicSection & { role: Role; lengths: number[]; strengths: number[] };
+export type Part = MusicSection & {
+  role: Role;
+  theme?: number;
+  repeat?: true;
+  lengths: number[];
+  strengths: number[];
+};
 export type Song = {
   format: 'muscool-song';
   id: string;
   name: string;
   bpm: number;
+  meter?: Meter;
   mood: number;
   parts: Part[];
   updatedAt: number;
   finished: boolean;
 };
+export const maxSongBars = 32;
+export const partBars = (part: MusicSection) => part.harmony.chords.length;
+export const partBarSteps = (part: Pick<MusicSection, 'melody' | 'harmony'>) =>
+  part.melody.length / part.harmony.chords.length;
+export const partStartBar = (song: Song, idx: number) =>
+  song.parts.slice(0, idx).reduce((sum, part) => sum + partBars(part), 0);
+export const songBars = (song: Song) => partStartBar(song, song.parts.length);
+
+export function barPosition(song: Song, absoluteBar: number) {
+  if (!Number.isInteger(absoluteBar) || absoluteBar < 0) return null;
+  let start = 0;
+  for (const [idx, part] of song.parts.entries()) {
+    const end = start + partBars(part);
+    if (absoluteBar < end) return { idx, bar: absoluteBar - start, start };
+    start = end;
+  }
+  return null;
+}
+
+export function numberThemes(parts: readonly Part[]) {
+  let next = Math.max(0, ...parts.map((part) => part.theme ?? 0)) + 1;
+  const seen = new Set<number>();
+  return parts.map((part) => {
+    if (part.role !== '주제' || part.repeat) return part;
+    const theme = part.theme ?? next++;
+    if (seen.has(theme)) return { ...part, repeat: true as const };
+    seen.add(theme);
+    return part.theme === undefined ? { ...part, theme } : part;
+  });
+}
+
+export function isTheme(part: Part) {
+  return part.role === '주제' && !part.repeat;
+}
+
+export function partLabel(part: Part) {
+  const label =
+    part.theme === undefined
+      ? part.role
+      : part.role === '주제'
+        ? '주제 ' + part.theme
+        : part.role + ' · 주제 ' + part.theme;
+  return part.repeat ? '반복 · ' + label : label;
+}
+
+export function partRange(song: Song, idx: number) {
+  const first = partStartBar(song, idx) + 1;
+  const last = first + partBars(song.parts[idx]) - 1;
+  return (first === last ? first : first + '–' + last) + '마디';
+}
+
+export function resizePart(part: Part, bars: number, division: number): Part {
+  const next = structuredClone(part);
+  const target = partBarSteps(part) * bars;
+  const resize = <T>(row: T[], length: number, empty: T): T[] =>
+    Array.from({ length }, (_, i) => (i < row.length ? row[i] : empty));
+  next.melody = resize(next.melody, target, null);
+  next.lengths = resize(next.lengths, target, division);
+  if (target < part.melody.length) {
+    for (let i = 0; i < target; i++) {
+      if (next.melody[i] !== null) next.lengths[i] = Math.min(next.lengths[i], target - i);
+    }
+  }
+  next.strengths = resize(next.strengths, target, 80);
+  for (const id of drumOrder) next.drums[id] = resize(next.drums[id], target, false);
+  next.harmony.chords = resize(next.harmony.chords, bars, null);
+  if (next.harmony.patterns) next.harmony.patterns = resize(next.harmony.patterns, bars, null);
+  return next;
+}
+
+export function appendTheme(song: Song, source: number): Song | null {
+  if (songBars(song) >= maxSongBars) return null;
+  const parts = numberThemes(song.parts);
+  const theme = Math.max(0, ...parts.map((part) => part.theme ?? 0)) + 1;
+  const division = (song.meter ?? defaultMeter).division;
+  const part = resizePart(parts[source], 1, division);
+  part.role = '주제';
+  part.theme = theme;
+  delete part.repeat;
+  part.melody.fill(null);
+  part.lengths.fill(division);
+  part.strengths.fill(80);
+  for (const row of Object.values(part.drums)) row.fill(false);
+  part.harmony = { chords: [null], bass: false };
+  return { ...song, parts: [...parts, part] };
+}
 export const moods = [
   {
     title: '포근한 오후',
@@ -65,6 +159,7 @@ export const voices: Record<Instrument, string> = {
 };
 export const rhythms = ['잔잔하게', '느긋하게', '경쾌하게', '힘차게'];
 export const drumNames: Record<DrumId, string> = { kick: '쿵', snare: '짝', hat: '칫' };
+export const drumOrder = Object.keys(drumNames) as readonly DrumId[];
 export const grooves = [
   [[0], [], [4, 12]],
   [
@@ -83,9 +178,21 @@ export const grooves = [
     [2, 6, 10, 14],
   ],
 ];
+function grooveSteps(pattern: number, drum: number, size: number) {
+  return grooves[pattern][drum].map((step) => Math.min(size - 1, Math.round((step * size) / 16)));
+}
+export function hasBeat(part: Part, pattern: number) {
+  const size = partBarSteps(part);
+  return drumOrder.every((id, drum) => {
+    const steps = grooveSteps(pattern, drum, size);
+    return part.drums[id].every((on, i) => on === steps.includes(i % size));
+  });
+}
 export function setBeat(part: Part, beat: number) {
-  (Object.keys(drumNames) as DrumId[]).forEach((id, i) => {
-    part.drums[id] = part.drums[id].map((_, j) => grooves[beat][i].includes(j % 16));
+  const size = partBarSteps(part);
+  drumOrder.forEach((id, i) => {
+    const steps = grooveSteps(beat, i, size);
+    part.drums[id] = part.drums[id].map((_, j) => steps.includes(j % size));
   });
 }
 export function makePart(section: MusicSection, role: Role = '주제'): Part {
@@ -107,12 +214,13 @@ export function fromLesson(project: Project): Song {
       : [makePart(project)],
   };
 }
-export function newSong(index: number): Song {
+export function newSong(index: number, blankBars = 4): Song {
   const song = fromLesson(createProject('제목 없는 곡')),
     part = song.parts[0],
     m = moods[index];
   if (!m) {
     Object.values(part.drums).forEach((row) => row.fill(false));
+    if (blankBars !== 4) song.parts[0] = resizePart(part, blankBars, 4);
     return song;
   }
   song.name = m.title;
@@ -151,42 +259,143 @@ export function parseSong(raw: unknown): Song {
     typeof s.finished !== 'boolean' ||
     !Array.isArray(s.parts) ||
     !s.parts.length ||
-    s.parts.length > 8
+    s.parts.length > maxSongBars
   )
     throw Error('muscool 작품 파일을 확인해 주세요.');
-  function values(a: number[], max: number) {
+  const meter = s.meter === undefined ? undefined : parseMeter(s.meter);
+  const size = barGrid(meter).steps;
+  function values(a: number[], max: number, length: number) {
     if (
       !Array.isArray(a) ||
-      a.length !== 64 ||
+      a.length !== length ||
       !Array.from(a).every((n) => Number.isInteger(n) && n > 0 && n <= max)
     )
       throw Error('음 길이나 세기 정보가 올바르지 않아요.');
     return [...a];
   }
+  const parts = Array.from(s.parts, (p) => {
+    const bars = Array.isArray(p?.harmony?.chords) ? p.harmony.chords.length : 0;
+    if (
+      !p ||
+      !roles.includes(p.role) ||
+      bars < 1 ||
+      bars > maxSongBars ||
+      (p.theme !== undefined && (!Number.isSafeInteger(p.theme) || p.theme < 1))
+    ) {
+      throw Error('구간의 마디 수와 이름을 확인해 주세요.');
+    }
+    const length = size * bars;
+    return {
+      ...parseMusicSection(p, false, length, bars),
+      role: p.role,
+      ...(p.theme === undefined ? {} : { theme: p.theme }),
+      ...(p.repeat === true ? { repeat: true as const } : {}),
+      lengths: values(p.lengths, size, length),
+      strengths: values(p.strengths, 127, length),
+    };
+  });
+  if (parts.reduce((sum, part) => sum + partBars(part), 0) > maxSongBars)
+    throw Error('곡의 전체 마디 수를 확인해 주세요.');
   return {
     format: s.format,
     id: s.id,
     name: s.name.trim(),
     mood: s.mood,
     bpm: s.bpm,
+    ...(meter && { meter }),
     updatedAt: s.updatedAt,
     finished: s.finished,
-    parts: Array.from(s.parts, (p) => {
-      if (!p || !roles.includes(p.role)) throw Error('구간 이름을 확인해 주세요.');
-      return {
-        ...parseMusicSection(p),
-        role: p.role,
-        lengths: values(p.lengths, 16),
-        strengths: values(p.strengths, 127),
-      };
-    }),
+    parts,
   };
 }
-export function lastNote(part: Part, bar = 3) {
-  for (let i = bar * 16 + 15; i >= bar * 16; i--) if (part.melody[i] !== null) return i;
+export function lastNote(part: Part, bar = partBars(part) - 1) {
+  const size = partBarSteps(part);
+  for (let i = (bar + 1) * size - 1; i >= bar * size; i--) if (part.melody[i] !== null) return i;
   return -1;
 }
+// A single melody voice can sustain across bars but not across sections.
+export function melodySpace(part: Pick<Part, 'melody' | 'harmony'>, i: number) {
+  const limit = Math.min(partBarSteps(part), part.melody.length - i);
+  for (let n = 1; n < limit; n++) if (part.melody[i + n] !== null) return n;
+  return limit;
+}
+export function melodyDuration(part: Part, i: number) {
+  return Math.min(part.lengths[i], melodySpace(part, i));
+}
+// Move the audible span. Ignore its own footprint when nudging a long note.
+export function moveMelodyNote(part: Part, from: number, to: number, midi: number): Part | null {
+  if (
+    !Number.isInteger(from) ||
+    part.melody[from] == null ||
+    !Number.isInteger(to) ||
+    to < 0 ||
+    !NOTE_ROWS.some((n) => n === midi)
+  )
+    return null;
+  const length = melodyDuration(part, from);
+  if (to + length > part.melody.length) return null;
+  if (from === to && part.melody[from] === midi) return part;
+  for (let i = Math.max(0, to - partBarSteps(part) + 1); i < to + length; i++) {
+    if (i === from || part.melody[i] === null) continue;
+    if (i + melodyDuration(part, i) > to) return null;
+  }
+  return setNoteSpan(part, from, to, midi, from === to ? part.lengths[from] : length);
+}
+
+function setNoteSpan(part: Part, from: number, to: number, midi: number, length: number) {
+  const next = structuredClone(part);
+  if (from !== to) {
+    next.melody[from] = null;
+    next.lengths[from] = Math.min(4, partBarSteps(part));
+    next.strengths[from] = 80;
+    next.strengths[to] = part.strengths[from];
+  }
+  next.melody[to] = midi;
+  next.lengths[to] = length;
+  return next;
+}
+
+// Resize against the original span so reversing a drag always restores the note.
+export function resizeMelodyNote(part: Part, i: number, edge: 'left' | 'right', delta: number) {
+  const midi = part.melody[i];
+  if (midi == null || !Number.isInteger(delta)) return { part, index: i };
+  const length = melodyDuration(part, i);
+  const end = i + length;
+  let start = i;
+  let newLength = length;
+  if (edge === 'left') {
+    const size = partBarSteps(part);
+    const barStart = i - (i % size);
+    let earliest = Math.max(end - size, barStart);
+    for (let j = i - 1; j >= Math.max(0, earliest - size + 1); j--) {
+      if (part.melody[j] !== null) {
+        earliest = Math.max(earliest, j + melodyDuration(part, j));
+        break;
+      }
+    }
+    start = Math.min(barStart + size - 1, end - 1, Math.max(earliest, i + delta));
+    newLength = end - start;
+  } else {
+    newLength = Math.min(melodySpace(part, i), Math.max(1, length + delta));
+  }
+  if (newLength === length) return { part, index: i };
+  return { part: setNoteSpan(part, i, start, midi, newLength), index: start };
+}
+export function barNotes(part: Part, bar: number) {
+  const size = partBarSteps(part);
+  const start = bar * size;
+  const notes = [];
+  for (let i = Math.max(0, start - size + 1); i < start + size; i++) {
+    const midi = part.melody[i];
+    if (midi === null) continue;
+    const end = i + melodyDuration(part, i);
+    if (end > start)
+      notes.push({ i, midi, from: Math.max(0, i - start), to: Math.min(size, end - start) });
+  }
+  return notes;
+}
 export function isSimple(p: Part) {
+  if (partBars(p) !== 4 || partBarSteps(p) !== 16) return false;
   const end = lastNote(p);
   return p.melody.every((note, i) => {
     if (note !== null && i % 4) return false;
@@ -199,17 +408,18 @@ export function isSimple(p: Part) {
   });
 }
 export function repeatPhrase(p: Part, from: number, ending?: number | null) {
+  const size = partBarSteps(p);
   for (const field of ['melody', 'lengths', 'strengths'] as const) {
     const row = p[field],
-      phrase = row.slice(from * 16, from * 16 + 16);
-    for (let i = 0; i < 64; i++) row[i] = phrase[i % 16];
+      phrase = row.slice(from * size, (from + 1) * size);
+    for (let i = 0; i < row.length; i++) row[i] = phrase[i % size];
   }
   const end = lastNote(p);
   if (ending != null && end >= 0) p.melody[end] = ending;
 }
 export function endingPitch(p: Part) {
   const last = lastNote(p);
-  return last < 0 || p.melody[last] === p.melody[last % 16] ? null : p.melody[last];
+  return last < 0 || p.melody[last] === p.melody[last % partBarSteps(p)] ? null : p.melody[last];
 }
 export function changePitch(p: Part, i: number, n: number | null, linked: boolean) {
   const ending = endingPitch(p);
@@ -218,24 +428,30 @@ export function changePitch(p: Part, i: number, n: number | null, linked: boolea
 }
 export function arrange(source: Part, role: Role): Part {
   const p = structuredClone(source);
+  delete p.repeat;
+  const size = partBarSteps(p);
+  const middle = Math.floor(size / 2);
   p.role = role;
   if (role === '도입') {
     p.harmony.bass = false;
+    p.harmony.patterns?.forEach((pattern) => {
+      if (pattern) pattern.bass = [];
+    });
     p.drums.snare.fill(false);
     p.drums.hat.fill(false);
-    p.melody = p.melody.map((n, i) => (i % 8 === 0 ? n : null));
+    p.melody = p.melody.map((n, i) => (i % size === 0 || i % size === middle ? n : null));
     if (!p.melody.some(Boolean)) p.melody = [...source.melody];
   } else if (role === '응답') {
-    for (let b = 0; b < 4; b++) {
+    for (let b = 0; b < partBars(p); b++) {
       const end = lastNote(p, b);
       if (end < 0) {
-        p.melody[b * 16] = 67;
-        p.melody[b * 16 + 8] = 60;
+        p.melody[b * size] = 67;
+        if (middle > 0) p.melody[b * size + middle] = 60;
         continue;
       }
-      for (let i = b * 16; i <= end; i++) {
+      for (let i = b * size; i <= end; i++) {
         const n = p.melody[i];
-        if (n !== null && (i % 16 >= 8 || i === end)) {
+        if (n !== null && (i % size >= middle || i === end)) {
           const row = NOTE_ROWS.indexOf(n as (typeof NOTE_ROWS)[number]);
           p.melody[i] = NOTE_ROWS[row === 5 ? 4 : row + 1];
         }
@@ -252,19 +468,84 @@ export function arrange(source: Part, role: Role): Part {
           : NOTE_ROWS[NOTE_ROWS.indexOf(n as (typeof NOTE_ROWS)[number]) - 1],
     );
   } else if (role === '마무리') {
-    p.harmony.chords[3] = 'C';
-    p.melody.fill(null, 48);
-    p.melody[48] = 60;
-    p.lengths[48] = 16;
-    Object.values(p.drums).forEach((row) => row.fill(false, 49));
+    const last = partBars(p) - 1;
+    const start = last * size;
+    p.harmony.chords[last] = 'C';
+    p.melody.fill(null, start);
+    p.melody[start] = 60;
+    p.lengths[start] = size;
+    Object.values(p.drums).forEach((row) => row.fill(false, start + 1));
   }
   return p;
 }
 export function songLength(song: Song) {
-  return song.parts.length * 64;
+  return songBars(song) * barGrid(song.meter).steps;
+}
+export function changeMeter(song: Song, meter: Meter): Song | null {
+  const before = barGrid(song.meter).steps;
+  const after = barGrid(meter).steps;
+  const next = structuredClone(song);
+  if (meter.signature === defaultMeter.signature && meter.division === defaultMeter.division) {
+    delete next.meter;
+  } else next.meter = { ...meter };
+  if (before === after) return next;
+
+  function moveSteps(source: number[]) {
+    if (source.length > after) return null;
+    let previous = -1;
+    return source.map((step, index) => {
+      const target = Math.min(after - (source.length - index), Math.round((step * after) / before));
+      previous = Math.max(previous + 1, target);
+      return previous;
+    });
+  }
+  function positions<T>(row: T[], bar: number, hasSound: (value: T) => boolean) {
+    const source = row
+      .slice(bar * before, (bar + 1) * before)
+      .flatMap((value, step) => (hasSound(value) ? [step] : []));
+    return moveSteps(source)?.map((step, i) => ({
+      from: bar * before + source[i],
+      to: bar * after + step,
+    }));
+  }
+
+  for (const [index, part] of song.parts.entries()) {
+    const target = next.parts[index];
+    const bars = partBars(part);
+    target.melody = Array(after * bars).fill(null);
+    target.lengths = Array(after * bars).fill(Math.min(after, meter.division));
+    target.strengths = Array(after * bars).fill(80);
+    for (const id of drumOrder) target.drums[id] = Array(after * bars).fill(false);
+    for (let bar = 0; bar < bars; bar++) {
+      const notes = positions(part.melody, bar, (note) => note !== null);
+      if (!notes) return null;
+      for (const { from, to } of notes) {
+        target.melody[to] = part.melody[from];
+        target.lengths[to] = Math.max(
+          1,
+          Math.min(after, Math.round((melodyDuration(part, from) * after) / before)),
+        );
+        target.strengths[to] = part.strengths[from];
+      }
+      for (const id of drumOrder) {
+        const hits = positions(part.drums[id], bar, Boolean);
+        if (!hits) return null;
+        for (const { to } of hits) target.drums[id][to] = true;
+      }
+      const pattern = target.harmony.patterns?.[bar];
+      if (pattern) {
+        const chords = moveSteps(pattern.chords);
+        const bass = moveSteps(pattern.bass);
+        if (!chords || !bass) return null;
+        pattern.chords = chords;
+        pattern.bass = bass;
+      }
+    }
+  }
+  return next;
 }
 export function songDuration(s: Song) {
-  const seconds = Math.round((songLength(s) * 15) / s.bpm);
+  const seconds = Math.round((songLength(s) * quartersPerStep(s.meter) * 60) / s.bpm);
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
 export const progressions: { name: string; chords: ChordId[] }[] = [
@@ -306,41 +587,47 @@ export const coachTips = [
   },
 ] as const;
 export function coachChoice(p: Part) {
+  const size = partBarSteps(p);
   const count = p.melody.filter((n) => n !== null).length;
   if (!count) return 0;
   if (count > 24 || p.drums.hat.filter(Boolean).length > 36) return 1;
   if (!p.harmony.chords.some(Boolean)) return 2;
-  if (p.melody.slice(0, 16).every((n, i) => n === p.melody[i + 48])) return 0;
+  if (p.melody.slice(0, size).every((n, i) => n === p.melody[i + (partBars(p) - 1) * size]))
+    return 0;
   return 3;
 }
 export function suggestion(song: Song, index: number, tip: number) {
   const next = structuredClone(song),
     p = next.parts[index];
+  const size = partBarSteps(p);
+  const middle = Math.floor(size / 2);
+  const bars = partBars(p);
   if (tip === 0) {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < bars; i++) {
       const j = lastNote(p, i);
       if (j < 0) {
-        p.melody[i * 16] = 60;
-        p.melody[i * 16 + 8] = i === 3 ? 64 : 67;
-      } else if (i === 3) p.melody[j] = p.melody[j] === 60 ? 67 : 60;
+        p.melody[i * size] = 60;
+        if (middle > 0) p.melody[i * size + middle] = i === bars - 1 ? 64 : 67;
+      } else if (i === bars - 1) p.melody[j] = p.melody[j] === 60 ? 67 : 60;
     }
     p.volumes.melody = Math.max(0.5, p.volumes.melody);
   } else if (tip === 1) {
     p.drums.hat.fill(false);
-    for (let bar = 0; bar < 4; bar++) {
-      const start = bar * 16;
+    for (let bar = 0; bar < bars; bar++) {
+      const start = bar * size;
       const notes = p.melody
-        .slice(start, start + 16)
+        .slice(start, start + size)
         .flatMap((n, i) => (n !== null ? [start + i] : []));
       if (notes.length > 2)
         for (const [j, i] of notes.entries()) if (j % 2 === 1) p.melody[i] = null;
     }
     p.volumes.drums *= 0.65;
   } else if (tip === 2) {
-    p.harmony.chords =
+    const pattern =
       p.harmony.chords.join() === 'Am,F,C,Am'
-        ? ['Am', 'Am', 'F', 'Am']
-        : [...progressions[1].chords];
+        ? (['Am', 'Am', 'F', 'Am'] as const)
+        : progressions[1].chords;
+    p.harmony.chords = p.harmony.chords.map((_, i) => pattern[i % pattern.length]);
     p.volumes.chords = Math.max(0.5, p.volumes.chords);
   } else if (tip === 3) {
     next.parts[index] = arrange(p, '마무리');
@@ -349,6 +636,7 @@ export function suggestion(song: Song, index: number, tip: number) {
     next.bpm = Math.min(160, song.bpm + 12);
     setBeat(p, 3);
     p.volumes.drums = Math.max(0.6, p.volumes.drums);
-  } else if (next.parts.length < 8) next.parts.splice(index + 1, 0, arrange(p, '응답'));
+  } else if (songBars(next) + bars <= maxSongBars)
+    next.parts.splice(index + 1, 0, arrange(p, '응답'));
   return next;
 }

@@ -1,5 +1,6 @@
 import { emptyHarmony, isChordId } from './chords';
 import type { Harmony } from './chords';
+import { isBackingStyle, type BackingPattern } from './backing';
 
 export const STEPS_PER_BAR = 16;
 export const BARS = 4;
@@ -101,6 +102,29 @@ export function copyBar(project: Project, source: number, mode: 'rhythm' | 'melo
 function inRange(value: unknown, min: number, max: number) {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 }
+function parsePatterns(value: unknown, bars: number, size: number): (BackingPattern | null)[] {
+  if (!Array.isArray(value) || value.length !== bars) {
+    throw Error('반주 패턴의 마디 수를 확인해 주세요.');
+  }
+  const hits = (row: unknown): number[] => {
+    if (
+      !Array.isArray(row) ||
+      row.length > size ||
+      !Array.from(row).every(
+        (step, i) =>
+          Number.isInteger(step) && step >= 0 && step < size && (i === 0 || step > row[i - 1]),
+      )
+    ) {
+      throw Error('반주 패턴의 칸 번호를 확인해 주세요.');
+    }
+    return [...row];
+  };
+  return Array.from(value, (pattern) => {
+    if (pattern === null) return null;
+    if (!pattern || !isBackingStyle(pattern.style)) throw Error('반주 스타일을 확인해 주세요.');
+    return { style: pattern.style, chords: hits(pattern.chords), bass: hits(pattern.bass) };
+  });
+}
 export function sectionOf(project: MusicSection): MusicSection {
   return structuredClone({
     drums: project.drums,
@@ -110,7 +134,12 @@ export function sectionOf(project: MusicSection): MusicSection {
     instrument: project.instrument,
   });
 }
-export function parseMusicSection(value: unknown, legacy = false): MusicSection {
+export function parseMusicSection(
+  value: unknown,
+  legacy = false,
+  steps = TOTAL_STEPS,
+  bars = BARS,
+): MusicSection {
   if (!value || typeof value !== 'object')
     throw new Error('구간의 음악 데이터가 올바르지 않습니다.');
   const p = value as MusicSection;
@@ -120,12 +149,12 @@ export function parseMusicSection(value: unknown, legacy = false): MusicSection 
       const row = p.drums[id as DrumId];
       return (
         Array.isArray(row) &&
-        row.length === 64 &&
+        row.length === steps &&
         Array.from(row).every((v) => typeof v === 'boolean')
       );
     }) ||
     !Array.isArray(p.melody) ||
-    p.melody.length !== 64 ||
+    p.melody.length !== steps ||
     !Array.from(p.melody).every(
       (n) => n === null || NOTE_ROWS.includes(n as (typeof NOTE_ROWS)[number]),
     )
@@ -142,13 +171,19 @@ export function parseMusicSection(value: unknown, legacy = false): MusicSection 
     !legacy &&
     (!p.harmony ||
       !Array.isArray(p.harmony.chords) ||
-      p.harmony.chords.length !== 4 ||
+      p.harmony.chords.length !== bars ||
       !Array.from(p.harmony.chords).every((id) => id === null || isChordId(id)) ||
       typeof p.harmony.bass !== 'boolean' ||
       !inRange(p.volumes.chords, 0, 1) ||
       !inRange(p.volumes.bass, 0, 1))
   )
     throw new Error('화음·베이스 데이터가 올바르지 않습니다.');
+  const harmony: Harmony = legacy
+    ? emptyHarmony()
+    : { chords: [...p.harmony.chords], bass: p.harmony.bass };
+  if (!legacy && p.harmony.patterns !== undefined) {
+    harmony.patterns = parsePatterns(p.harmony.patterns, bars, steps / bars);
+  }
   return {
     drums: { kick: [...p.drums.kick], snare: [...p.drums.snare], hat: [...p.drums.hat] },
     melody: [...p.melody],
@@ -158,7 +193,7 @@ export function parseMusicSection(value: unknown, legacy = false): MusicSection 
       chords: legacy ? 0.5 : p.volumes.chords,
       bass: legacy ? 0.55 : p.volumes.bass,
     },
-    harmony: legacy ? emptyHarmony() : { chords: [...p.harmony.chords], bass: p.harmony.bass },
+    harmony,
     instrument: p.instrument,
   };
 }

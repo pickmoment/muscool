@@ -1,16 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AudioLines, BookOpen, CircleHelp, LibraryBig, Music2, X } from 'lucide-react';
+import {
+  AudioLines,
+  BookOpen,
+  CircleHelp,
+  LibraryBig,
+  Music2,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { storage } from '../storage/database';
 import type { Progress, Work } from '../storage/database';
 import { newSong, fromLesson } from '../music/song';
 import type { Song } from '../music/song';
 import { useTransport } from '../audio/useTransport';
-import Lessons from '../features/lessons/Lessons';
+import { defaultPlaybackLevels, type PlaybackLevels } from '../audio/playbackLevels';
+import Journeys from '../features/lessons/Journeys';
 import Daily from '../features/lessons/Daily';
 import { Modal } from '../shared/Modal';
 import { dateKey } from '../shared/files';
 import { Start, Collection } from '../features/compose/Collection';
 import Composer from '../features/compose/Composer';
+import PlaybackSettings from './PlaybackSettings';
 import '../features/compose/compose.css';
 
 const nav = [
@@ -24,6 +34,8 @@ export default function App() {
   const [works, setWorks] = useState<Work[]>([]);
   const [ready, setReady] = useState(false),
     [help, setHelp] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [levels, setLevels] = useState(defaultPlaybackLevels);
   const [progress, setProgress] = useState<Progress>({ lessons: [], dailyDates: [] });
   const [message, setMessage] = useState(''),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -34,18 +46,19 @@ export default function App() {
   }, []);
   const [fallback] = useState(() => newSong(0));
   const work = works.find((w) => w.song.id === id);
-  const transport = useTransport(work?.song ?? fallback, notify);
+  const transport = useTransport(work?.song ?? fallback, notify, levels);
   const [saving, setSaving] = useState(0),
     [failed, setFailed] = useState(false);
   const current =
     path === 'daily' || path === 'lessons' ? 'lessons' : path === 'library' ? 'library' : 'make';
   useEffect(() => {
     let live = true;
-    void Promise.all([storage.works(), storage.loadProgress()])
-      .then(([songs, record]) => {
+    void Promise.all([storage.works(), storage.loadProgress(), storage.loadPlaybackLevels()])
+      .then(([songs, record, storedLevels]) => {
         if (live) {
           setWorks(songs);
           setProgress(record);
+          setLevels(storedLevels);
         }
       })
       .catch(() => {
@@ -82,6 +95,10 @@ export default function App() {
     setProgress(value);
     void storage.saveProgress(value).catch(() => notify('학습 기록을 저장하지 못했어요.'));
   };
+  const changeLevels = (value: PlaybackLevels) => {
+    setLevels(value);
+    void storage.savePlaybackLevels(value).catch(() => notify('소리 설정을 저장하지 못했어요.'));
+  };
   const save = (w: Work) => {
     setWorks((prev) => [w, ...prev.filter((v) => v.song.id !== w.song.id)]);
     setSaving((n) => n + 1);
@@ -101,7 +118,7 @@ export default function App() {
   };
   const [lastOpened, setLastOpened] = useState<string>();
   useEffect(() => {
-    if (path === 'edit' && id) setLastOpened(id);
+    if ((path === 'edit' || path === 'lessons') && id) setLastOpened(id);
   }, [path, id]);
   const active = works.find((w) => w.song.id === lastOpened) ?? works[0];
   return (
@@ -137,18 +154,33 @@ export default function App() {
               </a>
             ))}
           </nav>
-          <button className="mc-help" onClick={() => setHelp(true)} aria-label="사용 안내">
-            <CircleHelp size={19} />
-            <span>사용 안내</span>
-          </button>
+          <div className="mc-top-actions">
+            <button
+              className="mc-settings"
+              aria-label="소리 설정"
+              disabled={!ready}
+              onClick={() => {
+                transport.stop();
+                setSettingsOpen(true);
+              }}
+            >
+              <SlidersHorizontal size={19} />
+              <span>소리 설정</span>
+            </button>
+            <button className="mc-help" onClick={() => setHelp(true)} aria-label="사용 안내">
+              <CircleHelp size={19} />
+              <span>사용 안내</span>
+            </button>
+          </div>
         </div>
       </header>
       <main id="main" tabIndex={-1}>
         {!ready ? (
           <p role="status">음악을 준비하고 있어요…</p>
-        ) : path === 'edit' && work ? (
+        ) : work && (path === 'edit' || (path === 'lessons' && work.study)) ? (
           <Composer
-            key={work.song.id}
+            key={route}
+            studying={path === 'lessons'}
             work={work}
             save={save}
             status={failed ? '저장 실패' : saving ? '저장 중' : '자동 저장됨'}
@@ -160,7 +192,6 @@ export default function App() {
             {path === 'daily' ? (
               <Daily
                 key={id}
-                lessonId={id}
                 transport={transport}
                 dates={progress.dailyDates}
                 onComplete={() =>
@@ -176,26 +207,7 @@ export default function App() {
                 }}
               />
             ) : (
-              <Lessons
-                course={works.find((w) => w.course)}
-                status={failed ? '저장 실패' : saving ? '저장 중' : '내 음악에 저장됨'}
-                save={save}
-                checked={progress.checked ?? []}
-                onCheck={(lesson) =>
-                  record({
-                    ...progress,
-                    checked: [...new Set([...(progress.checked ?? []), lesson])],
-                  })
-                }
-                activeSongId={active?.song.id}
-                activeId={id || null}
-                completed={progress.lessons}
-                onSelect={(lesson) => (location.hash = lesson ? 'lessons/' + lesson : 'lessons')}
-                onComplete={(lesson) =>
-                  record({ ...progress, lessons: [...new Set([...progress.lessons, lesson])] })
-                }
-                transport={transport}
-              />
+              <Journeys works={works} transport={transport} save={save} />
             )}
           </>
         ) : path === 'library' ? (
@@ -225,9 +237,25 @@ export default function App() {
           </button>
         </div>
       )}
+      {settingsOpen && (
+        <PlaybackSettings
+          levels={levels}
+          onChange={changeLevels}
+          transport={transport}
+          sample={fallback}
+          onClose={() => {
+            transport.stop();
+            setSettingsOpen(false);
+          }}
+        />
+      )}
       {help && (
         <Modal title="처음 만드는 나의 음악" onClose={() => setHelp(false)}>
           <ol className="help-list">
+            <li>
+              배우기에서 만들고 싶은 곡을 고르세요. 예시를 비교하고 내 곡에 직접 써 볼 수 있어요.
+              작품과 현재 단계는 자동으로 저장돼요.
+            </li>
             <li>분위기를 눌러 듣고 하나를 고르세요. 자유 작곡에서는 빈 곡으로 시작할 수 있어요.</li>
             <li>
               왼쪽에서 오른쪽으로 한 칸씩 연주해요. 위쪽일수록 높은 음이에요. 켜진 칸을 다시 누르면

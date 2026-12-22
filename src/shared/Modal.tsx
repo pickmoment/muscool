@@ -6,10 +6,12 @@ export function Modal({
   title,
   children,
   onClose,
+  focusFirstButton = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  focusFirstButton?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -20,7 +22,9 @@ export function Modal({
     const wasInert = root?.inert ?? false;
     if (root) root.inert = true;
     (
-      ref.current?.querySelector<HTMLElement>('input,select,textarea') ??
+      (focusFirstButton
+        ? null
+        : ref.current?.querySelector<HTMLElement>('input,select,textarea')) ??
       ref.current?.querySelector<HTMLElement>('button')
     )?.focus();
     const handle = (event: KeyboardEvent) => {
@@ -50,7 +54,7 @@ export function Modal({
       if (root) root.inert = wasInert;
       previous?.focus();
     };
-  }, []);
+  }, [focusFirstButton]);
   return createPortal(
     <div
       className="modal-backdrop"

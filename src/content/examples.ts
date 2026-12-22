@@ -1,6 +1,7 @@
 import { createProject } from '../music/model';
 import type { DrumId, Project } from '../music/model';
 import { createArrangement, getSection, updateSection } from '../music/arrangement';
+import { isolatedKickGain, type PlaybackRange } from '../audio/engine';
 import type { Lesson } from './lessons';
 
 export type ExampleVariant = 'a' | 'b';
@@ -162,6 +163,14 @@ export function lessonExample(id: string, variant: ExampleVariant): Project {
       throw new Error(`알 수 없는 수업 예시: ${id}`);
   }
 }
-export function lessonRange(lesson: Pick<Lesson, 'bars'>) {
-  return { start: 0, end: lesson.bars * 16, loop: false, arrangement: lesson.bars === 8 };
+export function lessonRange(
+  lesson: Pick<Lesson, 'id' | 'bars'>,
+  range = { start: 0, end: lesson.bars * 16 },
+) {
+  return {
+    ...range,
+    loop: false,
+    arrangement: lesson.bars === 8,
+    kickGain: lesson.id === 'pulse' ? isolatedKickGain : undefined,
+  } satisfies PlaybackRange;
 }

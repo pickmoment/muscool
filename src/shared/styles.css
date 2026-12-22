@@ -578,6 +578,39 @@ main {
   gap: 10px;
   margin-top: 26px;
 }
+.playback-settings {
+  margin-top: 17px;
+}
+.playback-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.playback-setting .icon-button {
+  width: 39px;
+  height: 39px;
+}
+.playback-settings label {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr) 47px;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  font-size: 13px;
+}
+.playback-settings input {
+  width: 100%;
+  accent-color: #42694e;
+}
+.playback-settings output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.playback-settings-actions {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
 .help-list {
   font-size: 13px;
   line-height: 1.9;

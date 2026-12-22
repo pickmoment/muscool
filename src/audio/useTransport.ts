@@ -2,10 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Score } from './score';
 import { AudioEngine } from './engine';
 import type { PlaybackRange } from './engine';
-export function useTransport(project: Score, onError: (message: string) => void) {
+import type { PlaybackLevels } from './playbackLevels';
+export function useTransport(
+  project: Score,
+  onError: (message: string) => void,
+  levels: PlaybackLevels,
+) {
   const engine = useRef(new AudioEngine());
   const projectRef = useRef(project);
   projectRef.current = project;
+  const [playingId, setPlayingId] = useState('');
   const [playing, setPlaying] = useState(false);
   const [step, setStep] = useState(-1);
   const stop = useCallback(() => {
@@ -14,7 +20,8 @@ export function useTransport(project: Score, onError: (message: string) => void)
     setStep(-1);
   }, []);
   const start = useCallback(
-    async (example?: Score, range?: PlaybackRange, onEnded?: () => void) => {
+    async (example?: Score, range?: PlaybackRange, onEnded?: () => void, id = '') => {
+      setPlayingId(id);
       setPlaying(true);
       setStep(-1);
       try {
@@ -42,12 +49,14 @@ export function useTransport(project: Score, onError: (message: string) => void)
     (
       value: Parameters<AudioEngine['preview']>[0],
       instrument?: Parameters<AudioEngine['preview']>[1],
+      melody?: Parameters<AudioEngine['preview']>[2],
     ) => {
       const score = projectRef.current;
       void engine.current
         .preview(
           value,
           instrument ?? ('parts' in score ? score.parts[0].instrument : score.instrument),
+          melody,
         )
         .catch(() => onError('소리를 재생하지 못했어요. 다시 시도해 주세요.'));
     },
@@ -63,6 +72,16 @@ export function useTransport(project: Score, onError: (message: string) => void)
     [stop, onError],
   );
   useEffect(() => () => engine.current.dispose(), []);
-  return { playing, step, start, stop, preview, previewChord };
+  useEffect(() => engine.current.setPlaybackLevels(levels), [levels]);
+  return {
+    playingId: playing ? playingId : '',
+    playing,
+    step,
+    start,
+    stop,
+    preview,
+    previewChord,
+    levels,
+  };
 }
 export type Transport = ReturnType<typeof useTransport>;

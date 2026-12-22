@@ -1,11 +1,12 @@
 import { BarPicker, DrumGrid, Melody } from '../compose/Editors';
 import type { Editor } from '../compose/Composer';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Play, Square, Undo2, Redo2, ArrowRight } from 'lucide-react';
 import type { Transport } from '../../audio/useTransport';
 import { tasks } from '../../content/workshop';
 import type { Panel } from '../../content/workshop';
 import type { Lesson } from '../../content/lessons';
+import { lessonRange } from '../../content/examples';
 import { hasAudibleMaterial } from '../../music/arrangement';
 import { addSection, audibleBar, editCourse, repeatBar } from '../../music/course';
 import { NOTE_NAMES } from '../../music/model';
@@ -41,20 +42,26 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
   const task = tasks[lesson.id];
   const entry = work.course?.[lesson.id];
   const count = song.parts.length * 4;
-  const [bar, setBar] = useState(() =>
+  const [selectedBar, setBar] = useState(() =>
     Math.min(count - 1, entry?.bar ?? (task.bar === -1 ? count - 1 : (task.bar ?? 0))),
   );
   const [panel, setPanel] = useState(task.panel);
   const [future, setFuture] = useState<Work[]>([]);
   const [past, setPast] = useState<Work[]>([]);
+  const playing = session.playing?.startsWith('course-');
+  const tick = playing ? transport.step : -1;
+  const playingBar = tick >= 0 ? Math.floor(tick / 16) : null;
+  const bar = Math.min(count - 1, playingBar ?? selectedBar);
+  useEffect(() => {
+    if (playingBar !== null) setBar(playingBar);
+  }, [playingBar]);
+
   const index = Math.floor(bar / 4);
   const part = song.parts[index];
   const offset = index * 64;
   const last = lastNote(part, bar % 4);
   const chord = part.harmony.chords[bar % 4];
   const end = last < 0 ? null : part.melody[last];
-  const playing = session.playing?.startsWith('course-');
-  const tick = playing ? transport.step : -1;
   const edit = (fn: Parameters<typeof editCourse>[3], target = bar) => {
     session.cancel();
     const next = editCourse(work, lesson.id, target, fn);
@@ -79,7 +86,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
     void session.play(
       all ? 'course-all' : 'course-bar',
       source.song,
-      { start, end: all ? songLength(song) : start + 16, loop: false },
+      lessonRange(lesson, { start, end: all ? songLength(source.song) : start + 16 }),
       () => {
         if (
           !record ||
@@ -99,7 +106,15 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
     const result = edit((_, p) => fn(p));
     if (result && preview !== undefined) listen(false, result);
   };
-  const controls = { part, bar: bar % 4, offset, transport, edit: changePart, selectBar };
+  const controls = {
+    part,
+    bar: bar % 4,
+    offset,
+    playingBar,
+    transport,
+    edit: changePart,
+    selectBar,
+  };
   return (
     <section className="mc-panel workshop" aria-label="내 첫 곡 편집">
       <div className="mc-line">

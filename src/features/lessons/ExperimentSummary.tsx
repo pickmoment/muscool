@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { sounds } from '../../audio/score';
 import type { Project } from '../../music/model';
+import { drumOrder } from '../../music/song';
 
 export function ExperimentSummary({
   project,
@@ -33,9 +34,7 @@ export function ExperimentSummary({
           <rect
             key={i + '-' + k}
             x={(i * 40) / bars + 2}
-            y={
-              note.drum ? { kick: 54, snare: 34, hat: 14 }[note.drum] : 64 - (note.midi - 32) * 1.42
-            }
+            y={note.drum ? 14 + drumOrder.indexOf(note.drum) * 20 : 64 - (note.midi - 32) * 1.42}
             rx={3}
             width={Math.max(2, Math.min(36, 40 / bars - 4))}
             height={note.drum ? 10 : 6}

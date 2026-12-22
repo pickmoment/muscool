@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PracticeEngine } from '../../audio/practiceEngine';
-import type { PracticeFrame } from '../../audio/practiceEngine';
+import type { PracticeCallbacks, PracticeFrame } from '../../audio/practiceEngine';
 import {
   assessRhythm,
   calibrationFromTaps,
@@ -101,7 +101,7 @@ export function useRhythmPractice(kind: PracticeKind, onComplete: () => void) {
       .saveRhythmProfile(next)
       .catch(() => setMessage('설정을 저장하지 못했어요. 현재 화면에서는 적용되어 있어요.'));
   };
-  const start = async (mode: PracticeMode, patternId: string) => {
+  const start = async (mode: PracticeMode, patternId: string, kickLevel: number) => {
     stop();
     const ticket = generation.current;
     setResult(null);
@@ -115,7 +115,7 @@ export function useRhythmPractice(kind: PracticeKind, onComplete: () => void) {
     setRunning(true);
     const calibration = mode === 'calibration' ? null : profile.calibrations[profile.input];
     try {
-      await engine.current.start(mode, profile.bpm, patternId, {
+      const callbacks: PracticeCallbacks = {
         onStart: (plan) => {
           run.current = {
             plan,
@@ -168,7 +168,8 @@ export function useRhythmPractice(kind: PracticeKind, onComplete: () => void) {
             ); // The visible result remains available even if storage fails.
           if (taps.length > 0) onCompleteRef.current();
         },
-      });
+      };
+      await engine.current.start(mode, profile.bpm, patternId, callbacks, kickLevel);
     } catch {
       if (ticket === generation.current)
         stop('소리를 시작하지 못했어요. 브라우저에서 소리 재생을 허용한 뒤 다시 눌러주세요.');

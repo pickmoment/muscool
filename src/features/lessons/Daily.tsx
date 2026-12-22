@@ -1,6 +1,3 @@
-import { tasks, training } from '../../content/workshop';
-import type { Mode } from '../../content/workshop';
-import { lessons } from '../../content/lessons';
 import { useState } from 'react';
 import { ArrowLeft, AudioLines, Drum, Ear, MoveUpRight, Waypoints } from 'lucide-react';
 import type { Transport } from '../../audio/useTransport';
@@ -8,43 +5,39 @@ import type { Project } from '../../music/model';
 import ListeningDaily from './ListeningDaily';
 import MelodyPractice from '../melody-practice/MelodyPractice';
 import RhythmPractice from '../rhythm-practice/RhythmPractice';
+import './lessons.css';
+const training = {
+  pulse: '박 따라 두드리기',
+  reproduce: '리듬 따라 치기',
+  listen: '같은 리듬 찾기',
+  pitch: '높낮이 구별',
+  contour: '멜로디 흐름 구별',
+};
 export default function Daily({
-  lessonId,
   transport,
   dates,
   onComplete,
   onStudio,
   onImport,
 }: {
-  lessonId?: string;
   transport: Transport;
   dates: string[];
   onComplete: () => void;
   onStudio: () => void;
   onImport: (project: Project) => Promise<boolean>;
 }) {
-  const lesson = lessons.find((l) => l.id === lessonId);
-  const [mode, setMode] = useState<Mode>((lesson && tasks[lesson.id].practice) || 'pulse');
+  const [mode, setMode] = useState<keyof typeof training>('pulse');
   return (
     <div className="learn-daily">
       <div className="mc-head">
         <div className="mc-line">
-          <a
-            className="mc-icon"
-            aria-label={lesson ? '수업으로 돌아가기' : '수업 목록'}
-            href={lesson ? '#lessons/' + lesson.id : '#lessons'}
-          >
+          <a className="mc-icon" aria-label="배우기로 돌아가기" href="#lessons">
             <ArrowLeft size={19} />
           </a>
           <div className="mc-title">
             <h1>리듬 · 음감 연습</h1>
           </div>
         </div>
-        {lesson && (
-          <a className="mc-btn" href={'#lessons/' + lesson.id}>
-            {lesson.title} 수업으로 돌아가기
-          </a>
-        )}
       </div>
       <div className="mc-stages" role="group" aria-label="오늘의 감각 훈련 선택">
         {[

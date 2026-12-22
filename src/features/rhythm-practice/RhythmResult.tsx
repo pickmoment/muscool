@@ -12,6 +12,7 @@ import type { Project } from '../../music/model';
 import { matchingWindow, RHYTHM_PATTERNS, rhythmProject } from '../../music/rhythmPractice';
 import type { RhythmResult as Result } from '../../music/rhythmPractice';
 import type { Transport } from '../../audio/useTransport';
+import { isolatedKickGain } from '../../audio/engine';
 export function RhythmResult({
   result,
   onRetry,
@@ -62,6 +63,7 @@ export function RhythmResult({
         start: 0,
         end: result.kind === 'pulse' ? 64 : 16,
         loop: false,
+        kickGain: isolatedKickGain,
       });
   };
   return (

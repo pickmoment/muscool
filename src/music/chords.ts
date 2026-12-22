@@ -1,3 +1,5 @@
+import type { BackingPattern } from './backing';
+
 export const CHORDS = {
   C: {
     label: 'C',
@@ -41,13 +43,24 @@ export const CHORDS = {
   },
 } as const;
 export type ChordId = keyof typeof CHORDS;
-export type Harmony = { chords: (ChordId | null)[]; bass: boolean };
+export type Harmony = {
+  chords: (ChordId | null)[];
+  bass: boolean;
+  patterns?: (BackingPattern | null)[];
+};
 export type ChordPreview = 'single' | 'chord' | 'with-bass';
 export function isChordId(value: unknown): value is ChordId {
   return typeof value === 'string' && Object.hasOwn(CHORDS, value);
 }
 export function emptyHarmony(): Harmony {
   return { chords: [null, null, null, null], bass: false };
+}
+export function setBackingPattern(harmony: Harmony, bar: number, pattern: BackingPattern | null) {
+  if (pattern) harmony.patterns ??= harmony.chords.map(() => null);
+  if (harmony.patterns) {
+    harmony.patterns[bar] = pattern;
+    if (!harmony.patterns.some(Boolean)) delete harmony.patterns;
+  }
 }
 export function backingNotes(harmony: Harmony, step: number) {
   if (!Number.isInteger(step) || step < 0 || step >= 64 || step % 8 !== 0) return null;

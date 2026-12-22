@@ -1,3 +1,6 @@
+import Studio from '../lessons/Studio';
+import type { PlaybackPart } from '../../audio/playbackLevels';
+import { planFor } from '../../content/journeys';
 import { useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft,
@@ -18,7 +21,34 @@ import {
 } from 'lucide-react';
 import type { Work } from '../../storage/database';
 import type { Transport } from '../../audio/useTransport';
-import { songDuration, songLength, arrange, roles, voices } from '../../music/song';
+import {
+  appendTheme,
+  barNotes,
+  barPosition,
+  isTheme,
+  maxSongBars,
+  numberThemes,
+  partBars,
+  partLabel,
+  partRange,
+  partStartBar,
+  songBars,
+  changeMeter,
+  songDuration,
+  songLength,
+  arrange,
+  roles,
+  voices,
+} from '../../music/song';
+import {
+  barGrid,
+  defaultMeter,
+  divisions,
+  signatures,
+  type Division,
+  type Meter,
+  type Signature,
+} from '../../music/meter';
 import type { Song, Part, Role } from '../../music/song';
 import { hasAudibleMaterial } from '../../music/arrangement';
 import { renderMidi } from '../../audio/midi';
@@ -27,10 +57,11 @@ import { download } from '../../shared/files';
 import { Modal } from '../../shared/Modal';
 import { backup } from './Collection';
 import Cover from './Cover';
-import { Melody, Backing } from './Editors';
+import MeasureEditor from './MeasureEditor';
 import Coach from './Coach';
 
 type Props = {
+  studying?: boolean;
   work: Work;
   save: (w: Work) => void;
   status: string;
@@ -47,71 +78,131 @@ export type Editor = {
   selectBar: (bar: number) => void;
   transport: Transport;
   edit: (fn: (part: Part) => void, preview?: number) => void;
-  play: (id: string, s?: Song, start?: number, end?: number, loop?: boolean) => void;
+  play: (
+    id: string,
+    s?: Song,
+    start?: number,
+    end?: number,
+    loop?: boolean,
+    solo?: PlaybackPart,
+  ) => void;
   playing: string;
-  change: (s: Song, part?: number) => void;
+  playingBar: number | null;
+  change: (s: Song, part?: number, bar?: number) => void;
   notify: Props['notify'];
 };
-const stages = ['멜로디', '리듬·반주', '곡 구성', '마무리'];
-const nextLabels = ['리듬과 반주 고르기', '곡 구성하기', '마무리하기'];
-const learn = ['motif', 'chord-progression', 'sections', 'balance'];
-const emptyHistory: { song: Song; part: number }[] = [];
-export default function Composer({ work, save, status, transport, notify }: Props) {
-  const { song, stage, part: idx, free, versions } = work;
-  const part = song.parts[idx],
-    offset = idx * 64;
+const stages = [
+  [0, '주제 만들기'],
+  [2, '곡 구성'],
+  [3, '마무리'],
+] as const;
+const emptyHistory: { song: Song; part: number; bar: number }[] = [];
+export default function Composer({ studying, work, save, status, transport, notify }: Props) {
+  const { song, stage, free, versions } = work;
+  const meter = song.meter ?? defaultMeter;
+  const barSteps = barGrid(meter).steps;
+  const namedParts = numberThemes(song.parts);
+  const themesOnly = stage < 2;
+  const themeIndexes = namedParts.flatMap((part, i) => (isTheme(part) ? [i] : []));
+  const visibleParts = namedParts.flatMap((part, i) =>
+    !themesOnly || isTheme(part) ? [{ part, i }] : [],
+  );
+  const totalBars = songBars(song);
+  const study = studying ? work.study : undefined;
   const [past, setPast] = useState(emptyHistory),
     [future, setFuture] = useState(emptyHistory);
-  const [bar, setBar] = useState(0),
-    [playId, setPlayId] = useState(''),
+  const [selectedBar, setSelectedBar] = useState(
+      partStartBar(song, work.part) +
+        Math.min(study?.bar ?? 0, partBars(song.parts[work.part] ?? song.parts[0]) - 1),
+    ),
     [loop, setLoop] = useState(false);
   const [dialog, show] = useState<'name' | 'finish' | 'history' | null>(null),
     [name, setName] = useState('');
-  const playing = transport.playing ? playId : '';
+  const [editingSection, setEditingSection] = useState(false);
+  const sectionEditor = stage === 2 && editingSection;
+  const listenScope = themesOnly ? '주제' : sectionEditor ? '구간' : null;
+  const playing = transport.playingId;
+  const songPlayback = useRef('');
+  const playingBar =
+    playing && playing === songPlayback.current && transport.step >= 0
+      ? Math.floor(transport.step / barSteps)
+      : null;
+  const requestedBar = Math.min(playingBar ?? selectedBar, totalBars - 1);
+  const requested = barPosition(song, requestedBar)!;
+  const sourceTheme = (index: number) =>
+    themeIndexes.find((i) => namedParts[i].theme === namedParts[index]?.theme) ?? themeIndexes[0];
+  const focus =
+    themesOnly && themeIndexes.length > 0 && !isTheme(namedParts[requested.idx])
+      ? barPosition(song, partStartBar(song, sourceTheme(requested.idx)))!
+      : requested;
+  const { idx, bar, start: sectionStart } = focus;
+  const visibleBar = sectionStart + bar;
+  const part = song.parts[idx];
+  const sectionSteps = barSteps * partBars(part);
+  const offset = sectionStart * barSteps;
+  useEffect(() => {
+    if (playingBar !== null && playingBar === visibleBar) setSelectedBar(playingBar);
+  }, [playingBar, visibleBar]);
+
   const play: Editor['play'] = (
     id,
     s = song,
     start = offset,
-    end = offset + 64,
+    end = offset + sectionSteps,
     repeat = false,
+    solo,
   ) => {
-    if (playing === id && id !== 'sample' && id !== 'progression') {
+    if (playing === id && id !== 'sample' && id !== 'measure-progression') {
       transport.stop();
       return;
     }
-    setPlayId(id);
-    void transport.start(s, { start, end, loop: repeat });
+    songPlayback.current =
+      s === song ||
+      id === 'sample' ||
+      id === 'measure-progression' ||
+      id.startsWith('measure-candidate-')
+        ? id
+        : '';
+    void transport.start(s, { start, end, loop: repeat, solo }, undefined, id);
   };
-  const update = (patch: Partial<Work>) => {
+  const update = (patch: Partial<Work>, nextBar = bar) => {
     transport.stop();
-    const course = work.course;
-    const final = course?.['complete-piece'];
+    const nextSong = patch.song ?? { ...song, updatedAt: Date.now() };
+    const nextPart = Math.min(patch.part ?? idx, nextSong.parts.length - 1);
+    const nextStudy = patch.study ?? work.study;
+    const barInPart = Math.min(nextBar, partBars(nextSong.parts[nextPart]) - 1);
+    setSelectedBar(partStartBar(nextSong, nextPart) + barInPart);
     save({
       ...work,
       ...patch,
-      ...(patch.song && final?.heard
-        ? { course: { ...course, 'complete-piece': { ...final, heard: false } } }
-        : {}),
-      song: patch.song ?? { ...work.song, updatedAt: Date.now() },
+      part: nextPart,
+      study: study && nextStudy ? { ...nextStudy, bar: barInPart } : nextStudy,
+      song: nextSong,
     });
   };
-  const change = (next: Song, part = idx) => {
-    setPast([...past.slice(-39), { song, part: idx }]);
+  const change = (next: Song, part = idx, nextBar = bar) => {
+    setPast([...past.slice(-39), { song, part: idx, bar }]);
     setFuture([]);
-    update({ song: { ...next, updatedAt: Date.now(), finished: false }, part });
+    update(
+      {
+        song: { ...next, parts: numberThemes(next.parts), updatedAt: Date.now(), finished: false },
+        part,
+      },
+      nextBar,
+    );
   };
   const edit: Editor['edit'] = (fn, preview) => {
     const next = structuredClone(song);
     fn(next.parts[idx]);
     change(next);
     if (preview !== undefined)
-      play('sample', next, offset + preview * 16, offset + (preview + 1) * 16);
+      play('sample', next, offset + preview * barSteps, offset + (preview + 1) * barSteps);
   };
   const undo = (redo = false) => {
     const source = redo ? future : past,
       target = source.at(-1);
     if (!target) return;
-    const snapshot = { song, part: idx };
+    const snapshot = { song, part: idx, bar };
     if (redo) {
       setPast([...past, snapshot]);
       setFuture(future.slice(0, -1));
@@ -119,16 +210,36 @@ export default function Composer({ work, save, status, transport, notify }: Prop
       setPast(past.slice(0, -1));
       setFuture([...future, snapshot]);
     }
-    update({ ...target, song: { ...target.song, updatedAt: Date.now() } });
+    update({ part: target.part, song: { ...target.song, updatedAt: Date.now() } }, target.bar);
   };
-  const selectBar = (n: number) => {
-    transport.stop();
-    setBar(n);
+  const selectMeasure = (absoluteBar: number) => {
+    const position = barPosition(song, absoluteBar);
+    if (!position || (listenScope && position.idx !== idx)) return;
+    if (study || position.idx !== idx) update({ part: position.idx }, position.bar);
+    else {
+      transport.stop();
+      setSelectedBar(absoluteBar);
+    }
+  };
+  const selectBar = (n: number) => selectMeasure(sectionStart + n);
+  const editMeasure = (absoluteBar: number) => {
+    const position = barPosition(song, absoluteBar);
+    if (!position) return;
+    const derived = !isTheme(namedParts[position.idx]);
+    setEditingSection(derived);
+    update({ stage: derived ? 2 : 0, part: position.idx }, position.bar);
   };
   const move = (n: number) => {
-    update({ stage: n });
-    setBar(0);
-    window.scrollTo(0, 0);
+    if (n === 2 && sectionEditor) {
+      transport.stop();
+      setEditingSection(false);
+      return;
+    }
+    if (n === stage || (n === 0 && stage === 1)) return;
+    setEditingSection(false);
+    const target = n === 0 ? (sourceTheme(idx) ?? idx) : idx;
+    update({ stage: n, part: target }, target === idx ? bar : 0);
+    if (!study) window.scrollTo(0, 0);
   };
   const open = (kind: NonNullable<typeof dialog>) => {
     transport.stop();
@@ -141,13 +252,14 @@ export default function Composer({ work, save, status, transport, notify }: Prop
     idx,
     bar,
     selectBar,
-    free,
+    free: study ? true : free,
     offset,
     transport,
     edit,
     change,
     play,
     playing,
+    playingBar,
     notify,
   };
   const finish = () => {
@@ -167,14 +279,33 @@ export default function Composer({ work, save, status, transport, notify }: Prop
     };
     update({
       song: next,
+      ...(dialog === 'finish' && work.study
+        ? { study: { ...work.study, completedAt: work.study.completedAt ?? Date.now() } }
+        : {}),
       versions: dialog === 'finish' ? [next, ...versions].slice(0, 10) : versions,
     });
     show(null);
     if (dialog === 'finish') notify('완성한 곡과 이 버전을 내 음악에 담았어요.');
   };
   const full = () => play('all', song, 0, songLength(song), loop);
-  const keyRef = useRef(full);
-  keyRef.current = full;
+  const listenWorkspace = () => {
+    if (transport.playing) {
+      transport.stop();
+    } else if (!listenScope) {
+      if (song.parts.some(hasAudibleMaterial)) full();
+      else notify('편집기에서 소리를 하나 놓고 다시 들어보세요.');
+    } else if ((!themesOnly || themeIndexes.length > 0) && hasAudibleMaterial(part)) {
+      play('section', song, offset, offset + sectionSteps, loop);
+    } else {
+      notify(
+        themesOnly
+          ? '주제에 소리를 하나 놓고 다시 들어보세요.'
+          : '구간에 소리를 하나 놓고 다시 들어보세요.',
+      );
+    }
+  };
+  const keyRef = useRef(listenWorkspace);
+  keyRef.current = listenWorkspace;
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (
@@ -192,11 +323,122 @@ export default function Composer({ work, save, status, transport, notify }: Prop
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [transport.playing, transport.stop, dialog]);
+  const tabs = (
+    <div className="mc-stages" role="group" aria-label={study ? '편집기' : '작곡 단계'}>
+      {stages.map(([target, label], i) => (
+        <button
+          key={label}
+          aria-pressed={target === 0 ? stage < 2 : stage === target}
+          onClick={() => move(target)}
+        >
+          {!study && !free && <span aria-hidden="true">{i + 1}</span>}
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  const topic = study && planFor(study.course).steps[study.step].topic;
+  const tools = (
+    <>
+      <MeterSettings
+        key={meter.signature + meter.division}
+        meter={meter}
+        apply={(nextMeter) => {
+          const next = changeMeter(song, nextMeter);
+          if (next) change(next);
+          else
+            notify(
+              '한 마디에 소리가 너무 많아요. 칸 수를 늘리거나 음을 덜어낸 뒤 다시 바꿔 보세요.',
+            );
+        }}
+      />
+      {!study && song.parts.length > 1 && stage === 3 && (
+        <div className="mc-chips part-switch" aria-label="편집 구간">
+          {namedParts.map((p, i) => (
+            <button key={i} aria-pressed={idx === i} onClick={() => update({ part: i }, 0)}>
+              {i + 1} · {partLabel(p)}
+            </button>
+          ))}
+        </div>
+      )}
+      {themesOnly ? (
+        <>
+          <div className="mc-theme-picker">
+            <div className="mc-chips" role="group" aria-label="편집할 주제">
+              {visibleParts.map(({ part: item, i }) => (
+                <button key={i} aria-pressed={idx === i} onClick={() => update({ part: i }, 0)}>
+                  {partLabel(item)} · {partRange(song, i)}
+                </button>
+              ))}
+            </div>
+            <button
+              className="mc-btn"
+              disabled={totalBars >= maxSongBars}
+              onClick={() => {
+                const next = appendTheme(song, idx);
+                if (!next) return;
+                change(next, next.parts.length - 1, 0);
+                notify(partLabel(next.parts.at(-1)!) + '를 한 마디로 시작해요.');
+              }}
+            >
+              <Plus size={15} />새 주제
+            </button>
+          </div>
+          {themeIndexes.length > 0 ? (
+            <MeasureEditor
+              key={topic ?? 'free'}
+              editor={editor}
+              initial={
+                stage === 0 ? '멜로디' : topic === 'chord' || topic === 'bass' ? '화음' : '리듬'
+              }
+              selectMeasure={selectMeasure}
+              guided={!!study}
+              genre={!study}
+            />
+          ) : (
+            <p>‘새 주제’로 가락을 시작할 자리를 만드세요.</p>
+          )}
+        </>
+      ) : sectionEditor ? (
+        <>
+          <div className="mc-line">
+            <button className="mc-link" onClick={() => move(2)}>
+              <ArrowLeft size={15} />곡 구성으로 돌아가기
+            </button>
+            <b>
+              {partLabel(namedParts[idx])} · {partRange(song, idx)}
+            </b>
+          </div>
+          <MeasureEditor
+            editor={editor}
+            initial={topic === 'space' ? '리듬' : '멜로디'}
+            selectMeasure={selectMeasure}
+            guided={!!study}
+          />
+        </>
+      ) : stage === 2 ? (
+        <Structure
+          {...editor}
+          select={(i) => update({ part: i })}
+          openSection={() => {
+            transport.stop();
+            setEditingSection(true);
+          }}
+        />
+      ) : (
+        <Finish {...editor} history={() => open('history')} />
+      )}
+    </>
+  );
   return (
     <>
       <div className="mc-head">
         <div className="mc-line">
-          <a href="#make" aria-label="시작 화면" className="mc-icon">
+          <a
+            href={study ? '#lessons' : '#make'}
+            aria-label={study ? '배우기로 돌아가기' : '시작 화면'}
+            className="mc-icon"
+          >
             <ArrowLeft size={19} />
           </a>
           <button className="mc-title" onClick={() => open('name')}>
@@ -228,152 +470,140 @@ export default function Composer({ work, save, status, transport, notify }: Prop
             <Save size={15} />
             버전 보관
           </button>
-          <button className="mc-mode" onClick={() => update({ free: !free })}>
-            {free ? '가이드 켜기' : '자유 편집'}
-          </button>
-        </div>
-      </div>
-      <div className="mc-stages" role="group" aria-label="작곡 단계">
-        {stages.map((s, i) => (
-          <button key={s} aria-pressed={stage === i} onClick={() => move(i)}>
-            {!free && <span aria-hidden="true">{i + 1}</span>}
-            {s}
-          </button>
-        ))}
-      </div>
-      <div className="mc-layout">
-        <div className="mc-panel">
-          {song.parts.length > 1 && stage !== 2 && (
-            <div className="mc-chips part-switch" aria-label="편집 구간">
-              {song.parts.map((p, i) => (
-                <button
-                  key={i}
-                  aria-pressed={idx === i}
-                  onClick={() => {
-                    update({ part: i });
-                    setBar(0);
-                  }}
-                >
-                  {i + 1} · {p.role}
-                </button>
-              ))}
-            </div>
-          )}
-          {stage === 0 ? (
-            <Melody key={idx} {...editor} />
-          ) : stage === 1 ? (
-            <Backing key={idx} {...editor} />
-          ) : stage === 2 ? (
-            <Structure {...editor} select={(i) => update({ part: i })} go={move} />
+          {study ? (
+            <a className="mc-mode" href={'#edit/' + song.id}>
+              자유 편집
+            </a>
           ) : (
-            <Finish {...editor} history={() => open('history')} />
+            <button className="mc-mode" onClick={() => update({ free: !free })}>
+              {free ? '가이드 켜기' : '자유 편집'}
+            </button>
           )}
-          <div className="mc-bottom">
-            <div className="mc-line">
-              <button
-                className="mc-listen"
-                onClick={() => (transport.playing ? transport.stop() : full())}
-              >
-                {playing ? (
-                  <Square size={16} fill="currentColor" />
-                ) : (
-                  <Play size={16} fill="currentColor" />
-                )}
-                {playing ? '멈추기' : '내 곡 듣기'}
-              </button>
-              <button
-                className="mc-icon"
-                aria-label="전체 곡 반복"
-                aria-pressed={loop}
-                onClick={() => {
-                  transport.stop();
-                  setLoop(!loop);
-                }}
-              >
-                <Repeat2 size={19} />
-              </button>
-            </div>
-            <small>
-              {song.parts.length * 4}마디 · {songDuration(song)}
-            </small>
-            {stage < 3 ? (
-              <button className="mc-primary" onClick={() => move(stage + 1)}>
-                {nextLabels[stage]}
-                <ArrowRight size={17} />
-              </button>
-            ) : song.finished ? (
-              <a href="#library" className="mc-primary">
-                내 음악 보기 <ArrowRight size={17} />
-              </a>
-            ) : (
-              <button className="mc-primary" onClick={finish}>
-                <Check size={17} />곡 완성하기
-              </button>
-            )}
-          </div>
         </div>
-        <aside className="mc-aside">
-          <div className="mc-timeline">
-            <div className="mc-line">
-              <h3>내 곡의 흐름</h3>
-              <button onClick={() => move(2)}>구성 편집</button>
+      </div>
+      {study ? (
+        <Studio
+          study={study}
+          editor={editor}
+          stage={stage}
+          tabs={tabs}
+          finish={finish}
+          themesOnly={themesOnly}
+          listenScope={listenScope}
+          listenWorkspace={listenWorkspace}
+          editMeasure={editMeasure}
+          saveStudy={(next, part = idx, stage = work.stage, keepPlaying = false) => {
+            if (keepPlaying) save({ ...work, study: next, stage, part });
+            else {
+              if (stage !== 2 || next.step !== study.step) setEditingSection(false);
+              update({ study: next, part, stage }, next.bar);
+            }
+          }}
+        >
+          {tools}
+        </Studio>
+      ) : (
+        <>
+          {tabs}
+          <div className="mc-layout">
+            <div className="mc-panel">
+              {tools}
+              <div className="mc-bottom">
+                <div className="mc-line">
+                  <button className="mc-listen" onClick={listenWorkspace}>
+                    {playing ? (
+                      <Square size={16} fill="currentColor" />
+                    ) : (
+                      <Play size={16} fill="currentColor" />
+                    )}
+                    {playing ? '멈추기' : listenScope ? listenScope + ' 듣기' : '내 곡 듣기'}
+                  </button>
+                  <button
+                    className="mc-icon"
+                    aria-label={listenScope ? listenScope + ' 반복' : '전체 곡 반복'}
+                    aria-pressed={loop}
+                    onClick={() => {
+                      transport.stop();
+                      setLoop(!loop);
+                    }}
+                  >
+                    <Repeat2 size={19} />
+                  </button>
+                </div>
+                <small>
+                  {listenScope
+                    ? themesOnly && themeIndexes.length === 0
+                      ? '주제 없음'
+                      : partBars(part) + '마디'
+                    : totalBars + '마디 · ' + songDuration(song)}
+                </small>
+                {stage < 3 ? (
+                  <button className="mc-primary" onClick={() => move(stage < 2 ? 2 : 3)}>
+                    {stage < 2 ? '곡 구성하기' : '마무리하기'}
+                    <ArrowRight size={17} />
+                  </button>
+                ) : song.finished ? (
+                  <a href="#library" className="mc-primary">
+                    내 음악 보기 <ArrowRight size={17} />
+                  </a>
+                ) : (
+                  <button className="mc-primary" onClick={finish}>
+                    <Check size={17} />곡 완성하기
+                  </button>
+                )}
+              </div>
             </div>
-            {song.parts.map((p, i) => (
-              <button
-                key={i}
-                className="mc-flow"
-                aria-label={i + 1 + '구간 ' + p.role + ' 편집'}
-                aria-pressed={i === idx}
-                onClick={() => {
-                  update({ part: i, stage: stage > 1 ? 0 : stage });
-                  setBar(0);
-                }}
-              >
-                <span>
-                  {i + 1} · {p.role}
-                </span>
-                <div>
-                  {[0, 1, 2, 3].map((j) => (
-                    <div
-                      className={Math.floor(transport.step / 16) === i * 4 + j ? 'sounding' : ''}
-                      key={j}
-                    >
-                      {p.melody.slice(j * 16, j * 16 + 16).map(
-                        (n, k) =>
-                          n !== null && (
+            <aside className="mc-aside">
+              <div className="mc-timeline">
+                <div className="mc-line">
+                  <h3>{themesOnly ? '주제 목록' : '내 곡의 흐름'}</h3>
+                  <button onClick={() => move(2)}>구성 편집</button>
+                </div>
+                {visibleParts.map(({ part: p, i }) => (
+                  <button
+                    key={i}
+                    className="mc-flow"
+                    aria-label={partLabel(p) + ' · ' + partRange(song, i) + ' 편집'}
+                    aria-pressed={i === idx}
+                    onClick={() => update({ part: i }, 0)}
+                  >
+                    <span>
+                      {partLabel(p)} · {partRange(song, i)}
+                    </span>
+                    <div>
+                      {Array.from({ length: partBars(p) }, (_, j) => (
+                        <div
+                          className={playingBar === partStartBar(song, i) + j ? 'sounding' : ''}
+                          key={j}
+                        >
+                          {barNotes(p, j).map(({ i, midi, from, to }) => (
                             <i
-                              key={k}
+                              key={i}
                               style={{
-                                left: k * 6.25 + '%',
-                                bottom: 4 + (n - 60) * 1.9,
-                                width: Math.min(100 - k * 6.25, p.lengths[j * 16 + k] * 5.2) + '%',
+                                left: (from / barSteps) * 100 + '%',
+                                bottom: 4 + (midi - 60) * 1.9,
+                                width: `calc(${((to - from) / barSteps) * 100}% - 1px)`,
                               }}
                             />
-                          ),
-                      )}
+                          ))}
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </button>
-            ))}
+                  </button>
+                ))}
+              </div>
+              {stage >= 2 && !sectionEditor && <Coach key={idx + '-' + stage} {...editor} />}
+              <a className="mc-lesson" href={work.study ? '#lessons/' + song.id : '#lessons'}>
+                <BookOpen size={16} />
+                {work.study
+                  ? planFor(work.study.course).title + ' 수업으로 돌아가기'
+                  : '세 곡으로 배우는 작곡'}
+                <ArrowRight size={15} />
+              </a>
+            </aside>
           </div>
-          <Coach key={idx + '-' + stage} {...editor} />
-          {!free && (
-            <a className="mc-lesson" href={'#lessons/' + learn[stage]}>
-              <BookOpen size={16} />
-              {
-                [
-                  '멜로디를 반복하는 이유',
-                  '반주가 바뀌면 어떻게 들릴까?',
-                  '반복과 변화로 곡 만들기',
-                  '소리의 균형 잡기',
-                ][stage]
-              }
-              <ArrowRight size={15} />
-            </a>
-          )}
-        </aside>
-      </div>
+        </>
+      )}
       {dialog === 'history' ? (
         <Modal
           title="버전 보관함"
@@ -402,7 +632,7 @@ export default function Composer({ work, save, status, transport, notify }: Prop
           {versions.map((v, i) => (
             <div key={i} className="mc-version">
               <span>
-                {v.name} · {v.parts.length * 4}마디
+                {v.name} · {songBars(v)}마디
                 <small>{new Date(v.updatedAt).toLocaleString('ko-KR')}</small>
               </span>
               <button onClick={() => play('v' + i, v, 0, songLength(v))}>
@@ -410,9 +640,8 @@ export default function Composer({ work, save, status, transport, notify }: Prop
               </button>
               <button
                 onClick={() => {
-                  change(v, 0);
+                  change(v, 0, 0);
                   show(null);
-                  setBar(0);
                 }}
               >
                 불러오기
@@ -455,6 +684,65 @@ export default function Composer({ work, save, status, transport, notify }: Prop
     </>
   );
 }
+function MeterSettings({ meter, apply }: { meter: Meter; apply: (meter: Meter) => void }) {
+  const [draft, setDraft] = useState(meter);
+  const grid = barGrid(draft);
+  const changed = draft.signature !== meter.signature || draft.division !== meter.division;
+  return (
+    <details className="mc-details mc-meter-settings">
+      <summary>
+        박자 {meter.signature} · 마디당 {barGrid(meter).steps}칸
+      </summary>
+      <div className="mc-line">
+        <label>
+          박자{' '}
+          <select
+            value={draft.signature}
+            onChange={(e) => {
+              const signature = e.target.value as Signature;
+              const division =
+                signatures[signature].denominator === grid.denominator
+                  ? draft.division
+                  : signatures[signature].denominator === 4
+                    ? 4
+                    : 1;
+              setDraft({ signature, division });
+            }}
+          >
+            {Object.keys(signatures).map((signature) => (
+              <option key={signature}>{signature}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {grid.denominator}분음표를 나누는 칸 수{' '}
+          <select
+            value={draft.division}
+            onChange={(e) => {
+              setDraft({ ...draft, division: Number(e.target.value) as Division });
+            }}
+          >
+            {divisions.map((division) => (
+              <option key={division} value={division}>
+                {division}칸
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="mc-btn" disabled={!changed} onClick={() => apply(draft)}>
+          곡에 적용
+        </button>
+      </div>
+      <small>
+        한 마디 {grid.steps}칸 · 박마다 {grid.beats.join(' + ')}칸
+      </small>
+      <p>
+        곡 전체에 적용돼요. 칸 수가 달라지면 기존 음을 새 칸에 맞춰 옮겨요. BPM은 4분음표
+        기준이에요.
+      </p>
+    </details>
+  );
+}
 function Structure({
   song,
   part,
@@ -462,38 +750,37 @@ function Structure({
   change,
   free,
   select,
-  go,
+  openSection,
   play,
   playing,
   edit,
-}: Editor & { select: (i: number) => void; go: (i: number) => void }) {
+}: Editor & { select: (i: number) => void; openSection: () => void }) {
+  const sections = numberThemes(song.parts);
+  const canAdd = songBars(song) + partBars(part) <= maxSongBars;
   const add = (role?: Role) => {
-    const next = structuredClone(song),
-      at = role === '도입' ? 0 : role === '마무리' ? song.parts.length : idx + 1;
-    next.parts.splice(at, 0, role ? arrange(part, role) : structuredClone(part));
-    change(next, at);
+    if (!canAdd) return;
+    const at = role === '도입' ? 0 : role === '마무리' ? sections.length : idx + 1;
+    const source = sections[idx];
+    const added = role
+      ? arrange(source, role)
+      : { ...structuredClone(source), repeat: true as const };
+    change({ ...song, parts: [...sections.slice(0, at), added, ...sections.slice(at)] }, at, 0);
   };
   const shift = (delta: number) => {
-    const next = structuredClone(song);
-    next.parts.splice(idx, 1);
-    next.parts.splice(idx + delta, 0, part);
-    change(next, idx + delta);
+    const next = [...sections];
+    const [moved] = next.splice(idx, 1);
+    next.splice(idx + delta, 0, moved);
+    change({ ...song, parts: next }, idx + delta);
   };
   return (
     <>
-      <h2>곡에 흐름을 만들어 볼까요?</h2>
-      {!free && (
-        <p>
-          구간을 고른 뒤 새로운 네 마디를 붙여보세요. 도입은 맨 앞에, 마무리는 맨 끝에 들어가요.
-        </p>
-      )}
+      <h2>주제를 배치해 곡의 흐름을 만들어요</h2>
+      {!free && <p>주제나 구간을 골라 순서를 바꾸거나 도입·응답·후렴을 더할 수 있어요.</p>}
       <div className="mc-parts">
-        {song.parts.map((p, i) => (
+        {sections.map((p, i) => (
           <button key={i} aria-pressed={i === idx} onClick={() => select(i)}>
-            <small>
-              {i * 4 + 1}–{i * 4 + 4}마디
-            </small>
-            <b>{p.role}</b>
+            <small>{partRange(song, i)}</small>
+            <b>{partLabel(p)}</b>
           </button>
         ))}
       </div>
@@ -502,7 +789,12 @@ function Structure({
           구간 이름{' '}
           <select
             value={part.role}
-            onChange={(e) => edit((p) => (p.role = e.target.value as Role))}
+            onChange={(e) =>
+              edit((p) => {
+                p.role = e.target.value as Role;
+                delete p.repeat;
+              })
+            }
           >
             {roles.map((r) => (
               <option key={r}>{r}</option>
@@ -512,7 +804,7 @@ function Structure({
         <button className="mc-btn" onClick={() => play('section')}>
           {playing === 'section' ? '정지' : '구간 듣기'}
         </button>
-        <button className="mc-btn" onClick={() => go(0)}>
+        <button className="mc-btn" onClick={openSection}>
           음 바꾸기
         </button>
       </div>
@@ -526,13 +818,14 @@ function Structure({
         <button
           disabled={song.parts.length === 1}
           onClick={() =>
-            change({ ...song, parts: song.parts.filter((_, i) => i !== idx) }, Math.max(0, idx - 1))
+            change({ ...song, parts: sections.filter((_, i) => i !== idx) }, Math.max(0, idx - 1))
           }
         >
           구간 빼기
         </button>
       </div>
-      <h3>{song.parts.length === 8 ? '32마디까지 채웠어요' : '선택한 구간을 바탕으로 더하기'}</h3>
+      <h3>{partLabel(sections[idx])}를 바탕으로 더하기</h3>
+      {!canAdd && <p>구간을 더하면 곡 전체가 {maxSongBars}마디를 넘어가요.</p>}
       <div className="mc-actions">
         {(
           [
@@ -543,7 +836,7 @@ function Structure({
             [undefined, '그대로 복사'],
           ] as const
         ).map(([r, label]) => (
-          <button key={label} disabled={song.parts.length === 8} onClick={() => add(r)}>
+          <button key={label} disabled={!canAdd} onClick={() => add(r)}>
             <Plus size={16} />
             <b>{r ?? '반복'}</b>
             <small>{label}</small>
@@ -561,12 +854,13 @@ function Finish({
   edit,
   history,
   notify,
+  transport,
 }: Editor & { history: () => void }) {
   const [busy, setBusy] = useState(false);
   const wav = async () => {
     setBusy(true);
     try {
-      download(await renderWav(song), song.name + '.wav');
+      download(await renderWav(song, false, transport.levels), song.name + '.wav');
     } catch {
       notify('WAV를 만들지 못했어요. 브라우저 메모리를 확인해 주세요.');
     } finally {

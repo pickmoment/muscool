@@ -65,6 +65,9 @@ class MockContext {
       disconnect: vi.fn(),
     };
   }
+  createWaveShaper() {
+    return { curve: null, connect: vi.fn() };
+  }
   createOscillator() {
     const osc = {
       type: 'sine',

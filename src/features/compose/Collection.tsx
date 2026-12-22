@@ -12,7 +12,7 @@ import {
   Music2,
 } from 'lucide-react';
 import type { Work } from '../../storage/database';
-import { moods, newSong, parseSong, songDuration, songLength } from '../../music/song';
+import { moods, newSong, parseSong, songBars, songDuration, songLength } from '../../music/song';
 import type { Song } from '../../music/song';
 import type { Transport } from '../../audio/useTransport';
 import { Modal } from '../../shared/Modal';
@@ -88,7 +88,7 @@ export function Start({ transport, create, active }: Props & { active?: Work }) 
         <button className="mc-primary" onClick={() => create(newSong(choice))}>
           이 분위기로 만들기 <ArrowRight size={19} />
         </button>
-        <button className="mc-link" onClick={() => create(newSong(-1), true)}>
+        <button className="mc-link" onClick={() => create(newSong(-1, 1), true)}>
           <Plus size={16} />빈 곡으로 자유 작곡
         </button>
       </div>
@@ -179,7 +179,7 @@ export function Collection({
                     <a href={'#edit/' + s.id}>
                       <b>{s.name}</b>
                       <small>
-                        {s.parts.length * 4}마디 · {songDuration(s)} ·{' '}
+                        {songBars(s)}마디 · {songDuration(s)} ·{' '}
                         {new Date(s.updatedAt).toLocaleDateString('ko-KR')}{' '}
                         {versions.length > 0 && ' · 보관한 버전 ' + versions.length + '개'}
                       </small>

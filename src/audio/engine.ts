@@ -1,25 +1,86 @@
-import { sounds, scoreLength } from './score';
+import { sounds, scoreLength, stepSeconds } from './score';
 import type { Score } from './score';
 import { CHORDS } from '../music/chords';
 import type { ChordId, ChordPreview } from '../music/chords';
 import type { DrumId, Instrument } from '../music/model';
+import {
+  defaultPlaybackLevels,
+  playbackParts,
+  type PlaybackLevels,
+  type PlaybackPart,
+} from './playbackLevels';
 
-export type PlaybackRange = { start: number; end: number; loop?: boolean; arrangement?: boolean };
+const playbackVolume = 0.8;
+const accompanimentGain = 2.7;
+const bassGain = 1.35;
+const defaultKickGain = 4;
+const maxKickLevel = 1.8;
+export const isolatedKickGain = 4.7;
+
+export type PlaybackRange = {
+  start: number;
+  end: number;
+  loop?: boolean;
+  arrangement?: boolean;
+  kickGain?: number;
+  solo?: PlaybackPart;
+};
 
 type Context = AudioContext | OfflineAudioContext;
+const peakKnee = 0.96;
+const peakCurve = Float32Array.from({ length: 4097 }, (_, index) => {
+  const sample = index / 2048 - 1;
+  const magnitude = Math.abs(sample);
+  if (magnitude <= peakKnee) return sample;
+  const excess = magnitude - peakKnee;
+  return Math.sign(sample) * (magnitude - excess ** 2 / (2 * (1 - peakKnee)));
+});
+const playbackOutputs = new WeakMap<Context, WaveShaperNode>();
+
+export function playbackOutput(context: Context) {
+  let output = playbackOutputs.get(context);
+  if (!output) {
+    output = context.createWaveShaper();
+    output.curve = peakCurve;
+    output.connect(context.destination);
+    playbackOutputs.set(context, output);
+  }
+  return output;
+}
+
+export function connectGain(context: Context, destination: AudioNode, volume: number) {
+  const gain = context.createGain();
+  gain.gain.value = volume;
+  gain.connect(destination);
+  return gain;
+}
+
+export function createVoiceGain(
+  context: Context,
+  destination: AudioNode,
+  time: number,
+  peak: number,
+  attack: number,
+) {
+  // Source start and automation can round to different samples. Silence the
+  // default gain of 1 so a noise burst cannot leak through before the ramp.
+  const gain = connectGain(context, destination, 0);
+  gain.gain.setValueAtTime(0, time);
+  gain.gain.linearRampToValueAtTime(peak, time + attack);
+  return gain;
+}
+
 function envelope(
   context: Context,
   destination: AudioNode,
   time: number,
   volume: number,
   duration: number,
+  attack = 0.006,
 ) {
-  const gain = context.createGain();
-  gain.gain.setValueAtTime(0, time);
-  gain.gain.linearRampToValueAtTime(Math.max(0.0001, volume), time + 0.006);
+  const gain = createVoiceGain(context, destination, time, Math.max(0.0001, volume), attack);
   gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-  gain.gain.setValueAtTime(0, time + duration + 0.01);
-  gain.connect(destination);
+  gain.gain.linearRampToValueAtTime(0, time + duration + 0.01);
   return gain;
 }
 const noises = new WeakMap<Context, AudioBuffer>();
@@ -37,13 +98,23 @@ function noise(context: Context) {
   }
   return buffer;
 }
-export function drum(context: Context, out: AudioNode, id: DrumId, time: number, volume: number) {
+export function drum(
+  context: Context,
+  out: AudioNode,
+  id: DrumId,
+  time: number,
+  volume: number,
+  kickGain = defaultKickGain,
+) {
   if (volume <= 0) return;
   if (id === 'kick') {
+    const kick = connectGain(context, out, Math.min(kickGain, maxKickLevel / volume));
     const osc = context.createOscillator();
-    osc.frequency.setValueAtTime(145, time);
+    // The first render block can otherwise start at the oscillator default (440 Hz).
+    osc.frequency.value = 145;
+    osc.frequency.setValueAtTime(osc.frequency.value, time);
     osc.frequency.exponentialRampToValueAtTime(45, time + 0.13);
-    osc.connect(envelope(context, out, time, volume * 0.65, 0.22));
+    osc.connect(envelope(context, kick, time, volume * 0.65, 0.22));
     osc.start(time);
     osc.stop(time + 0.25);
   } else {
@@ -80,73 +151,188 @@ export function note(
   midi: number,
   time: number,
   volume: number,
-  instrument: Instrument,
+  instrument: Instrument | 'bass' | 'chords',
   duration = 0.35,
 ) {
   if (volume <= 0) return;
+  const bass = instrument === 'bass';
+  const chords = instrument === 'chords';
+  const plucked = instrument === 'pluck';
   const osc = context.createOscillator();
-  osc.type = instrument === 'pluck' ? 'triangle' : 'sine';
+  osc.type = plucked ? 'triangle' : 'sine';
   osc.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-  const release = Math.max(0.08, duration);
-  const gain = context.createGain();
-  const peak = volume * (instrument === 'pluck' ? 0.24 : 0.29);
-  gain.gain.setValueAtTime(0, time);
-  gain.gain.linearRampToValueAtTime(peak, time + 0.009);
+  const release = Math.max(0.015, bass ? Math.min(duration, 0.42) : duration);
+  const attack = Math.min(bass ? 0.014 : chords ? 0.045 : 0.009, release * 0.6);
+  const tail = Math.min(0.045, release * 0.55);
+  const peak = volume * (bass ? 0.25 : plucked ? 0.24 : 0.29);
+  const decayLevel = bass ? 0.065 : plucked ? 0.035 : 0.18;
+  const gain = createVoiceGain(context, out, time, peak, attack);
   gain.gain.exponentialRampToValueAtTime(
-    Math.max(0.0001, peak * (instrument === 'pluck' ? 0.035 : 0.18)),
+    Math.max(0.0001, peak * decayLevel),
     time + release * 0.77,
   );
-  gain.gain.exponentialRampToValueAtTime(0.0001, time + release + 0.045);
-  gain.connect(out);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + release + tail);
+  gain.gain.linearRampToValueAtTime(0, time + release + tail + 0.01);
   osc.connect(gain);
   osc.start(time);
-  osc.stop(time + release + 0.06);
-  if (instrument !== 'pluck') {
-    const overtone = context.createOscillator();
-    overtone.frequency.value = osc.frequency.value * (instrument === 'bell' ? 3.01 : 2);
-    overtone.connect(
-      envelope(
-        context,
-        out,
-        time,
-        volume * (instrument === 'bell' ? 0.1 : 0.038),
-        Math.min(0.42, release),
-      ),
-    );
-    overtone.start(time);
-    overtone.stop(time + Math.min(0.42, release) + 0.03);
+  osc.stop(time + release + tail + 0.015);
+  if (!plucked) {
+    const bell = instrument === 'bell';
+    const harmonics = bass
+      ? [
+          { multiple: 2, strength: 0.16, decay: 0.32 },
+          { multiple: 3, strength: 0.085, decay: 0.18 },
+        ]
+      : [{ multiple: bell ? 3.01 : 2, strength: bell ? 0.1 : 0.038, decay: 0.42 }];
+    for (const { multiple, strength, decay } of harmonics) {
+      const overtone = context.createOscillator();
+      overtone.frequency.value = osc.frequency.value * multiple;
+      const overtoneRelease = Math.min(decay, release);
+      overtone.connect(
+        envelope(
+          context,
+          out,
+          time,
+          volume * strength,
+          overtoneRelease,
+          Math.min(bass ? 0.014 : chords ? 0.04 : 0.006, overtoneRelease * 0.6),
+        ),
+      );
+      overtone.start(time);
+      overtone.stop(time + overtoneRelease + 0.03);
+    }
   }
 }
+function limiterThreshold(levels: PlaybackLevels) {
+  return -1 - 4.5 * (Math.max(1, ...Object.values(levels)) - 1);
+}
+
+function createOutput(context: Context, levels: PlaybackLevels, volume = playbackVolume) {
+  const output = connectGain(context, playbackOutput(context), 1);
+  const limiter = context.createDynamicsCompressor();
+  limiter.threshold.value = limiterThreshold(levels);
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0;
+  limiter.release.value = 0.08;
+  limiter.connect(output);
+  return { input: connectGain(context, limiter, volume), output, limiter };
+}
+
+function chordOutput(context: Context, destination: AudioNode) {
+  const filter = context.createBiquadFilter();
+  filter.type = 'lowshelf';
+  filter.frequency.value = 170;
+  filter.gain.value = -3;
+  filter.connect(destination);
+  return filter;
+}
+
+function createMix(
+  context: Context,
+  master: GainNode,
+  levels: PlaybackLevels,
+  { kickGain = defaultKickGain, solo }: Pick<PlaybackRange, 'kickGain' | 'solo'> = {},
+) {
+  const backing = connectGain(context, master, 1);
+  const accompaniment = connectGain(context, master, accompanimentGain);
+  const bass = connectGain(context, accompaniment, bassGain);
+  const parts = {
+    kick: connectGain(context, master, levels.kick),
+    snare: connectGain(context, backing, levels.snare),
+    hat: connectGain(context, backing, levels.hat),
+    melody: connectGain(context, backing, levels.melody),
+    chords: connectGain(context, chordOutput(context, accompaniment), levels.chords),
+    bass: connectGain(context, bass, levels.bass),
+  };
+  return { backing, accompaniment, parts, levels, kickGain, solo };
+}
+
+function duck(
+  level: AudioParam,
+  time: number,
+  normal: number,
+  lowered: number,
+  hold: number,
+  recovery: number,
+) {
+  level.setValueAtTime(normal, time);
+  level.linearRampToValueAtTime(lowered, time + 0.004);
+  level.setValueAtTime(lowered, time + hold);
+  level.linearRampToValueAtTime(normal, time + recovery);
+}
+
 function scheduleStep(
   context: Context,
-  out: AudioNode,
+  { backing, accompaniment, parts, levels, kickGain, solo }: ReturnType<typeof createMix>,
   project: Score,
   step: number,
   time: number,
   arranged = false,
 ) {
   for (const sound of sounds(project, step, arranged)) {
-    if (sound.drum) drum(context, out, sound.drum, time, sound.volume);
+    const part =
+      sound.drum ?? (sound.channel === 1 ? 'chords' : sound.channel === 2 ? 'bass' : 'melody');
+    if (solo && solo !== part) continue;
+    if (sound.drum === 'kick') {
+      if (levels.kick === 0) continue;
+      // Give the kick's peak room in the mix without compressing the hit.
+      const requestedGain = kickGain * levels.kick;
+      const kickLevel = Math.min(maxKickLevel, sound.volume * requestedGain);
+      duck(backing.gain, time, 1, Math.max(0.1, 1 - kickLevel * 0.45), 0.024, 0.065);
+      const accompanimentLevel = accompanimentGain * Math.max(0.06, 1 - kickLevel * 0.53);
+      duck(accompaniment.gain, time, accompanimentGain, accompanimentLevel, 0.012, 0.048);
+      const gain = kickLevel / (sound.volume * levels.kick);
+      drum(context, parts.kick, sound.drum, time, sound.volume, gain);
+    } else if (sound.drum) drum(context, parts[part], sound.drum, time, sound.volume);
     else
       note(
         context,
-        out,
+        parts[part],
         sound.midi,
         time,
         sound.volume,
-        sound.instrument,
-        (sound.duration * 15) / project.bpm,
+        part === 'bass' || part === 'chords' ? part : sound.instrument,
+        sound.duration * stepSeconds(project),
       );
   }
 }
+
+function holdGain(gain: AudioParam, time: number) {
+  if (typeof gain.cancelAndHoldAtTime === 'function') gain.cancelAndHoldAtTime(time);
+  else {
+    const value = gain.value;
+    gain.cancelScheduledValues(time);
+    gain.setValueAtTime(value, time);
+  }
+}
+
+function fadeOutput(context: AudioContext, out: GainNode, fade = 0.03) {
+  const time = context.currentTime;
+  holdGain(out.gain, time);
+  out.gain.linearRampToValueAtTime(0, time + fade);
+  setTimeout(() => out.disconnect(), 80);
+}
+
 export class AudioEngine {
   private context?: AudioContext;
   private output?: GainNode;
+  private mix?: ReturnType<typeof createMix> & { limiter: DynamicsCompressorNode };
+  private levels = defaultPlaybackLevels;
   private previewOutput?: GainNode;
   private timer?: ReturnType<typeof setInterval>;
   private frame?: number;
   private queue: { step: number; time: number }[] = [];
   private generation = 0;
+  setPlaybackLevels(levels: PlaybackLevels) {
+    this.levels = levels;
+    if (!this.mix || !this.context) return;
+    const time = this.context.currentTime;
+    this.mix.levels = levels;
+    this.mix.limiter.threshold.setTargetAtTime(limiterThreshold(levels), time, 0.01);
+    for (const [part] of playbackParts)
+      this.mix.parts[part].gain.setTargetAtTime(levels[part], time, 0.01);
+  }
   private async ready() {
     if (!this.context || this.context.state === 'closed') this.context = new AudioContext();
     if (this.context.state === 'suspended') await this.context.resume();
@@ -162,10 +348,10 @@ export class AudioEngine {
     const generation = this.generation;
     const context = await this.ready();
     if (generation !== this.generation) return false;
-    const out = context.createGain();
-    out.gain.value = 0.8;
-    out.connect(context.destination);
-    this.output = out;
+    const { input, output, limiter } = createOutput(context, this.levels);
+    this.output = output;
+    const mix = { ...createMix(context, input, this.levels, range), limiter };
+    this.mix = mix;
     const end = range?.end ?? scoreLength(getProject(), range?.arrangement);
     let step = range?.start ?? 0;
     let time = context.currentTime + 0.05;
@@ -176,7 +362,7 @@ export class AudioEngine {
       // A backgrounded tab may delay timers. Skip missed notes instead of playing a burst.
       if (time < context.currentTime) {
         missedAudio = true;
-        const secondsPerStep = 60 / getProject().bpm / 4;
+        const secondsPerStep = stepSeconds(getProject());
         const missed = Math.ceil((context.currentTime + 0.02 - time) / secondsPerStep);
         const start = range?.start ?? 0;
         if (range?.loop === false && step + missed >= end) {
@@ -189,10 +375,10 @@ export class AudioEngine {
       }
       while (time < context.currentTime + 0.12) {
         const project = getProject();
-        scheduleStep(context, out, project, step, time, range?.arrangement);
+        scheduleStep(context, mix, project, step, time, range?.arrangement);
         this.queue.push({ step, time });
         step++;
-        time += 60 / project.bpm / 4;
+        time += stepSeconds(project);
         if (step >= end) {
           if (range?.loop === false) {
             endsAt = time;
@@ -223,51 +409,102 @@ export class AudioEngine {
     if (this.frame) cancelAnimationFrame(this.frame);
     this.queue = [];
     for (const out of [this.output, this.previewOutput]) {
-      if (!out || !this.context) continue;
-      out.gain.cancelScheduledValues(this.context.currentTime);
-      out.gain.setTargetAtTime(0, this.context.currentTime, 0.012);
-      setTimeout(() => out.disconnect(), 80);
+      if (out && this.context) fadeOutput(this.context, out);
     }
     this.output = undefined;
     this.previewOutput = undefined;
+    this.mix = undefined;
   }
-  async preview(midiOrDrum: number | DrumId, instrument: Instrument = 'soft') {
+  async preview(
+    midiOrDrum: number | DrumId,
+    instrument: Instrument = 'soft',
+    melody?: { volume: number; seconds: number },
+  ) {
+    const generation = this.generation;
     const context = await this.ready();
-    if (typeof midiOrDrum === 'number')
-      note(context, context.destination, midiOrDrum, context.currentTime + 0.01, 0.6, instrument);
-    else drum(context, context.destination, midiOrDrum, context.currentTime + 0.01, 0.7);
+    if (generation !== this.generation) return;
+    const time = context.currentTime + 0.01;
+    const destination = playbackOutput(context);
+    if (typeof midiOrDrum === 'number') {
+      if (!melody) {
+        note(context, destination, midiOrDrum, time, 0.6 * this.levels.melody, instrument);
+        return;
+      }
+      if (this.previewOutput) fadeOutput(context, this.previewOutput, 0.01);
+      const { input, output } = createOutput(context, this.levels);
+      this.previewOutput = output;
+      note(
+        context,
+        input,
+        midiOrDrum,
+        time,
+        melody.volume * this.levels.melody,
+        instrument,
+        melody.seconds,
+      );
+    } else if (midiOrDrum === 'kick') {
+      if (this.levels.kick === 0) return;
+      if (this.previewOutput) fadeOutput(context, this.previewOutput, 0.003);
+      if (this.output) {
+        const level = this.output.gain;
+        holdGain(level, context.currentTime);
+        level.setTargetAtTime(0.05, context.currentTime, 0.003);
+        level.setTargetAtTime(1, time + 0.024, 0.018);
+      }
+      const out = connectGain(context, destination, playbackVolume);
+      this.previewOutput = out;
+      drum(context, out, midiOrDrum, time, 0.75, isolatedKickGain * this.levels.kick);
+    } else drum(context, destination, midiOrDrum, time, 0.7 * this.levels[midiOrDrum]);
   }
   async previewChord(id: ChordId, kind: ChordPreview = 'chord') {
     this.stop();
     const generation = this.generation;
     const context = await this.ready();
     if (generation !== this.generation) return;
-    const out = context.createGain();
-    out.gain.value = 0.8;
-    out.connect(context.destination);
-    this.previewOutput = out;
+    const { input, output } = createOutput(
+      context,
+      this.levels,
+      playbackVolume * accompanimentGain,
+    );
+    this.previewOutput = output;
     const chord = CHORDS[id];
+    const chords = chordOutput(context, input);
     const notes = kind === 'single' ? [chord.notes[0]] : chord.notes;
     notes.forEach((midi) =>
-      note(context, out, midi, context.currentTime + 0.01, 0.3, 'soft', 1.25),
+      note(
+        context,
+        chords,
+        midi,
+        context.currentTime + 0.01,
+        0.3 * this.levels.chords,
+        'chords',
+        1.25,
+      ),
     );
     if (kind === 'with-bass')
-      note(context, out, chord.root, context.currentTime + 0.01, 0.4, 'pluck', 1.1);
+      note(
+        context,
+        connectGain(context, input, bassGain),
+        chord.root,
+        context.currentTime + 0.01,
+        0.4 * this.levels.bass,
+        'bass',
+        1.1,
+      );
   }
   dispose() {
     this.stop();
     void this.context?.close();
   }
 }
-export async function renderWav(project: Score, arranged = false) {
+export async function renderWav(project: Score, arranged = false, levels = defaultPlaybackLevels) {
   const length = scoreLength(project, arranged);
-  const duration = (length * 60) / project.bpm / 4 + 1;
+  const secondsPerStep = stepSeconds(project);
+  const duration = length * secondsPerStep + 1;
   const context = new OfflineAudioContext(2, Math.ceil(44100 * duration), 44100);
-  const master = context.createGain();
-  master.gain.value = 0.8;
-  master.connect(context.destination);
+  const mix = createMix(context, createOutput(context, levels).input, levels);
   for (let step = 0; step < length; step++)
-    scheduleStep(context, master, project, step, (step * 60) / project.bpm / 4, arranged);
+    scheduleStep(context, mix, project, step, step * secondsPerStep, arranged);
   return encodeWav(await context.startRendering());
 }
 export function encodeWav(

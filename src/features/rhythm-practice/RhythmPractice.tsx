@@ -63,7 +63,7 @@ export default function RhythmPractice({
   const calibrationNow = profile.calibrations[profile.input];
   const start = () => {
     transport.stop();
-    void training.start(calibrating ? 'calibration' : kind, pattern);
+    void training.start(calibrating ? 'calibration' : kind, pattern, transport.levels.kick);
   };
   const phaseLabel =
     frame.phase === 'reference'

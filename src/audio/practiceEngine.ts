@@ -1,4 +1,4 @@
-import { drum } from './engine';
+import { connectGain, createVoiceGain, drum, isolatedKickGain, playbackOutput } from './engine';
 import { buildPracticePlan, normalizeInputTimestamp, practiceFrame } from '../music/rhythmPractice';
 import type { PracticeMode, PracticePlan } from '../music/rhythmPractice';
 export type PracticeFrame = ReturnType<typeof practiceFrame>;
@@ -39,7 +39,13 @@ export class PracticeEngine {
   private generation = 0;
   private startTime = 0;
   private callbacks?: PracticeCallbacks;
-  async start(mode: PracticeMode, bpm: number, pattern: string, callbacks: PracticeCallbacks) {
+  async start(
+    mode: PracticeMode,
+    bpm: number,
+    pattern: string,
+    callbacks: PracticeCallbacks,
+    kickLevel = 1,
+  ) {
     this.stop();
     const generation = this.generation;
     if (!this.context || this.context.state === 'closed')
@@ -48,28 +54,23 @@ export class PracticeEngine {
     if (context.state === 'suspended') await context.resume();
     if (generation !== this.generation) return false;
     const plan = buildPracticePlan(mode, bpm, pattern),
-      out = context.createGain();
-    out.gain.value = 0.75;
-    out.connect(context.destination);
+      out = connectGain(context, playbackOutput(context), 0.75);
     this.output = out;
     this.callbacks = callbacks;
     this.startTime = context.currentTime + 0.15;
-    // Short exercises are scheduled completely on the audio clock, never by UI timers.
-    for (const click of plan.clicks) {
-      const time = this.startTime + click.timeMs / 1000;
-      const osc = context.createOscillator(),
-        gain = context.createGain();
-      osc.frequency.value = click.accent ? 1250 : 900;
-      gain.gain.setValueAtTime(0, time);
-      gain.gain.linearRampToValueAtTime(click.accent ? 0.18 : 0.11, time + 0.003);
+    for (const { timeMs, accent } of plan.clicks) {
+      const time = this.startTime + timeMs / 1000;
+      const osc = context.createOscillator();
+      const gain = createVoiceGain(context, out, time, accent ? 0.18 : 0.11, 0.003);
+      osc.frequency.value = accent ? 1250 : 900;
       gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
+      gain.gain.linearRampToValueAtTime(0, time + 0.05);
       osc.connect(gain);
-      gain.connect(out);
       osc.start(time);
       osc.stop(time + 0.05);
     }
     for (const time of plan.reference)
-      drum(context, out, 'kick', this.startTime + time / 1000, 0.75);
+      drum(context, out, 'kick', this.startTime + time / 1000, 0.75, isolatedKickGain * kickLevel);
     callbacks.onStart(plan);
     let previous = performance.now(),
       lastUpdate = -Infinity;

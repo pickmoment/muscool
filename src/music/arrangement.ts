@@ -77,11 +77,18 @@ export function audibleSectionKey(section: MusicSection) {
   ]);
 }
 export function hasAudibleMaterial(section: MusicSection) {
+  const { chords, bass, patterns } = section.harmony;
   return (
     (section.volumes.drums > 0 && Object.values(section.drums).some((row) => row.some(Boolean))) ||
     (section.volumes.melody > 0 && section.melody.some((n) => n !== null)) ||
-    (section.harmony.chords.some(Boolean) &&
-      (section.volumes.chords > 0 || (section.harmony.bass && section.volumes.bass > 0)))
+    chords.some((chord, bar) => {
+      if (!chord) return false;
+      const pattern = patterns?.[bar];
+      return (
+        (section.volumes.chords > 0 && (!pattern || pattern.chords.length > 0)) ||
+        (section.volumes.bass > 0 && (pattern ? pattern.bass.length > 0 : bass))
+      );
+    })
   );
 }
 export function varySection(

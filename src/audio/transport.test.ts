@@ -11,10 +11,31 @@ class MockContext {
   }
   createGain() {
     return {
-      gain: { value: 1, cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn() },
+      gain: {
+        value: 1,
+        cancelAndHoldAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+        setTargetAtTime: vi.fn(),
+      },
       connect: vi.fn(),
       disconnect: vi.fn(),
     };
+  }
+  createDynamicsCompressor() {
+    return {
+      threshold: { value: 0 },
+      knee: { value: 0 },
+      ratio: { value: 0 },
+      attack: { value: 0 },
+      release: { value: 0 },
+      connect: vi.fn(),
+    };
+  }
+  createBiquadFilter() {
+    return { frequency: { value: 0 }, gain: { value: 0 }, connect: vi.fn() };
+  }
+  createWaveShaper() {
+    return { curve: null, connect: vi.fn() };
   }
   async close() {
     this.state = 'closed';

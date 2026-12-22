@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Ear, Play, RefreshCw, Square } from 'lucide-react';
 import type { Transport } from '../../audio/useTransport';
+import { isolatedKickGain } from '../../audio/engine';
 import { createProject } from '../../music/model';
 import { dateKey } from '../../shared/files';
 export default function ListeningDaily({
@@ -40,7 +41,7 @@ export default function ListeningDaily({
     p.bpm = 86;
     setListening(id);
     setHeard((previous) => [...new Set([...previous, id])]);
-    void transport.start(p, { start: 0, end: 16 });
+    void transport.start(p, { start: 0, end: 16, kickGain: isolatedKickGain });
   };
   const completed = dates.includes(key);
   return (
