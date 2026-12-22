@@ -10,6 +10,21 @@ function frames(...voices: { from: number; to: number; midi: number }[]) {
 }
 
 describe('허밍 음 길이', () => {
+  it('자유 허밍은 첫 음부터 시작하고 쉼과 마지막 음이 걸친 마디를 남긴다', () => {
+    const take = detectHummedTake(
+      frames({ from: 400, to: 800, midi: 60 }, { from: 1300, to: 1700, midi: 67 }),
+      100,
+      8,
+    );
+    expect(take).toEqual({
+      bars: 2,
+      notes: [
+        { step: 0, midi: 62, length: 4 },
+        { step: 9, midi: 69, length: 4 },
+      ],
+    });
+  });
+
   it('2박을 이어 부르면 음 하나가 되고 짧은 음과 사이의 쉼을 기록한다', () => {
     const take = detectHummedTake(
       frames({ from: 0, to: 1250, midi: 60 }, { from: 1562.5, to: 1875, midi: 67 }),

@@ -30,6 +30,7 @@ type Props = {
   themesOnly: boolean;
   listenScope: '주제' | '구간' | null;
   listenWorkspace: () => void;
+  selectStructurePart?: (part: number) => void;
   editMeasure: (absoluteBar: number) => void;
 };
 
@@ -44,6 +45,7 @@ export default function Studio({
   themesOnly,
   listenScope,
   listenWorkspace,
+  selectStructurePart,
   editMeasure,
 }: Props) {
   const { song, idx, bar, playing, playingBar, transport } = editor;
@@ -196,7 +198,10 @@ export default function Studio({
               <button
                 key={i}
                 aria-pressed={idx === i}
-                onClick={() => saveStudy({ ...study, bar }, i)}
+                onClick={() => {
+                  if (selectStructurePart) selectStructurePart(i);
+                  else saveStudy({ ...study, bar }, i);
+                }}
               >
                 <span>
                   {partLabel(section)} · {partRange(song, i)}

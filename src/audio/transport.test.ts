@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioEngine } from './engine';
 import { createProject } from '../music/model';
 import { createArrangement } from '../music/arrangement';
+import { newSong } from '../music/song';
 let clockOffset = 0;
+const gainTarget = vi.fn();
 class MockContext {
   state = 'running';
   destination = {};
@@ -15,7 +17,7 @@ class MockContext {
         value: 1,
         cancelAndHoldAtTime: vi.fn(),
         linearRampToValueAtTime: vi.fn(),
-        setTargetAtTime: vi.fn(),
+        setTargetAtTime: gainTarget,
       },
       connect: vi.fn(),
       disconnect: vi.fn(),
@@ -56,6 +58,7 @@ describe('한 번 듣기와 루프 재생', () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
     clockOffset = 0;
+    gainTarget.mockClear();
     vi.stubGlobal('AudioContext', MockContext);
     vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) =>
       setTimeout(() => fn(Date.now()), 16),
@@ -112,6 +115,31 @@ describe('한 번 듣기와 루프 재생', () => {
     await vi.advanceTimersByTimeAsync(2500);
     expect(onStep.mock.calls.length).toBeGreaterThan(16);
     expect(onEnd).not.toHaveBeenCalled();
+  });
+  it('중간으로 이동한 전체 곡 반복은 마지막 마디 다음에 첫 마디로 돌아간다', async () => {
+    const onStep = vi.fn();
+    await engine.play(silence, onStep, { start: 16, end: 32, loop: true, loopStart: 0 });
+    await vi.advanceTimersByTimeAsync(2300);
+    expect(onStep.mock.calls.slice(0, 18).map(([step]) => step)).toEqual([
+      ...Array.from({ length: 16 }, (_, index) => index + 16),
+      0,
+      1,
+    ]);
+  });
+  it('구간별 음량을 바꿔도 재생 위치가 이어지고 드럼 세 소리의 게인이 함께 움직인다', async () => {
+    const song = newSong(-1);
+    song.bpm = 120;
+    const onStep = vi.fn();
+    await engine.play(() => song, onStep, { start: 16, end: 32, loop: true, liveMix: true });
+    await vi.advanceTimersByTimeAsync(500);
+    engine.setSectionVolume(0, 'drums', 0.25);
+    expect(gainTarget).toHaveBeenCalledTimes(3);
+    expect(gainTarget).toHaveBeenCalledWith(0.25, 0.5, 0.01);
+    await vi.advanceTimersByTimeAsync(2300);
+    expect(onStep.mock.calls.slice(0, 17).map(([step]) => step)).toEqual([
+      ...Array.from({ length: 16 }, (_, i) => i + 16),
+      16,
+    ]);
   });
   it('오디오 초기화 도중 정지하면 재생이 되살아나지 않는다', async () => {
     const onEnd = vi.fn(),

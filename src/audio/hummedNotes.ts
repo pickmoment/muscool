@@ -8,7 +8,7 @@ export function detectHummedTake(
   frames: readonly HummingFrame[],
   millisecondsPerStep: number,
   stepsPerBar: number,
-  bars: number,
+  bars?: number,
   simple = false,
 ): HummedTake {
   const voices: Voice[] = [];
@@ -50,17 +50,23 @@ export function detectHummedTake(
     voices.map((voice) => voice.pitches),
     simple,
   );
-  const totalSteps = stepsPerBar * bars;
   const notes: HummedTake['notes'] = [];
-  if (!pitches) return { bars, notes };
+  if (!pitches) return { bars: bars ?? 1, notes };
+  // Free humming starts at the first usable note and determines its own length.
+  const start =
+    bars === undefined ? voices[pitches.findIndex((midi) => midi !== null)].from - halfFrame : 0;
+  const totalSteps = bars === undefined ? Infinity : stepsPerBar * bars;
   for (const [i, voice] of voices.entries()) {
     const midi = pitches[i];
     if (midi === null) continue;
     const step = Math.max(
       0,
-      Math.min(totalSteps - 1, Math.round((voice.from - halfFrame) / millisecondsPerStep)),
+      Math.min(totalSteps - 1, Math.round((voice.from - halfFrame - start) / millisecondsPerStep)),
     );
-    const stop = Math.min(totalSteps, Math.round((voice.last + halfFrame) / millisecondsPerStep));
+    const stop = Math.min(
+      totalSteps,
+      Math.round((voice.last + halfFrame - start) / millisecondsPerStep),
+    );
     const previous = notes.at(-1);
     if (previous?.step === step) {
       if (stop - step > previous.length) {
@@ -72,5 +78,6 @@ export function detectHummedTake(
     if (previous) previous.length = Math.min(previous.length, step - previous.step);
     notes.push({ step, midi, length: Math.max(1, stop - step) });
   }
-  return { bars, notes };
+  const last = notes.at(-1);
+  return { bars: bars ?? (last ? Math.ceil((last.step + last.length) / stepsPerBar) : 1), notes };
 }

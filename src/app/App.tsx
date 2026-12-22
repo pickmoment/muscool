@@ -1,13 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  AudioLines,
-  BookOpen,
-  CircleHelp,
-  LibraryBig,
-  Music2,
-  SlidersHorizontal,
-  X,
-} from 'lucide-react';
+import { BookOpen, CircleHelp, LibraryBig, Music2, SlidersHorizontal, X } from 'lucide-react';
 import { storage } from '../storage/database';
 import type { Progress, Work } from '../storage/database';
 import { newSong, fromLesson } from '../music/song';
@@ -136,19 +128,12 @@ export default function App() {
       <header className="mc-top">
         <div>
           <a href="#make" className="mc-logo" aria-label="muscool 홈">
-            <AudioLines />
+            <img src="./favicon.svg" width={34} height={34} alt="" />
             muscool<span>.</span>
           </a>
           <nav aria-label="주 메뉴">
             {nav.map(([to, label, Icon]) => (
-              <a
-                key={to}
-                href={
-                  '#' +
-                  (to === 'make' && current !== 'make' && active ? 'edit/' + active.song.id : to)
-                }
-                aria-current={current === to ? 'page' : undefined}
-              >
+              <a key={to} href={'#' + to} aria-current={current === to ? 'page' : undefined}>
                 <Icon size={17} />
                 {label}
               </a>
@@ -256,7 +241,10 @@ export default function App() {
               배우기에서 만들고 싶은 곡을 고르세요. 예시를 비교하고 내 곡에 직접 써 볼 수 있어요.
               작품과 현재 단계는 자동으로 저장돼요.
             </li>
-            <li>분위기를 눌러 듣고 하나를 고르세요. 자유 작곡에서는 빈 곡으로 시작할 수 있어요.</li>
+            <li>
+              만들기에서 허밍으로 가락을 만들거나 빈 마디에 음을 놓아 보세요. 무작위로 시작할 때는
+              마디 수와 가락의 방향을 골라 후보를 들어볼 수 있어요.
+            </li>
             <li>
               왼쪽에서 오른쪽으로 한 칸씩 연주해요. 위쪽일수록 높은 음이에요. 켜진 칸을 다시 누르면
               잠시 쉬어요.

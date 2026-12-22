@@ -71,6 +71,11 @@ export function useTransport(
     },
     [stop, onError],
   );
+  const setSectionVolume = useCallback(
+    (...args: Parameters<AudioEngine['setSectionVolume']>) =>
+      engine.current.setSectionVolume(...args),
+    [],
+  );
   useEffect(() => () => engine.current.dispose(), []);
   useEffect(() => engine.current.setPlaybackLevels(levels), [levels]);
   return {
@@ -81,6 +86,7 @@ export function useTransport(
     stop,
     preview,
     previewChord,
+    setSectionVolume,
     levels,
   };
 }

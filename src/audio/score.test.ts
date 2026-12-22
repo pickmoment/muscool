@@ -66,6 +66,15 @@ describe('허밍과 재생', () => {
     p.volumes.melody = 0;
     expect(sounds(s, 63)).toHaveLength(0);
   });
+  it('중간 마디부터 들으면 앞 마디에서 이어지는 음의 남은 길이만 재생한다', () => {
+    const song = newSong(-1);
+    song.parts[0].melody[14] = 67;
+    song.parts[0].lengths[14] = 6;
+    expect(sounds(song, 16)).toHaveLength(0);
+    expect(sounds(song, 16, false, undefined, true)[0]).toMatchObject({ midi: 67, duration: 4 });
+    song.parts[0].melody[16] = 60;
+    expect(sounds(song, 16, false, undefined, true).map(({ midi }) => midi)).toEqual([60]);
+  });
   it('길이가 다른 구간의 악기 전환과 전체 길이를 내보낸다', async () => {
     const s = newSong(0),
       last = arrange(resizePart(s.parts[0], 2, 4), '마무리');

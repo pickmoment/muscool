@@ -1,6 +1,6 @@
 import { createProject, parseMusicSection, sectionOf, NOTE_ROWS } from './model';
 import type { Project, MusicSection, Instrument, DrumId } from './model';
-import type { ChordId } from './chords';
+import { CHORDS, type ChordId } from './chords';
 import { getSection } from './arrangement';
 import { barGrid, defaultMeter, parseMeter, quartersPerStep, type Meter } from './meter';
 
@@ -9,6 +9,7 @@ export type Role = (typeof roles)[number];
 export type Part = MusicSection & {
   role: Role;
   theme?: number;
+  themeName?: string;
   repeat?: true;
   lengths: number[];
   strengths: number[];
@@ -21,6 +22,7 @@ export type Song = {
   meter?: Meter;
   mood: number;
   parts: Part[];
+  themes?: Part[];
   updatedAt: number;
   finished: boolean;
 };
@@ -59,13 +61,73 @@ export function isTheme(part: Part) {
   return part.role === '주제' && !part.repeat;
 }
 
+export function withThemeLibrary(song: Song): Song {
+  if (song.themes) return song;
+  const parts = numberThemes(song.parts);
+  const themes = parts.filter(isTheme);
+  if (!themes.length) {
+    const first: Part = { ...parts[0], role: '주제', theme: parts[0].theme ?? 1 };
+    delete first.repeat;
+    themes.push(first);
+  }
+  return { ...song, parts, themes: structuredClone(themes) };
+}
+
+export function themeWorkspace(song: Song): Song {
+  if (!song.themes) return song;
+  const { themes, ...rest } = song;
+  return { ...rest, parts: themes };
+}
+
+export function placeTheme(song: Song, source: number, at: number, replace = false): Song | null {
+  const arranged = withThemeLibrary(song);
+  const theme = arranged.themes?.[source];
+  const current = arranged.parts[at];
+  if (
+    !theme ||
+    !Number.isInteger(at) ||
+    at < 0 ||
+    at > arranged.parts.length ||
+    (replace && !current)
+  )
+    return null;
+  if (songBars(arranged) - (replace ? partBars(current) : 0) + partBars(theme) > maxSongBars)
+    return null;
+  const part = structuredClone(theme);
+  if (
+    arranged.parts.some(
+      (part, i) =>
+        (!replace || i !== at) &&
+        isTheme(part) &&
+        part.theme !== undefined &&
+        part.theme === theme.theme,
+    )
+  )
+    part.repeat = true;
+  const parts = [...arranged.parts];
+  parts.splice(at, replace ? 1 : 0, part);
+  return { ...arranged, parts };
+}
+
+export function removePlacement(song: Song, index: number): Song | null {
+  const arranged = withThemeLibrary(song);
+  const part = arranged.parts[index];
+  if (!part) return null;
+  if (arranged.parts.length > 1)
+    return { ...arranged, parts: arranged.parts.filter((_, i) => i !== index) };
+  const blank = emptyThemePart(part, 1, (arranged.meter ?? defaultMeter).division, false);
+  blank.role = '주제';
+  blank.themeName = '빈 구간';
+  blank.theme =
+    Math.max(0, ...[...arranged.parts, ...(arranged.themes ?? [])].map((part) => part.theme ?? 0)) +
+    1;
+  delete blank.repeat;
+  return { ...arranged, parts: [blank] };
+}
+
 export function partLabel(part: Part) {
-  const label =
-    part.theme === undefined
-      ? part.role
-      : part.role === '주제'
-        ? '주제 ' + part.theme
-        : part.role + ' · 주제 ' + part.theme;
+  const theme = part.themeName ?? (part.theme === undefined ? '' : '주제 ' + part.theme);
+  const label = theme ? (part.role === '주제' ? theme : part.role + ' · ' + theme) : part.role;
   return part.repeat ? '반복 · ' + label : label;
 }
 
@@ -94,21 +156,114 @@ export function resizePart(part: Part, bars: number, division: number): Part {
   return next;
 }
 
-export function appendTheme(song: Song, source: number): Song | null {
-  if (songBars(song) >= maxSongBars) return null;
-  const parts = numberThemes(song.parts);
-  const theme = Math.max(0, ...parts.map((part) => part.theme ?? 0)) + 1;
-  const division = (song.meter ?? defaultMeter).division;
-  const part = resizePart(parts[source], 1, division);
-  part.role = '주제';
-  part.theme = theme;
-  delete part.repeat;
+function emptyThemePart(source: Part, bars: number, division: number, keepBacking: boolean) {
+  const part = resizePart(source, bars, division);
   part.melody.fill(null);
   part.lengths.fill(division);
   part.strengths.fill(80);
-  for (const row of Object.values(part.drums)) row.fill(false);
-  part.harmony = { chords: [null], bass: false };
+  if (!keepBacking) {
+    for (const row of Object.values(part.drums)) row.fill(false);
+    part.harmony = { chords: Array<ChordId | null>(bars).fill(null), bass: false };
+  } else {
+    const originalBars = partBars(source);
+    const size = partBarSteps(source);
+    for (let bar = originalBars; bar < bars; bar++) {
+      const from = bar % originalBars;
+      part.harmony.chords[bar] = source.harmony.chords[from];
+      if (part.harmony.patterns)
+        part.harmony.patterns[bar] = structuredClone(source.harmony.patterns?.[from] ?? null);
+      for (const id of drumOrder)
+        part.drums[id].splice(
+          bar * size,
+          size,
+          ...source.drums[id].slice(from * size, (from + 1) * size),
+        );
+    }
+  }
+  return part;
+}
+
+export function appendTheme(
+  song: Song,
+  source: number,
+  { bars = 1, keepBacking = false } = {},
+): Song | null {
+  if (
+    !song.parts[source] ||
+    !Number.isInteger(bars) ||
+    bars < 1 ||
+    songBars(song) + bars > maxSongBars
+  )
+    return null;
+  const parts = numberThemes(song.parts);
+  const theme = Math.max(0, ...parts.map((part) => part.theme ?? 0)) + 1;
+  const division = (song.meter ?? defaultMeter).division;
+  const part = emptyThemePart(parts[source], bars, division, keepBacking);
+  part.role = '주제';
+  part.theme = theme;
+  delete part.themeName;
+  delete part.repeat;
   return { ...song, parts: [...parts, part] };
+}
+
+export function resetTheme(
+  song: Song,
+  index: number,
+  keepBacking = false,
+  bars?: number,
+): Song | null {
+  const source = song.parts[index];
+  if (!source || !isTheme(source)) return null;
+  const parts = [...song.parts];
+  const division = (song.meter ?? defaultMeter).division;
+  const length = bars ?? partBars(source);
+  if (
+    !Number.isInteger(length) ||
+    length < 1 ||
+    songBars(song) - partBars(source) + length > maxSongBars
+  )
+    return null;
+  parts[index] = emptyThemePart(source, length, division, keepBacking);
+  return { ...song, parts };
+}
+
+export function removeTheme(song: Song, index: number) {
+  const part = song.parts[index];
+  if (!part || !isTheme(part)) return null;
+  if (song.parts.length === 1) {
+    const blank = emptyThemePart(part, 1, (song.meter ?? defaultMeter).division, false);
+    blank.theme = 1;
+    delete blank.themeName;
+    return { song: { ...song, parts: [blank] }, selected: 0 };
+  }
+  const parts = numberThemes(song.parts).filter((_, i) => i !== index);
+  const nextTheme = parts.findIndex((part, i) => i >= index && isTheme(part));
+  const priorTheme = parts.flatMap((part, i) => (isTheme(part) ? [i] : [])).at(-1);
+  const selected = nextTheme >= 0 ? nextTheme : (priorTheme ?? Math.min(index, parts.length - 1));
+  return { song: { ...song, parts }, selected };
+}
+
+export function renameTheme(song: Song, index: number, name: string): Song | null {
+  const parts = numberThemes(song.parts);
+  const source = parts[index];
+  const themeName = name.trim();
+  if (
+    !source ||
+    !isTheme(source) ||
+    themeName.length > 60 ||
+    themeName === (source.themeName ?? '')
+  )
+    return null;
+  return {
+    ...song,
+    parts: parts.map((part) => {
+      if (part.theme !== source.theme) return part;
+      const renamed = { ...part };
+      if (themeName) renamed.themeName = themeName;
+      else delete renamed.themeName;
+      return renamed;
+    }),
+  };
 }
 export const moods = [
   {
@@ -273,14 +428,16 @@ export function parseSong(raw: unknown): Song {
       throw Error('음 길이나 세기 정보가 올바르지 않아요.');
     return [...a];
   }
-  const parts = Array.from(s.parts, (p) => {
+  function parsePart(p: Part): Part {
     const bars = Array.isArray(p?.harmony?.chords) ? p.harmony.chords.length : 0;
     if (
       !p ||
       !roles.includes(p.role) ||
       bars < 1 ||
       bars > maxSongBars ||
-      (p.theme !== undefined && (!Number.isSafeInteger(p.theme) || p.theme < 1))
+      (p.theme !== undefined && (!Number.isSafeInteger(p.theme) || p.theme < 1)) ||
+      (p.themeName !== undefined &&
+        (typeof p.themeName !== 'string' || !p.themeName.trim() || p.themeName.length > 60))
     ) {
       throw Error('구간의 마디 수와 이름을 확인해 주세요.');
     }
@@ -289,13 +446,23 @@ export function parseSong(raw: unknown): Song {
       ...parseMusicSection(p, false, length, bars),
       role: p.role,
       ...(p.theme === undefined ? {} : { theme: p.theme }),
+      ...(p.themeName === undefined ? {} : { themeName: p.themeName.trim() }),
       ...(p.repeat === true ? { repeat: true as const } : {}),
       lengths: values(p.lengths, size, length),
       strengths: values(p.strengths, 127, length),
     };
-  });
-  if (parts.reduce((sum, part) => sum + partBars(part), 0) > maxSongBars)
-    throw Error('곡의 전체 마디 수를 확인해 주세요.');
+  }
+  function parseParts(value: Part[]) {
+    if (!Array.isArray(value) || value.length === 0 || value.length > maxSongBars)
+      throw Error('작품의 구간 수를 확인해 주세요.');
+    const parts = Array.from(value, parsePart);
+    if (parts.reduce((sum, part) => sum + partBars(part), 0) > maxSongBars)
+      throw Error('작품의 마디 수를 확인해 주세요.');
+    return parts;
+  }
+  const parts = parseParts(s.parts);
+  const themes = s.themes === undefined ? undefined : parseParts(s.themes);
+  if (themes?.some((part) => !isTheme(part))) throw Error('보관한 주제를 확인해 주세요.');
   return {
     format: s.format,
     id: s.id,
@@ -306,6 +473,7 @@ export function parseSong(raw: unknown): Song {
     updatedAt: s.updatedAt,
     finished: s.finished,
     parts,
+    ...(themes && { themes }),
   };
 }
 export function lastNote(part: Part, bar = partBars(part) - 1) {
@@ -509,8 +677,9 @@ export function changeMeter(song: Song, meter: Meter): Song | null {
     }));
   }
 
-  for (const [index, part] of song.parts.entries()) {
-    const target = next.parts[index];
+  const targets = [...next.parts, ...(next.themes ?? [])];
+  for (const [index, part] of [...song.parts, ...(song.themes ?? [])].entries()) {
+    const target = targets[index];
     const bars = partBars(part);
     target.melody = Array(after * bars).fill(null);
     target.lengths = Array(after * bars).fill(Math.min(after, meter.division));
@@ -554,6 +723,194 @@ export const progressions: { name: string; chords: ChordId[] }[] = [
   { name: '설레게', chords: ['C', 'F', 'G', 'C'] },
   { name: '힘차게', chords: ['C', 'G', 'Am', 'F'] },
 ];
+
+const melodyRhythms = [
+  [0, 4, 8, 12],
+  [0, 6, 8, 14],
+  [0, 4, 10],
+  [2, 6, 8, 12],
+  [0, 8, 12],
+];
+
+export const randomDirections = {
+  free: '자유롭게',
+  calm: '차분하게',
+  rhythmic: '리듬감 있게',
+  rising: '올라가는 가락',
+  falling: '내려가는 가락',
+} as const;
+
+export type RandomDirection = keyof typeof randomDirections;
+export type RandomSettings = { bars: number; direction: RandomDirection };
+
+function pickRandom<T>(choices: readonly T[], random: () => number) {
+  return choices[Math.floor(random() * choices.length)];
+}
+
+function fillRandomMelody(
+  part: Part,
+  rhythm: readonly (readonly number[])[],
+  random: () => number,
+  direction: RandomDirection,
+  reference?: Part,
+) {
+  const size = partBarSteps(part);
+  const contour = direction === 'rising' || direction === 'falling';
+  const phrase = rhythm.map((starts) => {
+    if (direction === 'calm') return starts.filter((_, index) => index % 2 === 0);
+    if (contour && rhythm.length === 1 && starts.length === 1 && size > 1)
+      return [0, starts[0] || Math.floor(size / 2)];
+    if (direction === 'rhythmic')
+      return starts.flatMap((start, index) => {
+        const gap = (starts[index + 1] ?? size) - start;
+        return gap >= 3 ? [start, start + Math.floor(gap / 2)] : [start];
+      });
+    return starts;
+  });
+  const noteCount = phrase.reduce((sum, starts) => sum + starts.length, 0);
+  let noteIndex = 0;
+  let previous = reference?.melody.filter((note) => note !== null).at(-1) ?? 64;
+  for (const [bar, starts] of phrase.entries()) {
+    const chord = part.harmony.chords[bar];
+    const chordTones = chord
+      ? NOTE_ROWS.filter((midi) => CHORDS[chord].notes.some((note) => note % 12 === midi % 12))
+      : NOTE_ROWS;
+    for (const [i, start] of starts.entries()) {
+      const lastInSong = bar === phrase.length - 1 && i === starts.length - 1;
+      const available = i === 0 || lastInSong ? chordTones : NOTE_ROWS;
+      const step = bar * size + start;
+      const referenceStep = reference ? step % reference.melody.length : step;
+      const original = reference?.melody[referenceStep] ?? null;
+      const nearby = available.filter(
+        (midi) => Math.abs(midi - previous) <= (direction === 'calm' ? 5 : 7),
+      );
+      const closeToOriginal = nearby.filter(
+        (midi) => original === null || Math.abs(midi - original) <= 5,
+      );
+      const pool =
+        reference && closeToOriginal.length > 1
+          ? closeToOriginal
+          : nearby.length
+            ? nearby
+            : available;
+      let choices = pool;
+      if (contour) {
+        const progress = noteCount > 1 ? noteIndex / (noteCount - 1) : 0.5;
+        const center = direction === 'rising' ? 60 + 12 * progress : 72 - 12 * progress;
+        const nearest = Math.min(...available.map((midi) => Math.abs(midi - center)));
+        choices = available.filter((midi) => Math.abs(midi - center) <= nearest + 2);
+      }
+      const alternatives = choices.filter((midi) => midi !== original);
+      const midi = pickRandom(i === 0 && alternatives.length ? alternatives : choices, random);
+      const space = (starts[i + 1] ?? size) - start;
+      const length =
+        original === null
+          ? pickRandom([2, 3, 4, 6], random)
+          : (reference?.lengths[referenceStep] ?? 1);
+      const strength = original === null ? undefined : reference?.strengths[referenceStep];
+      part.melody[step] = midi;
+      const longest = direction === 'rhythmic' ? Math.ceil(space / 2) : space;
+      const sustained =
+        direction === 'calm' || (lastInSong && !reference && direction !== 'rhythmic');
+      part.lengths[step] = sustained ? space : Math.min(longest, length);
+      const accent =
+        strength === undefined
+          ? (i === 0 ? 88 : 72) + Math.floor(random() * 17)
+          : strength + Math.floor(random() * 17) - 8;
+      const dynamics = direction === 'calm' ? -10 : direction === 'rhythmic' ? 8 : 0;
+      part.strengths[step] = Math.max(1, Math.min(127, accent + dynamics));
+      previous = midi;
+      noteIndex++;
+    }
+  }
+}
+
+export function randomTheme(
+  song: Song,
+  source: number | null,
+  {
+    target,
+    bars,
+    direction = 'free',
+    random = Math.random,
+  }: Partial<RandomSettings> & {
+    target?: number;
+    random?: () => number;
+  } = {},
+) {
+  const reference = source === null ? undefined : numberThemes(song.parts)[source];
+  if (source !== null && (source === target || !reference || !isTheme(reference))) return null;
+  const next =
+    target === undefined
+      ? appendTheme(song, source ?? 0, {
+          bars:
+            bars ?? Math.min(reference ? partBars(reference) : 4, 4, maxSongBars - songBars(song)),
+          keepBacking: !!reference,
+        })
+      : resetTheme(song, target, true, bars);
+  if (!next) return null;
+  const part = next.parts[target ?? next.parts.length - 1];
+  const grid = barGrid(song.meter);
+  if (!reference) {
+    if (target === undefined) setRandomBacking(part, direction, random);
+    const phrase = randomPhrase(partBars(part), grid.steps, random);
+    fillRandomMelody(part, phrase, random, direction);
+    return next;
+  }
+  const phrase = Array.from({ length: partBars(part) }, (_, bar) => {
+    const offset = (bar % partBars(reference)) * grid.steps;
+    const original = reference.melody
+      .slice(offset, offset + grid.steps)
+      .flatMap((note, step) => (note === null ? [] : [step]));
+    if (original.length) return original;
+    const scaled = pickRandom(melodyRhythms, random).map((step) =>
+      Math.floor((step * grid.steps) / 16),
+    );
+    return [...new Set(scaled)];
+  });
+  fillRandomMelody(part, phrase, random, direction, reference);
+  return next;
+}
+
+function setRandomBacking(part: Part, direction: RandomDirection, random: () => number) {
+  part.instrument = pickRandom(Object.keys(voices) as Instrument[], random);
+  const { chords } = pickRandom(progressions, random);
+  part.harmony = {
+    chords: Array.from({ length: partBars(part) }, (_, index) => chords[index % chords.length]),
+    bass: random() < 0.75,
+  };
+  part.volumes = { drums: 0.52, melody: 0.8, chords: 0.46, bass: 0.45 };
+  const beats =
+    direction === 'calm' ? [0, 1] : direction === 'rhythmic' ? [2, 3] : grooves.map((_, i) => i);
+  setBeat(part, pickRandom(beats, random));
+}
+
+function randomPhrase(bars: number, size: number, random: () => number) {
+  const motif = pickRandom(melodyRhythms, random);
+  const answer = pickRandom(melodyRhythms, random);
+  const ending = [0, pickRandom([8, 10, 12], random)];
+  return Array.from({ length: bars }, (_, bar) => {
+    const starts = bar === bars - 1 ? ending : bar % 2 === 0 ? motif : answer;
+    return [...new Set(starts.map((step) => Math.floor((step * size) / 16)))];
+  });
+}
+
+export function randomSong(
+  random = Math.random,
+  { bars = 4, direction = 'free' }: Partial<RandomSettings> = {},
+): Song {
+  const length = Number.isFinite(bars) ? Math.max(1, Math.min(Math.trunc(bars), maxSongBars)) : 4;
+  const song = newSong(-1, length);
+  const part = song.parts[0];
+  song.name = '무작위 스케치';
+  const tempo = direction === 'calm' ? [68, 24] : direction === 'rhythmic' ? [108, 29] : [76, 57];
+  song.bpm = tempo[0] + Math.floor(random() * tempo[1]);
+  setRandomBacking(part, direction, random);
+  const phrase = randomPhrase(length, partBarSteps(part), random);
+  fillRandomMelody(part, phrase, random, direction);
+  return song;
+}
+
 export const coachTips = [
   {
     label: '조금 심심해요',

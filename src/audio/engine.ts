@@ -2,7 +2,9 @@ import { sounds, scoreLength, stepSeconds } from './score';
 import type { Score } from './score';
 import { CHORDS } from '../music/chords';
 import type { ChordId, ChordPreview } from '../music/chords';
-import type { DrumId, Instrument } from '../music/model';
+import type { DrumId, Instrument, MusicSection } from '../music/model';
+import { barGrid } from '../music/meter';
+import { barPosition } from '../music/song';
 import {
   defaultPlaybackLevels,
   playbackParts,
@@ -21,9 +23,12 @@ export type PlaybackRange = {
   start: number;
   end: number;
   loop?: boolean;
+  loopStart?: number;
   arrangement?: boolean;
   kickGain?: number;
   solo?: PlaybackPart;
+  liveMix?: boolean;
+  audition?: boolean;
 };
 
 type Context = AudioContext | OfflineAudioContext;
@@ -105,10 +110,11 @@ export function drum(
   time: number,
   volume: number,
   kickGain = defaultKickGain,
+  kickVolume = volume,
 ) {
   if (volume <= 0) return;
   if (id === 'kick') {
-    const kick = connectGain(context, out, Math.min(kickGain, maxKickLevel / volume));
+    const kick = connectGain(context, out, Math.min(kickGain, maxKickLevel / kickVolume));
     const osc = context.createOscillator();
     // The first render block can otherwise start at the oscillator default (440 Hz).
     osc.frequency.value = 145;
@@ -248,6 +254,34 @@ function createMix(
   return { backing, accompaniment, parts, levels, kickGain, solo };
 }
 
+type SectionVolumes = MusicSection['volumes'];
+type SectionMix = { volumes: SectionVolumes; parts: Record<PlaybackPart, GainNode> };
+const unityVolumes = { drums: 1, melody: 1, chords: 1, bass: 1 };
+const volumeLayer: Record<PlaybackPart, keyof SectionVolumes> = {
+  melody: 'melody',
+  kick: 'drums',
+  snare: 'drums',
+  hat: 'drums',
+  chords: 'chords',
+  bass: 'bass',
+};
+
+function createSectionMix(context: Context, outputs: SectionMix['parts'], volumes: SectionVolumes) {
+  const gain = (part: PlaybackPart) =>
+    connectGain(context, outputs[part], volumes[volumeLayer[part]]);
+  return {
+    volumes: { ...volumes },
+    parts: {
+      melody: gain('melody'),
+      kick: gain('kick'),
+      snare: gain('snare'),
+      hat: gain('hat'),
+      chords: gain('chords'),
+      bass: gain('bass'),
+    },
+  };
+}
+
 function duck(
   level: AudioParam,
   time: number,
@@ -269,31 +303,42 @@ function scheduleStep(
   step: number,
   time: number,
   arranged = false,
+  section?: SectionMix,
+  slice?: Pick<PlaybackRange, 'start' | 'end'>,
 ) {
-  for (const sound of sounds(project, step, arranged)) {
+  const outputs = section?.parts ?? parts;
+  for (const sound of sounds(
+    project,
+    step,
+    arranged,
+    section && unityVolumes,
+    slice?.start === step,
+  )) {
     const part =
       sound.drum ?? (sound.channel === 1 ? 'chords' : sound.channel === 2 ? 'bass' : 'melody');
     if (solo && solo !== part) continue;
     if (sound.drum === 'kick') {
       if (levels.kick === 0) continue;
-      // Give the kick's peak room in the mix without compressing the hit.
+      const volume = sound.volume * (section?.volumes.drums ?? 1);
       const requestedGain = kickGain * levels.kick;
-      const kickLevel = Math.min(maxKickLevel, sound.volume * requestedGain);
-      duck(backing.gain, time, 1, Math.max(0.1, 1 - kickLevel * 0.45), 0.024, 0.065);
-      const accompanimentLevel = accompanimentGain * Math.max(0.06, 1 - kickLevel * 0.53);
-      duck(accompaniment.gain, time, accompanimentGain, accompanimentLevel, 0.012, 0.048);
-      const gain = kickLevel / (sound.volume * levels.kick);
-      drum(context, parts.kick, sound.drum, time, sound.volume, gain);
-    } else if (sound.drum) drum(context, parts[part], sound.drum, time, sound.volume);
+      const kickLevel = Math.min(maxKickLevel, volume * requestedGain);
+      if (kickLevel > 0) {
+        duck(backing.gain, time, 1, Math.max(0.1, 1 - kickLevel * 0.45), 0.024, 0.065);
+        const accompanimentLevel = accompanimentGain * Math.max(0.06, 1 - kickLevel * 0.53);
+        duck(accompaniment.gain, time, accompanimentGain, accompanimentLevel, 0.012, 0.048);
+      }
+      const gain = volume ? kickLevel / (volume * levels.kick) : kickGain;
+      drum(context, outputs.kick, sound.drum, time, sound.volume, gain, volume);
+    } else if (sound.drum) drum(context, outputs[part], sound.drum, time, sound.volume);
     else
       note(
         context,
-        parts[part],
+        outputs[part],
         sound.midi,
         time,
         sound.volume,
         part === 'bass' || part === 'chords' ? part : sound.instrument,
-        sound.duration * stepSeconds(project),
+        Math.min(sound.duration, (slice?.end ?? Infinity) - step) * stepSeconds(project),
       );
   }
 }
@@ -318,6 +363,7 @@ export class AudioEngine {
   private context?: AudioContext;
   private output?: GainNode;
   private mix?: ReturnType<typeof createMix> & { limiter: DynamicsCompressorNode };
+  private sections?: SectionMix[];
   private levels = defaultPlaybackLevels;
   private previewOutput?: GainNode;
   private timer?: ReturnType<typeof setInterval>;
@@ -332,6 +378,15 @@ export class AudioEngine {
     this.mix.limiter.threshold.setTargetAtTime(limiterThreshold(levels), time, 0.01);
     for (const [part] of playbackParts)
       this.mix.parts[part].gain.setTargetAtTime(levels[part], time, 0.01);
+  }
+  setSectionVolume(index: number, layer: keyof SectionVolumes, volume: number) {
+    const section = this.sections?.[index];
+    if (!section || !this.context) return;
+    section.volumes[layer] = volume;
+    for (const [name] of playbackParts) {
+      if (volumeLayer[name] === layer)
+        section.parts[name].gain.setTargetAtTime(volume, this.context.currentTime, 0.01);
+    }
   }
   private async ready() {
     if (!this.context || this.context.state === 'closed') this.context = new AudioContext();
@@ -352,8 +407,15 @@ export class AudioEngine {
     this.output = output;
     const mix = { ...createMix(context, input, this.levels, range), limiter };
     this.mix = mix;
+    const score = getProject();
+    const sections =
+      range?.liveMix && 'parts' in score
+        ? score.parts.map(({ volumes }) => createSectionMix(context, mix.parts, volumes))
+        : undefined;
+    this.sections = sections;
     const end = range?.end ?? scoreLength(getProject(), range?.arrangement);
     let step = range?.start ?? 0;
+    const loopStart = range?.loopStart ?? step;
     let time = context.currentTime + 0.05;
     let endsAt: number | undefined;
     let missedAudio = false;
@@ -364,18 +426,32 @@ export class AudioEngine {
         missedAudio = true;
         const secondsPerStep = stepSeconds(getProject());
         const missed = Math.ceil((context.currentTime + 0.02 - time) / secondsPerStep);
-        const start = range?.start ?? 0;
-        if (range?.loop === false && step + missed >= end) {
-          endsAt = context.currentTime;
-          return;
+        step += missed;
+        if (step >= end) {
+          if (range?.loop === false) {
+            endsAt = context.currentTime;
+            return;
+          }
+          step = loopStart + ((step - end) % (end - loopStart));
         }
-        const length = end - start;
-        step = start + ((step - start + missed) % length);
         time += missed * secondsPerStep;
       }
       while (time < context.currentTime + 0.12) {
         const project = getProject();
-        scheduleStep(context, mix, project, step, time, range?.arrangement);
+        const position =
+          sections && 'parts' in project
+            ? barPosition(project, Math.floor(step / barGrid(project.meter).steps))
+            : null;
+        scheduleStep(
+          context,
+          mix,
+          project,
+          step,
+          time,
+          range?.arrangement,
+          position ? sections?.[position.idx] : undefined,
+          range?.audition ? range : undefined,
+        );
         this.queue.push({ step, time });
         step++;
         time += stepSeconds(project);
@@ -384,7 +460,7 @@ export class AudioEngine {
             endsAt = time;
             break;
           }
-          step = range?.start ?? 0;
+          step = loopStart;
         }
       }
     };
@@ -414,6 +490,7 @@ export class AudioEngine {
     this.output = undefined;
     this.previewOutput = undefined;
     this.mix = undefined;
+    this.sections = undefined;
   }
   async preview(
     midiOrDrum: number | DrumId,

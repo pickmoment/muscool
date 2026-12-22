@@ -12,7 +12,6 @@ import {
 } from '../../music/measure';
 import {
   barNotes,
-  changeMeter,
   hasBeat,
   maxSongBars,
   partBars,
@@ -193,24 +192,9 @@ export default function MeasureEditor({ editor, initial, selectMeasure, guided, 
               <Hum
                 {...editor}
                 availableBars={count - bar + maxSongBars - totalBars}
-                applySetup={({ meter, bpm }) => {
-                  const current = song.meter ?? defaultMeter;
-                  if (
-                    current.signature === meter.signature &&
-                    current.division === meter.division
-                  ) {
-                    if (song.bpm !== bpm) change({ ...song, bpm });
-                    return true;
-                  }
-                  const next = changeMeter(song, meter);
-                  if (!next) return false;
-                  change({ ...next, bpm });
-                  return true;
-                }}
-                apply={(nextPart, firstBar) => {
-                  const parts = [...song.parts];
-                  parts[idx] = nextPart;
-                  change({ ...song, parts }, idx, firstBar);
+                allowFree
+                apply={(next, firstBar) => {
+                  change(next, idx, firstBar);
                   notify('선택한 마디에 허밍 가락을 넣었어요.');
                 }}
               />

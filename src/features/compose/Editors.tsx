@@ -94,6 +94,7 @@ type NoteEditor = Pick<
 export function Melody(props: NoteEditor & { guided?: boolean }) {
   const { part, edit, bar, free, selectBar, play, playing, offset, transport } = props;
   const [detail, setDetail] = useState(!isSimple(part));
+  const idx = Math.max(0, props.song.parts.indexOf(part));
 
   const standard = isDefaultMeter(props.song.meter);
   const size = barGrid(props.song.meter).steps;
@@ -235,18 +236,19 @@ export function Melody(props: NoteEditor & { guided?: boolean }) {
           )}
           <Hum
             {...props}
-            idx={Math.max(0, props.song.parts.indexOf(part))}
+            idx={idx}
             bar={simple ? 0 : bar}
             availableBars={simple ? 1 : partBars(part) - bar}
             simple={simple}
-            apply={(next, firstBar) =>
+            apply={(next, firstBar) => {
+              const recorded = next.parts[idx];
               edit((p) => {
-                p.melody = next.melody;
-                p.lengths = next.lengths;
-                p.strengths = next.strengths;
+                p.melody = recorded.melody;
+                p.lengths = recorded.lengths;
+                p.strengths = recorded.strengths;
                 if (simple) repeatPhrase(p, 0);
-              }, firstBar)
-            }
+              }, firstBar);
+            }}
           />
         </div>
       )}

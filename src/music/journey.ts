@@ -61,6 +61,7 @@ export function studyWork(course: Course, source?: Song, bar?: number, reviewOf?
     s.bpm = source.bpm;
     if (bar === undefined) {
       s.parts = structuredClone(source.parts);
+      if (source.themes) s.themes = structuredClone(source.themes);
       s.name = (source.name.slice(0, 48) + ' · 연습').trim();
     } else {
       const position = barPosition(source, bar)!;

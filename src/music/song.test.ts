@@ -4,6 +4,7 @@ import {
   arrange,
   barPosition,
   barNotes,
+  changeMeter,
   changePitch,
   coachTips,
   endingPitch,
@@ -19,13 +20,23 @@ import {
   parseSong,
   partBars,
   partLabel,
+  placeTheme,
+  randomSong,
+  randomTheme,
+  removeTheme,
+  removePlacement,
+  renameTheme,
   repeatPhrase,
   resizeMelodyNote,
   resizePart,
+  resetTheme,
   roles,
   songDuration,
+  songBars,
   songLength,
   suggestion,
+  themeWorkspace,
+  withThemeLibrary,
 } from './song';
 import { hasAudibleMaterial } from './arrangement';
 import { lessons } from '../content/lessons';
@@ -33,6 +44,23 @@ import { lessonExample } from '../content/examples';
 import { sounds } from '../audio/score';
 
 describe('한 곡 만들기', () => {
+  it('곡 구성 사본을 바꾸거나 전부 빼도 원본 주제로 다시 배치할 수 있다', () => {
+    const original = renameTheme(newSong(0), 0, '바람')!;
+    const arranged = withThemeLibrary(original);
+    arranged.parts = [{ ...arranged.parts[0], melody: [...arranged.parts[0].melody] }];
+    arranged.parts[0].melody[0] = null;
+    const cleared = removePlacement(arranged, 0)!;
+    expect(hasAudibleMaterial(cleared.parts[0])).toBe(false);
+    expect(partLabel(themeWorkspace(cleared).parts[0])).toBe('바람');
+    expect(themeWorkspace(cleared).parts[0].melody).toEqual(original.parts[0].melody);
+    const replaced = placeTheme(cleared, 0, 0, true)!;
+    expect(replaced.parts[0].melody).toEqual(original.parts[0].melody);
+    expect(replaced.parts[0]).not.toBe(replaced.themes![0]);
+    expect(parseSong(structuredClone(replaced))).toEqual(replaced);
+    const changed = changeMeter(replaced, { signature: '6/8', division: 1 })!;
+    expect(changed.parts[0].melody).toHaveLength(24);
+    expect(changed.themes![0].melody).toHaveLength(24);
+  });
   it('반복을 앞쪽에 배치하거나 저장해도 원본 주제만 주제 목록에 남는다', () => {
     const song = appendTheme(newSong(-1, 1), 0)!;
     const [first, second] = song.parts;
@@ -101,6 +129,135 @@ describe('한 곡 만들기', () => {
   );
   it('자유 작곡은 빈 곡으로 시작한다', () =>
     expect(hasAudibleMaterial(newSong(-1).parts[0])).toBe(false));
+  it('무작위 시작은 소리가 다른 편집 가능한 네 마디를 만든다', () => {
+    const first = randomSong(() => 0);
+    const second = randomSong(() => 0.999);
+    expect(first.parts[0].melody).not.toEqual(second.parts[0].melody);
+    expect(first.parts[0].harmony.chords).not.toEqual(second.parts[0].harmony.chords);
+    for (const song of [first, second]) {
+      const [part] = song.parts;
+      expect(partBars(part)).toBe(4);
+      expect(part.drums.kick.some(Boolean)).toBe(true);
+      for (let bar = 0; bar < 4; bar++) expect(barNotes(part, bar).length).toBeGreaterThan(0);
+      expect(parseSong(JSON.parse(JSON.stringify(song)))).toEqual(song);
+    }
+  });
+  it('선택한 마디 수를 채우고 올라가거나 내려가는 가락을 만든다', () => {
+    const rising = randomSong(() => 0.42, { bars: 7, direction: 'rising' });
+    const falling = randomSong(() => 0.42, { bars: 7, direction: 'falling' });
+    const risingNotes = rising.parts[0].melody.filter((note) => note !== null);
+    const fallingNotes = falling.parts[0].melody.filter((note) => note !== null);
+    expect(songBars(rising)).toBe(7);
+    expect(songBars(falling)).toBe(7);
+    expect(risingNotes.at(-1)!).toBeGreaterThan(risingNotes[0]);
+    expect(fallingNotes.at(-1)!).toBeLessThan(fallingNotes[0]);
+    expect(parseSong(structuredClone(rising))).toEqual(rising);
+
+    const oneNote = newSong(-1, 1);
+    oneNote.parts[0].melody[0] = 64;
+    const variation = randomTheme(oneNote, 0, {
+      bars: 1,
+      direction: 'rising',
+      random: () => 0.42,
+    })!;
+    const [low, high] = variation.parts[1].melody.filter((note) => note !== null);
+    expect(high).toBeGreaterThan(low);
+  });
+  it('차분한 가락보다 리듬감 있는 가락의 음 시작이 촘촘하고 빠르다', () => {
+    const calm = randomSong(() => 0.42, { bars: 3, direction: 'calm' });
+    const rhythmic = randomSong(() => 0.42, { bars: 3, direction: 'rhythmic' });
+    const onsets = (song: typeof calm) =>
+      song.parts[0].melody.filter((note) => note !== null).length;
+    expect(rhythmic.bpm).toBeGreaterThan(calm.bpm);
+    expect(onsets(rhythmic)).toBeGreaterThan(onsets(calm));
+  });
+  it('바탕 주제의 박자와 반주로 다른 가락을 뽑고 원래 곡은 그대로 둔다', () => {
+    const base = changeMeter(newSong(0), { signature: '6/8', division: 1 })!;
+    const before = structuredClone(base);
+    const first = randomTheme(base, 0, { random: () => 0 })!;
+    const second = randomTheme(base, 0, { random: () => 0.98 })!;
+    expect(first).toMatchObject({ bpm: base.bpm, meter: base.meter });
+    expect(first.parts[1].drums).toEqual(base.parts[0].drums);
+    expect(first.parts[1].harmony).toEqual(base.parts[0].harmony);
+    expect(first.parts[1].melody.map(Boolean)).toEqual(base.parts[0].melody.map(Boolean));
+    expect(first.parts[1].melody).not.toEqual(base.parts[0].melody);
+    expect(first.parts[1]).not.toEqual(second.parts[1]);
+    expect(parseSong(structuredClone(first))).toEqual(first);
+    expect(base).toEqual(before);
+  });
+  it('다른 주제의 리듬으로 다시 만들면서 대상 주제의 길이, 반주, 이름을 유지한다', () => {
+    let base = appendTheme(newSong(0), 0)!;
+    base.parts[1].melody[2] = 67;
+    base = renameTheme(base, 0, '거리를 걷는 가락')!;
+    const variant = randomTheme(base, 1, { target: 0, random: () => 0.5 })!;
+    expect(variant.parts[0].melody.flatMap((note, step) => (note === null ? [] : [step]))).toEqual([
+      2, 18, 34, 50,
+    ]);
+    expect(variant.parts[0].harmony).toEqual(base.parts[0].harmony);
+    expect(partLabel(variant.parts[0])).toBe('거리를 걷는 가락');
+    expect(songBars(variant)).toBe(songBars(base));
+    expect(variant.parts[1]).toBe(base.parts[1]);
+    const empty = resetTheme(base, 0)!;
+    expect(sounds(empty, 0)).toHaveLength(0);
+    expect(partBars(empty.parts[0])).toBe(4);
+    expect(partLabel(empty.parts[0])).toBe('거리를 걷는 가락');
+  });
+  it('32마디에 맞춰 후보를 만들고 꽉 찬 곡에서는 기존 주제를 다시 만든다', () => {
+    const song = newSong(0);
+    song.parts[0] = resizePart(song.parts[0], 31, 4);
+    const full = randomTheme(song, 0, { random: () => 0.5 })!;
+    expect(songBars(full)).toBe(32);
+    expect(partBars(full.parts[1])).toBe(1);
+    expect(randomTheme(full, 0)).toBeNull();
+    expect(randomTheme(full, null, { target: 1, bars: 2 })).toBeNull();
+    expect(songBars(randomTheme(full, null, { target: 0 })!)).toBe(32);
+  });
+  it('바탕 주제 없이도 현재 박자와 빠르기로 만들며 자기 자신은 바탕으로 삼지 않는다', () => {
+    const base = changeMeter(newSong(0), { signature: '6/8', division: 1 })!;
+    const standalone = randomTheme(base, null, { bars: 2, random: () => 0.4 })!;
+    expect(standalone).toMatchObject({ meter: base.meter, bpm: base.bpm });
+    expect(partBars(standalone.parts[1])).toBe(2);
+    expect(hasAudibleMaterial(standalone.parts[1])).toBe(true);
+    expect(parseSong(structuredClone(standalone))).toEqual(standalone);
+    expect(randomTheme(base, 0, { target: 0 })).toBeNull();
+    const replacement = randomTheme(base, null, { target: 0, bars: 2, random: () => 0.4 })!;
+    expect(replacement.parts[0].harmony.chords).toEqual(base.parts[0].harmony.chords.slice(0, 2));
+    expect(partBars(replacement.parts[0])).toBe(2);
+  });
+  it('무작위로 주제 길이를 바꿀 때 반주를 이어 쓰고 다른 주제를 유지한다', () => {
+    const base = appendTheme(newSong(0), 0)!;
+    const src = base.parts[0];
+    const next = randomTheme(base, null, {
+      target: 0,
+      bars: 6,
+      direction: 'rising',
+      random: () => 0.42,
+    })!;
+    expect(partBars(next.parts[0])).toBe(6);
+    expect(next.parts[0].harmony.chords).toEqual([
+      ...src.harmony.chords,
+      ...src.harmony.chords.slice(0, 2),
+    ]);
+    expect(next.parts[0].drums.kick.slice(64)).toEqual(src.drums.kick.slice(0, 32));
+    expect(next.parts[1]).toBe(base.parts[1]);
+    expect(next.bpm).toBe(base.bpm);
+    expect(parseSong(structuredClone(next))).toEqual(next);
+  });
+  it('주제 이름을 저장하고 삭제한 주제의 사본과 다른 주제를 유지한다', () => {
+    const base = appendTheme(newSong(0), 0)!;
+    base.parts.push(arrange(base.parts[0], '응답'));
+    const named = renameTheme(base, 0, '  첫발  ')!;
+    const parsed = parseSong(structuredClone(named));
+    expect(parsed.parts.map(partLabel)).toEqual(['첫발', '주제 2', '응답 · 첫발']);
+    expect(partLabel(renameTheme(parsed, 0, '')!.parts[0])).toBe('주제 1');
+    const removed = removeTheme(parsed, 0)!;
+    expect(removed.song.parts).toEqual(parsed.parts.slice(1));
+    expect(removed.selected).toBe(0);
+    const last = removeTheme({ ...parsed, parts: [parsed.parts[0]] }, 0)!;
+    expect(last.song.parts.map(partLabel)).toEqual(['주제 1']);
+    expect(songBars(last.song)).toBe(1);
+    expect(hasAudibleMaterial(last.song.parts[0])).toBe(false);
+  });
   it('끝음을 선택하거나 원래 반복으로 돌아가도 나머지 세 마디를 보존한다', () => {
     const p = newSong(0).parts[0],
       original = structuredClone(p);

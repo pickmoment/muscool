@@ -2,7 +2,7 @@ import { playbackFrame, playbackLength } from '../music/arrangement';
 import { CHORDS, backingNotes, type ChordId } from '../music/chords';
 import { backingStyles, type BackingPattern } from '../music/backing';
 import type { DrumId, Project, Instrument, MusicSection } from '../music/model';
-import { barPosition, melodyDuration, melodySpace, songLength } from '../music/song';
+import { barPosition, lastNote, melodyDuration, melodySpace, songLength } from '../music/song';
 import type { Song } from '../music/song';
 import { barGrid, quartersPerStep } from '../music/meter';
 
@@ -68,13 +68,20 @@ function styledBacking(
   return events;
 }
 
-export function sounds(score: Score, tick: number, arranged = false): Sound[] {
+export function sounds(
+  score: Score,
+  tick: number,
+  arranged = false,
+  volumeOverride?: MusicSection['volumes'],
+  carryMelody = false,
+): Sound[] {
   const grid = barGrid('parts' in score ? score.meter : undefined);
   const position = 'parts' in score ? barPosition(score, Math.floor(tick / grid.steps)) : null;
   const part = 'parts' in score && position ? score.parts[position.idx] : undefined;
   const frame = 'parts' in score ? undefined : playbackFrame(score, tick, arranged);
   const p = part ?? frame?.section;
   if (!p) return [];
+  const volumes = volumeOverride ?? p.volumes;
   const i = position ? tick - position.start * grid.steps : frame!.step,
     events: Sound[] = [];
   const withinBar = i % grid.steps;
@@ -84,7 +91,7 @@ export function sounds(score: Score, tick: number, arranged = false): Sound[] {
         channel: 9,
         midi: drums[drum],
         duration: 1,
-        volume: p.volumes.drums * (drum === 'hat' && !grid.starts.includes(withinBar) ? 0.72 : 1),
+        volume: volumes.drums * (drum === 'hat' && !grid.starts.includes(withinBar) ? 0.72 : 1),
         drum,
         instrument: 'soft',
       });
@@ -93,7 +100,7 @@ export function sounds(score: Score, tick: number, arranged = false): Sound[] {
   const bar = Math.floor(i / grid.steps);
   const id = p.harmony.chords[bar];
   const pattern = p.harmony.patterns?.[bar];
-  if (pattern && id) events.push(...styledBacking(pattern, id, withinBar, grid.steps, p.volumes));
+  if (pattern && id) events.push(...styledBacking(pattern, id, withinBar, grid.steps, volumes));
   const harmony = pattern
     ? null
     : part
@@ -107,7 +114,7 @@ export function sounds(score: Score, tick: number, arranged = false): Sound[] {
       events.push({
         channel: 1,
         midi,
-        volume: p.volumes.chords * 0.45,
+        volume: volumes.chords * 0.45,
         instrument: 'soft',
         duration: Math.max(1, span - 1),
       });
@@ -115,18 +122,23 @@ export function sounds(score: Score, tick: number, arranged = false): Sound[] {
       events.push({
         channel: 2,
         midi: harmony.bass,
-        volume: p.volumes.bass * 0.7,
+        volume: volumes.bass * 0.7,
         instrument: 'pluck',
         duration: Math.max(1, Math.floor((span * 5) / 8)),
       });
   }
-  const midi = p.melody[i];
+  const previous = carryMelody && part && withinBar === 0 && bar > 0 ? lastNote(part, bar - 1) : -1;
+  const noteIndex =
+    part && previous >= 0 && previous + melodyDuration(part, previous) > i ? previous : i;
+  const midi = p.melody[noteIndex];
   if (midi !== null) {
     events.push({
       channel: 0,
       midi,
-      volume: p.volumes.melody * (part ? part.strengths[i] / 100 : 1),
-      duration: part ? melodyDuration(part, i) : Math.min(3, melodySpace(p, i)),
+      volume: volumes.melody * (part ? part.strengths[noteIndex] / 100 : 1),
+      duration: part
+        ? noteIndex + melodyDuration(part, noteIndex) - i
+        : Math.min(3, melodySpace(p, i)),
       instrument: p.instrument,
     });
   }

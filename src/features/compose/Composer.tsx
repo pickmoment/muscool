@@ -1,7 +1,7 @@
 import Studio from '../lessons/Studio';
 import type { PlaybackPart } from '../../audio/playbackLevels';
 import { planFor } from '../../content/journeys';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,8 +22,6 @@ import {
 import type { Work } from '../../storage/database';
 import type { Transport } from '../../audio/useTransport';
 import {
-  appendTheme,
-  barNotes,
   barPosition,
   isTheme,
   maxSongBars,
@@ -32,6 +30,8 @@ import {
   partLabel,
   partRange,
   partStartBar,
+  placeTheme,
+  removePlacement,
   songBars,
   changeMeter,
   songDuration,
@@ -39,6 +39,8 @@ import {
   arrange,
   roles,
   voices,
+  themeWorkspace,
+  withThemeLibrary,
 } from '../../music/song';
 import {
   barGrid,
@@ -59,6 +61,9 @@ import { backup } from './Collection';
 import Cover from './Cover';
 import MeasureEditor from './MeasureEditor';
 import Coach from './Coach';
+import { RecentComparison, SongTimeline } from './CompositionListening';
+import ThemeActions from './ThemeActions';
+import SectionTransition from './SectionTransition';
 
 type Props = {
   studying?: boolean;
@@ -88,7 +93,7 @@ export type Editor = {
   ) => void;
   playing: string;
   playingBar: number | null;
-  change: (s: Song, part?: number, bar?: number) => void;
+  change: (s: Song, part?: number, bar?: number, options?: { keepFinished?: boolean }) => void;
   notify: Props['notify'];
 };
 const stages = [
@@ -96,24 +101,36 @@ const stages = [
   [2, '곡 구성'],
   [3, '마무리'],
 ] as const;
-const emptyHistory: { song: Song; part: number; bar: number }[] = [];
+const emptyHistory: { song: Song; part: number; bar: number; stage: number }[] = [];
 export default function Composer({ studying, work, save, status, transport, notify }: Props) {
-  const { song, stage, free, versions } = work;
+  const { stage, free, versions } = work;
+  const themesOnly = stage < 2;
+  const storedSong = useMemo(
+    () =>
+      stage >= 2 || work.song.parts.some((part) => !isTheme(part))
+        ? withThemeLibrary(work.song)
+        : work.song,
+    [work.song, stage],
+  );
+  const song = useMemo(
+    () => (themesOnly ? themeWorkspace(storedSong) : storedSong),
+    [storedSong, themesOnly],
+  );
   const meter = song.meter ?? defaultMeter;
   const barSteps = barGrid(meter).steps;
   const namedParts = numberThemes(song.parts);
-  const themesOnly = stage < 2;
   const themeIndexes = namedParts.flatMap((part, i) => (isTheme(part) ? [i] : []));
   const visibleParts = namedParts.flatMap((part, i) =>
     !themesOnly || isTheme(part) ? [{ part, i }] : [],
   );
   const totalBars = songBars(song);
   const study = studying ? work.study : undefined;
+  const initialPart = Math.min(work.part, song.parts.length - 1);
   const [past, setPast] = useState(emptyHistory),
     [future, setFuture] = useState(emptyHistory);
   const [selectedBar, setSelectedBar] = useState(
-      partStartBar(song, work.part) +
-        Math.min(study?.bar ?? 0, partBars(song.parts[work.part] ?? song.parts[0]) - 1),
+      partStartBar(song, initialPart) +
+        Math.min(study?.bar ?? 0, partBars(song.parts[initialPart]) - 1),
     ),
     [loop, setLoop] = useState(false);
   const [dialog, show] = useState<'name' | 'finish' | 'history' | null>(null),
@@ -127,24 +144,29 @@ export default function Composer({ studying, work, save, status, transport, noti
     playing && playing === songPlayback.current && transport.step >= 0
       ? Math.floor(transport.step / barSteps)
       : null;
-  const requestedBar = Math.min(playingBar ?? selectedBar, totalBars - 1);
-  const requested = barPosition(song, requestedBar)!;
-  const sourceTheme = (index: number) =>
-    themeIndexes.find((i) => namedParts[i].theme === namedParts[index]?.theme) ?? themeIndexes[0];
-  const focus =
-    themesOnly && themeIndexes.length > 0 && !isTheme(namedParts[requested.idx])
-      ? barPosition(song, partStartBar(song, sourceTheme(requested.idx)))!
-      : requested;
-  const { idx, bar, start: sectionStart } = focus;
+  const followBar =
+    stage === 3 || playing.startsWith('timeline-') || playing.startsWith('compare-')
+      ? null
+      : playingBar;
+  const requestedBar = Math.min(followBar ?? selectedBar, totalBars - 1);
+  const { idx, bar, start: sectionStart } = barPosition(song, requestedBar)!;
   const visibleBar = sectionStart + bar;
   const part = song.parts[idx];
+  const snapshot = { song: storedSong, part: idx, bar, stage };
+  const previousEdit = past.at(-1);
+  const comparison =
+    previousEdit && previousEdit.stage < 2 === themesOnly
+      ? themesOnly
+        ? themeWorkspace(previousEdit.song)
+        : previousEdit.song
+      : undefined;
   const sectionSteps = barSteps * partBars(part);
   const offset = sectionStart * barSteps;
   useEffect(() => {
-    if (playingBar !== null && playingBar === visibleBar) setSelectedBar(playingBar);
-  }, [playingBar, visibleBar]);
+    if (followBar !== null && followBar === visibleBar) setSelectedBar(followBar);
+  }, [followBar, visibleBar]);
 
-  const play: Editor['play'] = (
+  const startPlayback: Editor['play'] = (
     id,
     s = song,
     start = offset,
@@ -152,10 +174,6 @@ export default function Composer({ studying, work, save, status, transport, noti
     repeat = false,
     solo,
   ) => {
-    if (playing === id && id !== 'sample' && id !== 'measure-progression') {
-      transport.stop();
-      return;
-    }
     songPlayback.current =
       s === song ||
       id === 'sample' ||
@@ -163,15 +181,40 @@ export default function Composer({ studying, work, save, status, transport, noti
       id.startsWith('measure-candidate-')
         ? id
         : '';
-    void transport.start(s, { start, end, loop: repeat, solo }, undefined, id);
+    const liveMix = stage === 3 && s === song && !id.startsWith('compare-');
+    const audition = id.startsWith('timeline-') || id.startsWith('compare-');
+    void transport.start(
+      liveMix ? undefined : s,
+      {
+        start,
+        end,
+        loop: repeat,
+        loopStart: id === 'all' ? 0 : undefined,
+        solo,
+        liveMix,
+        audition,
+      },
+      undefined,
+      id,
+    );
   };
-  const update = (patch: Partial<Work>, nextBar = bar) => {
-    transport.stop();
-    const nextSong = patch.song ?? { ...song, updatedAt: Date.now() };
-    const nextPart = Math.min(patch.part ?? idx, nextSong.parts.length - 1);
+  const play: Editor['play'] = (id, ...args) => {
+    if (playing === id && id !== 'sample' && id !== 'measure-progression') transport.stop();
+    else startPlayback(id, ...args);
+  };
+  const update = (patch: Partial<Work>, nextBar = bar, keepPlaying = false) => {
+    if (!keepPlaying) transport.stop();
+    const nextStage = patch.stage ?? stage;
+    const draft = patch.song ?? { ...storedSong, updatedAt: Date.now() };
+    const nextSong =
+      nextStage >= 2 || draft.parts.some((part) => !isTheme(part))
+        ? withThemeLibrary(draft)
+        : draft;
+    const workspace = nextStage < 2 ? themeWorkspace(nextSong) : nextSong;
+    const nextPart = Math.min(patch.part ?? idx, workspace.parts.length - 1);
     const nextStudy = patch.study ?? work.study;
-    const barInPart = Math.min(nextBar, partBars(nextSong.parts[nextPart]) - 1);
-    setSelectedBar(partStartBar(nextSong, nextPart) + barInPart);
+    const barInPart = Math.min(nextBar, partBars(workspace.parts[nextPart]) - 1);
+    setSelectedBar(partStartBar(workspace, nextPart) + barInPart);
     save({
       ...work,
       ...patch,
@@ -180,16 +223,62 @@ export default function Composer({ studying, work, save, status, transport, noti
       song: nextSong,
     });
   };
-  const change = (next: Song, part = idx, nextBar = bar) => {
-    setPast([...past.slice(-39), { song, part: idx, bar }]);
+  const remember = () => {
+    setPast((history) => [...history.slice(-39), snapshot]);
     setFuture([]);
+  };
+  const change: Editor['change'] = (
+    next,
+    part = idx,
+    nextBar = bar,
+    { keepFinished = false } = {},
+  ) => {
+    let parts = numberThemes(next.parts);
+    let draft = { ...next, parts, finished: keepFinished && next.finished };
+    if (themesOnly && storedSong.themes) {
+      const nextMeter = next.meter ?? defaultMeter;
+      const meterChanged =
+        nextMeter.signature !== meter.signature || nextMeter.division !== meter.division;
+      const arrangement = meterChanged
+        ? changeMeter({ ...storedSong, themes: undefined }, nextMeter)
+        : storedSong;
+      if (!arrangement) {
+        notify('곡 구성의 소리가 새 박자의 칸에 다 들어가지 않아요.');
+        return;
+      }
+      if (parts.length > song.parts.length) {
+        const added = parts[parts.length - 1];
+        const highestPlaced = Math.max(0, ...storedSong.parts.map((part) => part.theme ?? 0));
+        if ((added.theme ?? 0) <= highestPlaced)
+          parts = [...parts.slice(0, -1), { ...added, theme: highestPlaced + 1 }];
+      }
+      draft = {
+        ...draft,
+        parts: arrangement.parts,
+        themes: parts,
+        finished: !meterChanged && next.bpm === storedSong.bpm && storedSong.finished,
+      };
+    }
+    remember();
     update(
       {
-        song: { ...next, parts: numberThemes(next.parts), updatedAt: Date.now(), finished: false },
+        song: { ...draft, updatedAt: Date.now() },
         part,
       },
       nextBar,
     );
+  };
+  const setVolume = (layer: keyof Part['volumes'], volume: number) => {
+    transport.setSectionVolume(idx, layer, volume);
+    if (part.volumes[layer] === volume) return;
+    const parts = [...song.parts];
+    parts[idx] = { ...part, volumes: { ...part.volumes, [layer]: volume } };
+    remember();
+    save({
+      ...work,
+      part: idx,
+      song: { ...song, parts, finished: false, updatedAt: Date.now() },
+    });
   };
   const edit: Editor['edit'] = (fn, preview) => {
     const next = structuredClone(song);
@@ -202,7 +291,6 @@ export default function Composer({ studying, work, save, status, transport, noti
     const source = redo ? future : past,
       target = source.at(-1);
     if (!target) return;
-    const snapshot = { song, part: idx, bar };
     if (redo) {
       setPast([...past, snapshot]);
       setFuture(future.slice(0, -1));
@@ -210,7 +298,12 @@ export default function Composer({ studying, work, save, status, transport, noti
       setPast(past.slice(0, -1));
       setFuture([...future, snapshot]);
     }
-    update({ part: target.part, song: { ...target.song, updatedAt: Date.now() } }, target.bar);
+    const restoredStage = target.stage < 2 === themesOnly ? stage : target.stage;
+    if (restoredStage !== stage) setEditingSection(false);
+    update(
+      { stage: restoredStage, part: target.part, song: { ...target.song, updatedAt: Date.now() } },
+      target.bar,
+    );
   };
   const selectMeasure = (absoluteBar: number) => {
     const position = barPosition(song, absoluteBar);
@@ -225,9 +318,8 @@ export default function Composer({ studying, work, save, status, transport, noti
   const editMeasure = (absoluteBar: number) => {
     const position = barPosition(song, absoluteBar);
     if (!position) return;
-    const derived = !isTheme(namedParts[position.idx]);
-    setEditingSection(derived);
-    update({ stage: derived ? 2 : 0, part: position.idx }, position.bar);
+    setEditingSection(!themesOnly);
+    update({ stage: themesOnly ? 0 : 2, part: position.idx }, position.bar);
   };
   const move = (n: number) => {
     if (n === 2 && sectionEditor) {
@@ -237,8 +329,14 @@ export default function Composer({ studying, work, save, status, transport, noti
     }
     if (n === stage || (n === 0 && stage === 1)) return;
     setEditingSection(false);
-    const target = n === 0 ? (sourceTheme(idx) ?? idx) : idx;
-    update({ stage: n, part: target }, target === idx ? bar : 0);
+    const nextSong = withThemeLibrary(storedSong);
+    const targetParts = n < 2 ? themeWorkspace(nextSong).parts : nextSong.parts;
+    const switching = n < 2 !== themesOnly;
+    const matching = numberThemes(targetParts).findIndex(
+      (part) => part.theme === namedParts[idx].theme,
+    );
+    const target = switching ? Math.max(0, matching) : idx;
+    update({ stage: n, song: nextSong, part: target }, switching ? 0 : bar);
     if (!study) window.scrollTo(0, 0);
   };
   const open = (kind: NonNullable<typeof dialog>) => {
@@ -272,10 +370,10 @@ export default function Composer({ studying, work, save, status, transport, noti
   const confirm = () => {
     if (!name.trim()) return;
     const next = {
-      ...song,
+      ...storedSong,
       name: name.trim(),
       updatedAt: Date.now(),
-      finished: dialog === 'finish' || song.finished,
+      finished: dialog === 'finish' || storedSong.finished,
     };
     update({
       song: next,
@@ -287,7 +385,18 @@ export default function Composer({ studying, work, save, status, transport, noti
     show(null);
     if (dialog === 'finish') notify('완성한 곡과 이 버전을 내 음악에 담았어요.');
   };
-  const full = () => play('all', song, 0, songLength(song), loop);
+  const full = () => {
+    const score = themesOnly ? storedSong : song;
+    play('all', score, 0, songLength(score), loop);
+  };
+  const selectStructurePart = (part: number) => {
+    if (playing !== 'all') {
+      update({ part });
+      return;
+    }
+    update({ part }, 0, true);
+    startPlayback('all', song, partStartBar(song, part) * barSteps, songLength(song), loop);
+  };
   const listenWorkspace = () => {
     if (transport.playing) {
       transport.stop();
@@ -371,18 +480,7 @@ export default function Composer({ studying, work, save, status, transport, noti
                 </button>
               ))}
             </div>
-            <button
-              className="mc-btn"
-              disabled={totalBars >= maxSongBars}
-              onClick={() => {
-                const next = appendTheme(song, idx);
-                if (!next) return;
-                change(next, next.parts.length - 1, 0);
-                notify(partLabel(next.parts.at(-1)!) + '를 한 마디로 시작해요.');
-              }}
-            >
-              <Plus size={15} />새 주제
-            </button>
+            <ThemeActions {...editor} />
           </div>
           {themeIndexes.length > 0 ? (
             <MeasureEditor
@@ -419,14 +517,14 @@ export default function Composer({ studying, work, save, status, transport, noti
       ) : stage === 2 ? (
         <Structure
           {...editor}
-          select={(i) => update({ part: i })}
+          select={selectStructurePart}
           openSection={() => {
             transport.stop();
             setEditingSection(true);
           }}
         />
       ) : (
-        <Finish {...editor} history={() => open('history')} />
+        <Finish {...editor} setVolume={setVolume} history={() => open('history')} />
       )}
     </>
   );
@@ -491,6 +589,9 @@ export default function Composer({ studying, work, save, status, transport, noti
           themesOnly={themesOnly}
           listenScope={listenScope}
           listenWorkspace={listenWorkspace}
+          selectStructurePart={
+            stage === 2 && !sectionEditor && playing === 'all' ? selectStructurePart : undefined
+          }
           editMeasure={editMeasure}
           saveStudy={(next, part = idx, stage = work.stage, keepPlaying = false) => {
             if (keepPlaying) save({ ...work, study: next, stage, part });
@@ -554,44 +655,18 @@ export default function Composer({ studying, work, save, status, transport, noti
               </div>
             </div>
             <aside className="mc-aside">
-              <div className="mc-timeline">
-                <div className="mc-line">
-                  <h3>{themesOnly ? '주제 목록' : '내 곡의 흐름'}</h3>
-                  <button onClick={() => move(2)}>구성 편집</button>
-                </div>
-                {visibleParts.map(({ part: p, i }) => (
-                  <button
-                    key={i}
-                    className="mc-flow"
-                    aria-label={partLabel(p) + ' · ' + partRange(song, i) + ' 편집'}
-                    aria-pressed={i === idx}
-                    onClick={() => update({ part: i }, 0)}
-                  >
-                    <span>
-                      {partLabel(p)} · {partRange(song, i)}
-                    </span>
-                    <div>
-                      {Array.from({ length: partBars(p) }, (_, j) => (
-                        <div
-                          className={playingBar === partStartBar(song, i) + j ? 'sounding' : ''}
-                          key={j}
-                        >
-                          {barNotes(p, j).map(({ i, midi, from, to }) => (
-                            <i
-                              key={i}
-                              style={{
-                                left: (from / barSteps) * 100 + '%',
-                                bottom: 4 + (midi - 60) * 1.9,
-                                width: `calc(${((to - from) / barSteps) * 100}% - 1px)`,
-                              }}
-                            />
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  </button>
-                ))}
-              </div>
+              <SongTimeline
+                {...editor}
+                title={themesOnly ? '주제 흐름' : '내 곡의 흐름'}
+                selectedBar={visibleBar}
+                openPart={(i) => {
+                  if (themesOnly || sectionEditor) editMeasure(partStartBar(song, i));
+                  else if (stage === 2 && playing === 'all') selectStructurePart(i);
+                  else update({ part: i }, 0);
+                }}
+                openStructure={() => move(2)}
+              />
+              {comparison && <RecentComparison {...editor} before={comparison} />}
               {stage >= 2 && !sectionEditor && <Coach key={idx + '-' + stage} {...editor} />}
               <a className="mc-lesson" href={work.study ? '#lessons/' + song.id : '#lessons'}>
                 <BookOpen size={16} />
@@ -621,7 +696,7 @@ export default function Composer({ studying, work, save, status, transport, noti
               className="mc-primary"
               onClick={() => {
                 update({
-                  versions: [{ ...song, updatedAt: Date.now() }, ...versions].slice(0, 10),
+                  versions: [{ ...storedSong, updatedAt: Date.now() }, ...versions].slice(0, 10),
                 });
                 notify('현재 버전을 보관했어요.');
               }}
@@ -640,7 +715,8 @@ export default function Composer({ studying, work, save, status, transport, noti
               </button>
               <button
                 onClick={() => {
-                  change(v, 0, 0);
+                  remember();
+                  update({ song: { ...v, updatedAt: Date.now() }, part: 0 }, 0);
                   show(null);
                 }}
               >
@@ -754,8 +830,13 @@ function Structure({
   play,
   playing,
   edit,
+  transport,
 }: Editor & { select: (i: number) => void; openSection: () => void }) {
   const sections = numberThemes(song.parts);
+  const [chosenTheme, chooseTheme] = useState(0);
+  const library = song.themes ?? [];
+  const source = Math.min(chosenTheme, library.length - 1);
+  const theme = library[source];
   const canAdd = songBars(song) + partBars(part) <= maxSongBars;
   const add = (role?: Role) => {
     if (!canAdd) return;
@@ -771,6 +852,11 @@ function Structure({
     const [moved] = next.splice(idx, 1);
     next.splice(idx + delta, 0, moved);
     change({ ...song, parts: next }, idx + delta);
+  };
+  const place = (replace: boolean) => {
+    const at = replace ? idx : idx + 1;
+    const next = placeTheme(song, source, at, replace);
+    if (next) change(next, at, 0);
   };
   return (
     <>
@@ -807,7 +893,40 @@ function Structure({
         <button className="mc-btn" onClick={openSection}>
           음 바꾸기
         </button>
+        <SectionTransition song={song} idx={idx} change={change} transport={transport} />
       </div>
+      {theme && (
+        <div className="mc-line mc-theme-placement">
+          <label>
+            배치할 원본 주제{' '}
+            <select
+              value={source}
+              onChange={(event) => chooseTheme(Number(event.currentTarget.value))}
+            >
+              {library.map((item, i) => (
+                <option key={i} value={i}>
+                  {partLabel(item)} · {partBars(item)}마디
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="mc-btn"
+            disabled={songBars(song) + partBars(theme) > maxSongBars}
+            onClick={() => place(false)}
+          >
+            <Plus size={15} />
+            뒤에 주제 사본 추가
+          </button>
+          <button
+            className="mc-btn"
+            disabled={songBars(song) - partBars(part) + partBars(theme) > maxSongBars}
+            onClick={() => place(true)}
+          >
+            선택 구간 교체
+          </button>
+        </div>
+      )}
       <div className="mc-chips">
         <button disabled={!idx} onClick={() => shift(-1)}>
           ← 앞으로
@@ -816,10 +935,10 @@ function Structure({
           뒤로 →
         </button>
         <button
-          disabled={song.parts.length === 1}
-          onClick={() =>
-            change({ ...song, parts: sections.filter((_, i) => i !== idx) }, Math.max(0, idx - 1))
-          }
+          onClick={() => {
+            const next = removePlacement(song, idx);
+            if (next) change(next, Math.max(0, idx - 1), 0);
+          }}
         >
           구간 빼기
         </button>
@@ -855,7 +974,11 @@ function Finish({
   history,
   notify,
   transport,
-}: Editor & { history: () => void }) {
+  setVolume,
+}: Editor & {
+  history: () => void;
+  setVolume: (layer: keyof Part['volumes'], volume: number) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const wav = async () => {
     setBusy(true);
@@ -903,18 +1026,21 @@ function Finish({
           </button>
         ))}
       </div>
-      {(['melody', 'drums', 'chords', 'bass'] as const).map((id, i) => (
-        <label className="mc-slider" key={id}>
-          {['멜로디', '드럼', '화음', '베이스'][i]}
-          <input
-            type="range"
-            min="0"
-            max="100"
-            value={Math.round(part.volumes[id] * 100)}
-            onChange={(e) => edit((p) => (p.volumes[id] = +e.target.value / 100))}
-          />
-          <b>{Math.round(part.volumes[id] * 100)}%</b>
-        </label>
+      {(
+        [
+          ['melody', '멜로디'],
+          ['drums', '드럼'],
+          ['chords', '화음'],
+          ['bass', '베이스'],
+        ] as const
+      ).map(([id, label]) => (
+        <VolumeSlider
+          key={`${idx}-${id}`}
+          label={label}
+          value={part.volumes[id]}
+          preview={(volume) => transport.setSectionVolume(idx, id, volume)}
+          commit={(volume) => setVolume(id, volume)}
+        />
       ))}
       {song.parts.length > 1 && (
         <button
@@ -963,5 +1089,84 @@ function Finish({
         </button>
       </div>
     </>
+  );
+}
+
+const sliderKeys = [
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowDown',
+  'ArrowUp',
+  'PageDown',
+  'PageUp',
+  'Home',
+  'End',
+];
+
+function VolumeSlider({
+  label,
+  value,
+  preview,
+  commit,
+}: {
+  label: string;
+  value: number;
+  preview: (volume: number) => void;
+  commit: (volume: number) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState<number | null>(null);
+  const pending = useRef<number | null>(null);
+  const keyboard = useRef(false);
+  const percent = draft ?? Math.round(value * 100);
+
+  function saveDraft() {
+    if (pending.current === null) return;
+    const next = pending.current;
+    pending.current = null;
+    setDraft(null);
+    commit(next / 100);
+  }
+
+  useEffect(() => {
+    const element = input.current;
+    const finishPointer = () => {
+      if (!keyboard.current) saveDraft();
+    };
+    element?.addEventListener('change', finishPointer);
+    return () => element?.removeEventListener('change', finishPointer);
+  });
+
+  return (
+    <label className="mc-slider">
+      {label}
+      <input
+        ref={input}
+        type="range"
+        aria-label={label + ' 음량'}
+        min={0}
+        max={100}
+        value={percent}
+        onInput={(event) => {
+          const next = event.currentTarget.valueAsNumber;
+          pending.current = next;
+          setDraft(next);
+          preview(next / 100);
+        }}
+        onKeyDown={(event) => {
+          if (sliderKeys.includes(event.key)) keyboard.current = true;
+        }}
+        onKeyUp={(event) => {
+          if (!sliderKeys.includes(event.key)) return;
+          keyboard.current = false;
+          saveDraft();
+        }}
+        onBlur={() => {
+          keyboard.current = false;
+          saveDraft();
+        }}
+      />
+      <b>{percent}%</b>
+    </label>
   );
 }

@@ -17,17 +17,27 @@ import {
   insertHummedBars,
   type HummedTake,
 } from '../../music/humming';
-import { barGrid } from '../../music/meter';
-import { barNotes, partBars, partStartBar, type Part } from '../../music/song';
+import { barGrid, defaultMeter } from '../../music/meter';
+import { barNotes, changeMeter, partBars, partStartBar, type Song } from '../../music/song';
 import { Modal } from '../../shared/Modal';
 import type { Editor } from './Composer';
 
 type Props = Pick<Editor, 'song' | 'idx' | 'bar' | 'transport'> & {
   availableBars: number;
   simple?: boolean;
-  apply: (part: Part, firstBar: number) => void;
-  applySetup?: (setup: HummingSetup) => boolean;
+  allowFree?: boolean;
+  startFreely?: boolean;
+  preserveTiming?: boolean;
+  applyLabel?: string;
+  apply: (song: Song, firstBar: number) => void;
 };
+
+function matchesSetup(song: Song, { meter, bpm }: HummingSetup) {
+  const current = song.meter ?? defaultMeter;
+  return (
+    current.signature === meter.signature && current.division === meter.division && song.bpm === bpm
+  );
+}
 
 const lengths = [1, 2, 4] as const;
 const previewPrefix = 'hum-preview-';
@@ -39,26 +49,31 @@ export default function Hum({
   transport,
   availableBars,
   simple = false,
+  allowFree = false,
+  startFreely = false,
+  preserveTiming = false,
+  applyLabel = startFreely ? '이 가락으로 곡 만들기' : '선택한 마디 적용',
   apply,
-  applySetup,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(1);
   const [mode, setMode] = useState<'timed' | 'free'>('timed');
+  const [timedSetup, setTimedSetup] = useState<Song | null>(null);
   const [phase, setPhase] = useState<'idle' | 'connecting' | 'ready' | 'recording'>('idle');
   const [countdown, setCountdown] = useState(hummingCountInBeats);
   const [position, setPosition] = useState(0);
-  const [result, setResult] = useState<HummedTake | null>(null);
+  const [result, setResult] = useState<{ take: HummedTake; song: Song } | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [error, setError] = useState('');
-  const [setup, setSetup] = useState<ReturnType<typeof suggestHummingSetup>>(null);
-  const [setupApplied, setSetupApplied] = useState(false);
+  const [options, setOptions] = useState<HummingSetup[]>([]);
+  const freeFrames = useRef<HummingFrame[]>([]);
   const release = useRef(() => {});
   const finishFree = useRef<(() => void) | null>(null);
   const request = useRef(0);
   const previewStarted = useRef(false);
   const { stop: stopPlayback } = transport;
-  const grid = barGrid(song.meter);
+  const grid = barGrid((timedSetup ?? song).meter);
+  const resultGrid = barGrid(result ? result.song.meter : song.meter);
   const part = song.parts[idx];
   const startBar = partStartBar(song, idx) + bar;
   const busy = phase !== 'idle';
@@ -88,8 +103,10 @@ export default function Hum({
     setSelected([]);
     setError('');
     setCount(1);
-    setSetup(null);
-    setSetupApplied(false);
+    setMode('timed');
+    setTimedSetup(null);
+    setOptions([]);
+    freeFrames.current = [];
   }, [stopCapture, stopPreview]);
   useEffect(
     () => () => {
@@ -107,13 +124,46 @@ export default function Hum({
     return () => document.removeEventListener('visibilitychange', hide);
   }, [close, open]);
 
+  function showTake(take: HummedTake, target: Song) {
+    if (!take.notes.length) {
+      setResult(null);
+      setSelected([]);
+      setError('높이가 잘 들리지 않았어요. 마이크 가까이에서 다시 불러보세요.');
+      return;
+    }
+    if (take.bars > availableBars) {
+      setResult(null);
+      setSelected([]);
+      setError(
+        `이 가락은 ${take.bars}마디예요. ${availableBars}마디 안에 들어가도록 짧게 불러보세요.`,
+      );
+      return;
+    }
+    setError('');
+    setResult({ take, song: target });
+    const size = barGrid(target.meter).steps;
+    setSelected(
+      Array.from({ length: take.bars }, (_, i) => i).filter(
+        (i) => hummedBarNotes(take, size, i).length,
+      ),
+    );
+  }
+
+  function showFreeTake(target: Song) {
+    stopPreview();
+    showTake(
+      detectHummedTake(freeFrames.current, stepSeconds(target) * 1000, barGrid(target.meter).steps),
+      target,
+    );
+  }
+
   async function listen(kind: typeof mode) {
     stopCapture();
     stopPreview();
     setResult(null);
     setSelected([]);
-    setSetup(null);
-    setSetupApplied(false);
+    setOptions([]);
+    freeFrames.current = [];
     setMode(kind);
     setError('');
     setPhase('connecting');
@@ -142,10 +192,12 @@ export default function Hum({
       context.createMediaStreamSource(stream).connect(analyser);
       const frames = new Float32Array(analyser.fftSize);
       const captured: HummingFrame[] = [];
-      const millisecondsPerStep = stepSeconds(song) * 1000;
-      const beatMs = grid.beats[0] * millisecondsPerStep;
+      const target = kind === 'timed' ? (timedSetup ?? song) : song;
+      const captureGrid = barGrid(target.meter);
+      const millisecondsPerStep = stepSeconds(target) * 1000;
+      const beatMs = captureGrid.beats[0] * millisecondsPerStep;
       const analysisWindowMs = (frames.length / context.sampleRate) * 1000;
-      const captureEnd = count * grid.steps * millisecondsPerStep;
+      const captureEnd = count * captureGrid.steps * millisecondsPerStep;
       const start = performance.now() + beatMs * hummingCountInBeats;
       const sample = (elapsed: number) => {
         const at = elapsed - analysisWindowMs / 2;
@@ -165,9 +217,12 @@ export default function Hum({
         finishFree.current = () => {
           stopCapture();
           setPhase('idle');
-          const suggestion = suggestHummingSetup(captured, song.bpm, song.meter);
-          if (suggestion) setSetup(suggestion);
-          else setError('박자를 판단할 가락이 들리지 않았어요. 다시 불러보세요.');
+          freeFrames.current = captured;
+          if (!preserveTiming) {
+            const suggestion = suggestHummingSetup(captured, song.bpm, song.meter);
+            setOptions(suggestion?.options.filter((option) => !matchesSetup(song, option)) ?? []);
+          }
+          showFreeTake(song);
         };
       }
       setCountdown(hummingCountInBeats);
@@ -188,21 +243,14 @@ export default function Hum({
         if (elapsed >= captureEnd + analysisWindowMs / 2) {
           stopCapture();
           setPhase('idle');
-          const take = detectHummedTake(captured, millisecondsPerStep, grid.steps, count, simple);
-          if (!take.notes.length) {
-            setError('높이가 잘 들리지 않았어요. 마이크 가까이에서 다시 불러보세요.');
-            return;
-          }
-          setResult(take);
-          setSelected(
-            Array.from({ length: take.bars }, (_, i) => i).filter(
-              (i) => hummedBarNotes(take, grid.steps, i).length,
-            ),
+          showTake(
+            detectHummedTake(captured, millisecondsPerStep, captureGrid.steps, count, simple),
+            target,
           );
           return;
         }
         sample(elapsed);
-        const slot = hummingBeat(grid, elapsed / millisecondsPerStep, count);
+        const slot = hummingBeat(captureGrid, elapsed / millisecondsPerStep, count);
         if (slot) {
           setPhase('recording');
           setPosition(slot.index);
@@ -222,6 +270,13 @@ export default function Hum({
     }
   }
 
+  function songWithBars(result: { take: HummedTake; song: Song }, indexes: readonly number[]) {
+    const target = result.song;
+    const parts = [...target.parts];
+    parts[idx] = insertHummedBars(parts[idx], target.meter, bar, result.take, indexes);
+    return { ...target, parts };
+  }
+
   function preview(index: number) {
     if (!result) return;
     const id = previewPrefix + index;
@@ -229,13 +284,12 @@ export default function Hum({
       stopPreview();
       return;
     }
-    const draft = { ...song, parts: [...song.parts] };
-    draft.parts[idx] = insertHummedBars(part, song.meter, bar, result, [index]);
-    const start = (startBar + index) * grid.steps;
+    const draft = songWithBars(result, [index]);
+    const start = (startBar + index) * resultGrid.steps;
     previewStarted.current = true;
     void transport.start(
       draft,
-      { start, end: start + grid.steps, loop: false, solo: 'melody' },
+      { start, end: start + resultGrid.steps, loop: false, solo: 'melody' },
       undefined,
       id,
     );
@@ -244,42 +298,47 @@ export default function Hum({
   return (
     <>
       <button
-        className="mc-link"
+        className={startFreely ? 'mc-primary' : 'mc-link'}
         onClick={() => {
           stopPlayback();
           setOpen(true);
+          if (startFreely) void listen('free');
         }}
       >
         <Mic size={15} />
-        허밍으로 입력
+        {startFreely ? '허밍으로 시작' : '허밍으로 입력'}
       </button>
       {open && (
         <Modal title="허밍으로 가락 만들기" onClose={close}>
           <p>
             {mode === 'free' && busy
-              ? '평소 속도로 자유롭게 흥얼거리고, 가락이 끝나면 ‘추천 보기’를 누르세요.'
-              : `${startBar + 1}마디부터 입력해요. 화면의 박을 보며 가락을 부르면 음의 위치와 길이를 칸에 맞춰 가져와요.`}
+              ? '평소 속도로 흥얼거리고, 가락이 끝나면 ‘마디 만들기’를 누르세요.'
+              : mode === 'free'
+                ? `첫 음을 기준으로 ${startBar + 1}마디부터 가락을 놓아요.`
+                : `${startBar + 1}마디부터 입력해요. 화면의 박을 보며 가락을 부르면 음의 위치와 길이를 칸에 맞춰 가져와요.`}
           </p>
-          <div className="hum-length" role="group" aria-label="허밍 길이">
-            {[...new Set([...lengths, count])]
-              .sort((a, b) => a - b)
-              .map((length) => (
-                <button
-                  key={length}
-                  aria-pressed={count === length}
-                  disabled={busy || length > availableBars || (simple && length !== 1)}
-                  onClick={() => {
-                    stopPreview();
-                    setCount(length);
-                    setResult(null);
-                    setSelected([]);
-                    setError('');
-                  }}
-                >
-                  {length}마디
-                </button>
-              ))}
-          </div>
+          {mode === 'timed' && (
+            <div className="hum-length" role="group" aria-label="허밍 길이">
+              {[...new Set([...lengths, count])]
+                .sort((a, b) => a - b)
+                .map((length) => (
+                  <button
+                    key={length}
+                    aria-pressed={count === length}
+                    disabled={busy || length > availableBars || (simple && length !== 1)}
+                    onClick={() => {
+                      stopPreview();
+                      setCount(length);
+                      setResult(null);
+                      setSelected([]);
+                      setError('');
+                    }}
+                  >
+                    {length}마디
+                  </button>
+                ))}
+            </div>
+          )}
           {phase === 'ready' || phase === 'recording' ? (
             <div className="hum-capture-status" role="status">
               <strong>
@@ -304,13 +363,9 @@ export default function Hum({
               {error ||
                 (phase === 'connecting'
                   ? '마이크 연결 중…'
-                  : setupApplied
-                    ? '추천 설정을 적용했어요. 녹음을 시작해 보세요.'
-                    : setup
-                      ? '가락에 어울리는 박자와 길이 후보예요.'
-                      : result
-                        ? '마디별로 들어보고 가져올 마디를 고르세요.'
-                        : '음성은 이 기기에서 분석하고 저장하지 않아요.')}
+                  : result
+                    ? '마디별로 들어보고 가져올 마디를 고르세요.'
+                    : '음성은 이 기기에서 분석하고 저장하지 않아요.')}
             </p>
           )}
           {phase === 'recording' && mode === 'timed' && (
@@ -325,47 +380,38 @@ export default function Hum({
               ))}
             </div>
           )}
-          {setup && (
-            <div className="hum-results">
-              <small>
-                {setup.clearPulse
-                  ? '음을 낸 간격과 강세를 바탕으로 추정했어요.'
-                  : '규칙적으로 짚을 박이 뚜렷하지 않아 지금 곡의 박자로 길이를 추정했어요.'}
-              </small>
-              {setup.options.map((option) => (
-                <div className="hum-bar" key={option.meter.signature}>
-                  <b>
-                    {option.meter.signature} · {option.bars}마디
-                  </b>
-                  <small>{option.bpm} BPM</small>
+          {options.length > 0 && (
+            <div className="hum-results" role="group" aria-label="가락을 배치할 박자와 빠르기">
+              <div className="mc-chips">
+                <button aria-pressed={result?.song === song} onClick={() => showFreeTake(song)}>
+                  현재 곡 설정
+                </button>
+                {options.map((option) => (
                   <button
-                    className="secondary-button"
-                    aria-label={`${option.meter.signature}, ${option.bars}마디, ${option.bpm} BPM 설정 적용`}
-                    disabled={option.bars > availableBars}
+                    key={option.meter.signature}
+                    aria-pressed={!!result && matchesSetup(result.song, option)}
                     onClick={() => {
-                      if (!applySetup?.(option)) {
-                        setError(
-                          '새 박자에 기존 음을 모두 넣기 어려워요. 현재 설정으로 녹음할 수 있어요.',
-                        );
+                      const next = changeMeter(song, option.meter);
+                      if (!next) {
+                        setError('이 박자에는 곡의 기존 음을 모두 넣기 어려워요.');
                         return;
                       }
-                      setCount(option.bars);
-                      setSetup(null);
-                      setSetupApplied(true);
-                      setError('');
+                      showFreeTake({ ...next, bpm: option.bpm });
                     }}
                   >
-                    이 설정 적용
+                    {option.meter.signature} · {option.bpm} BPM
                   </button>
-                </div>
-              ))}
-              <small>박자와 빠르기는 곡 전체에 적용돼요. 기존 음은 새 격자에 맞춰 옮겨져요.</small>
+                ))}
+              </div>
+              {result && result.song !== song && (
+                <small>마디를 적용하면 이 박자와 빠르기가 곡 전체에 적용돼요.</small>
+              )}
             </div>
           )}
           {result && (
             <div className="hum-results">
-              {Array.from({ length: result.bars }, (_, index) => {
-                const notes = hummedBarNotes(result, grid.steps, index);
+              {Array.from({ length: result.take.bars }, (_, index) => {
+                const notes = hummedBarNotes(result.take, resultGrid.steps, index);
                 const number = startBar + index + 1;
                 const playing = transport.playingId === previewPrefix + index;
                 return (
@@ -384,7 +430,7 @@ export default function Hum({
                       />
                       {number}마디에 넣기
                     </label>
-                    <small>{describeHummedBar(notes, grid)}</small>
+                    <small>{describeHummedBar(notes, resultGrid)}</small>
                     <button
                       className="secondary-button"
                       aria-label={number + '마디 허밍 ' + (playing ? '정지' : '듣기')}
@@ -403,26 +449,44 @@ export default function Hum({
             <p>{overwrites.join('·')}마디의 기존 멜로디를 바꿉니다.</p>
           )}
           {result && moreBars > 0 && <p>이 구간 끝에 {moreBars}마디를 추가합니다.</p>}
+          {!busy && mode === 'free' && !startFreely && (
+            <button
+              className="mc-link"
+              onClick={() => {
+                stopPreview();
+                setMode('timed');
+                setTimedSetup(result?.song ?? null);
+                if (result) setCount(result.take.bars);
+                setResult(null);
+                setSelected([]);
+                setOptions([]);
+                setError('');
+                freeFrames.current = [];
+              }}
+            >
+              박에 맞춰 녹음하기
+            </button>
+          )}
           <div className="modal-actions">
             <button className="secondary-button" onClick={close}>
               취소
             </button>
-            {!busy && !result && applySetup && (
+            {!busy && ((allowFree && !result) || mode === 'free') && (
               <button className="secondary-button" onClick={() => void listen('free')}>
-                먼저 불러 보기
+                {mode === 'free' ? '다시 불러 보기' : '먼저 불러 보기'}
               </button>
             )}
             {phase === 'recording' && mode === 'free' && (
               <button className="primary-button" onClick={() => finishFree.current?.()}>
-                추천 보기
+                마디 만들기
               </button>
             )}
-            {!busy && (
+            {!busy && mode === 'timed' && (
               <button
                 className={result ? 'secondary-button' : 'primary-button'}
                 onClick={() => void listen('timed')}
               >
-                {result ? '다시 부르기' : setup ? '현재 설정으로 녹음' : '마이크 켜기'}
+                {result ? '다시 부르기' : '마이크 켜기'}
               </button>
             )}
             {result && (
@@ -430,12 +494,12 @@ export default function Hum({
                 className="primary-button"
                 disabled={!selected.length}
                 onClick={() => {
-                  const next = insertHummedBars(part, song.meter, bar, result, selected);
+                  const next = songWithBars(result, selected);
                   close();
                   apply(next, bar + Math.min(...selected));
                 }}
               >
-                선택한 마디 적용
+                {applyLabel}
               </button>
             )}
           </div>

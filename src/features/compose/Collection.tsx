@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
 import {
   ArrowRight,
-  Check,
-  Headphones,
+  Dices,
   Play,
   Plus,
   Square,
@@ -12,12 +11,21 @@ import {
   Music2,
 } from 'lucide-react';
 import type { Work } from '../../storage/database';
-import { moods, newSong, parseSong, songBars, songDuration, songLength } from '../../music/song';
+import {
+  maxSongBars,
+  newSong,
+  parseSong,
+  songBars,
+  songDuration,
+  songLength,
+} from '../../music/song';
 import type { Song } from '../../music/song';
 import type { Transport } from '../../audio/useTransport';
 import { Modal } from '../../shared/Modal';
 import { download } from '../../shared/files';
 import Cover from './Cover';
+import Hum from './Hum';
+import RandomSketch from './RandomSketch';
 
 type Props = { transport: Transport; create: (s: Song, free?: boolean) => void };
 export function backup(song: Song) {
@@ -27,7 +35,8 @@ export function backup(song: Song) {
   );
 }
 export function Start({ transport, create, active }: Props & { active?: Work }) {
-  const [choice, choose] = useState(0);
+  const [draft] = useState(() => newSong(-1, 1));
+  const [randomOpen, setRandomOpen] = useState(false);
   return (
     <div className="mc-start">
       {active && (
@@ -40,58 +49,42 @@ export function Start({ transport, create, active }: Props & { active?: Work }) 
         </a>
       )}
       <div className="mc-intro">
-        <span>
-          <Headphones size={16} /> 첫 곡 만들기
-        </span>
-        <h1>오늘은 어떤 음악을 만들어 볼까요?</h1>
-        <p>마음에 드는 그림을 눌러 들어보세요. 고른 반주 위에 내 멜로디를 만들 거예요.</p>
-      </div>
-      <div className="mc-moods">
-        {moods.map((m, i) => {
-          const selected = i === choice,
-            playing = selected && transport.playing;
-          return (
-            <button
-              key={m.title}
-              aria-pressed={selected}
-              aria-label={m.title + (playing ? ' 정지' : ' 들어보기')}
-              onClick={() => {
-                choose(i);
-                if (playing) transport.stop();
-                else void transport.start(newSong(i), { start: 0, end: 32, loop: false });
-              }}
-            >
-              <div className="mc-poster">
-                <Cover mood={i} />
-                {selected && (
-                  <span>
-                    <Check size={16} strokeWidth={3} />
-                  </span>
-                )}
-                <i>
-                  {playing ? (
-                    <Square size={16} fill="currentColor" />
-                  ) : (
-                    <Play size={18} fill="currentColor" />
-                  )}
-                </i>
-              </div>
-              <div className="mc-mood-label">
-                <b>{m.title}</b>
-                <span>{m.caption}</span>
-              </div>
-            </button>
-          );
-        })}
+        <h1>새 곡 만들기</h1>
       </div>
       <div className="mc-begin">
-        <button className="mc-primary" onClick={() => create(newSong(choice))}>
-          이 분위기로 만들기 <ArrowRight size={19} />
+        <Hum
+          song={draft}
+          bar={0}
+          idx={0}
+          transport={transport}
+          availableBars={maxSongBars}
+          startFreely
+          apply={(song) => create(song, true)}
+        />
+        <button className="mc-btn" onClick={() => create(newSong(-1, 1), true)}>
+          <Plus size={16} />빈 마디로 시작
         </button>
-        <button className="mc-link" onClick={() => create(newSong(-1, 1), true)}>
-          <Plus size={16} />빈 곡으로 자유 작곡
+        <button
+          className="mc-btn"
+          onClick={() => {
+            transport.stop();
+            setRandomOpen(true);
+          }}
+        >
+          <Dices size={16} />
+          무작위로 시작
         </button>
       </div>
+      {randomOpen && (
+        <RandomSketch
+          transport={transport}
+          close={() => setRandomOpen(false)}
+          apply={(song) => {
+            setRandomOpen(false);
+            create(song, true);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -120,7 +113,7 @@ export function Collection({
               e.target.value = '';
               if (!f) return;
               try {
-                if (f.size > 200000) throw Error('200KB 이하의 작업 파일을 선택해 주세요.');
+                if (f.size > 400000) throw Error('400KB 이하의 작업 파일을 선택해 주세요.');
                 const song = parseSong(JSON.parse(await f.text()));
                 create({ ...song, id: crypto.randomUUID(), updatedAt: Date.now() }, true);
               } catch (err) {
