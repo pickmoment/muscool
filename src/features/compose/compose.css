@@ -1705,7 +1705,8 @@
   background: #eaf1dc;
   border-radius: 14px;
   padding: 16px;
-  margin-top: 14px;
+  margin: 14px 0;
+  line-height: 1.65;
 }
 .mc-graduate .mc-link {
   width: max-content;

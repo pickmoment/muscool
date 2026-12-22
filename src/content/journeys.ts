@@ -28,6 +28,25 @@ export type Scene = {
   challenge: string;
   stage: number;
 };
+
+// Each project scene revisits one experiment from the foundation course.
+export const sceneLesson: Record<Topic, string> = {
+  pulse: 'pulse',
+  motif: 'motif',
+  accent: 'backbeat',
+  answer: 'question-answer',
+  divide: 'subdivision',
+  sync: 'syncopation',
+  chord: 'chord-tones',
+  bass: 'bass-role',
+  contrast: 'sections',
+  range: 'contour',
+  vary: 'repetition-contrast',
+  space: 'intro-ending',
+  ending: 'complete-piece',
+  balance: 'balance',
+  finish: 'timbre',
+};
 export type Plan = {
   id: Course;
   title: string;

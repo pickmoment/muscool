@@ -6,38 +6,47 @@ import ListeningDaily from './ListeningDaily';
 import MelodyPractice from '../melody-practice/MelodyPractice';
 import RhythmPractice from '../rhythm-practice/RhythmPractice';
 import './lessons.css';
-const training = {
-  pulse: '박 따라 두드리기',
-  reproduce: '리듬 따라 치기',
-  listen: '같은 리듬 찾기',
-  pitch: '높낮이 구별',
-  contour: '멜로디 흐름 구별',
-};
+import { tasks, training } from '../../content/workshop';
+import { lessons } from '../../content/lessons';
 export default function Daily({
+  lessonId,
   transport,
   dates,
   onComplete,
   onStudio,
   onImport,
 }: {
+  lessonId?: string;
   transport: Transport;
   dates: string[];
   onComplete: () => void;
   onStudio: () => void;
   onImport: (project: Project) => Promise<boolean>;
 }) {
-  const [mode, setMode] = useState<keyof typeof training>('pulse');
+  const origin = lessons.find((l) => l.id === lessonId);
+  const [mode, setMode] = useState<keyof typeof training>(
+    (origin && tasks[origin.id].practice) ?? 'pulse',
+  );
   return (
     <div className="learn-daily">
       <div className="mc-head">
         <div className="mc-line">
-          <a className="mc-icon" aria-label="배우기로 돌아가기" href="#lessons">
+          <a
+            className="mc-icon"
+            aria-label="배우기로 돌아가기"
+            href={origin ? '#lessons/' + origin.id : '#lessons'}
+          >
             <ArrowLeft size={19} />
           </a>
           <div className="mc-title">
             <h1>리듬 · 음감 연습</h1>
           </div>
         </div>
+        {origin && (
+          <a className="mc-btn" href={'#lessons/' + origin.id}>
+            {origin.title} 수업으로 돌아가기
+          </a>
+        )}
       </div>
       <div className="mc-stages" role="group" aria-label="오늘의 감각 훈련 선택">
         {[

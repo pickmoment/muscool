@@ -58,6 +58,10 @@ for (const name of [
   'Studio',
   'Collection',
   'Journeys',
+  'Lessons',
+  'LessonDetail',
+  'SceneLab',
+  'ToolGuide',
   'Daily',
   'samples',
 ]) {

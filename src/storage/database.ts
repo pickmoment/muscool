@@ -15,7 +15,12 @@ export type Work = {
   part: number;
   free: boolean;
 };
-export type Progress = { checked?: string[]; lessons: string[]; dailyDates: string[] };
+export type Progress = {
+  checked?: string[];
+  lessons: string[];
+  dailyDates: string[];
+  focus?: { id: string; stage: number };
+};
 let database: Promise<IDBDatabase> | undefined;
 function open() {
   if (!database)
@@ -91,6 +96,10 @@ export const storage = {
     if (!value || !Array.isArray(value.lessons) || !Array.isArray(value.dailyDates))
       return { lessons: [], dailyDates: [] };
     return {
+      focus:
+        typeof value.focus?.id === 'string' && Number.isInteger(value.focus.stage)
+          ? { id: value.focus.id, stage: value.focus.stage }
+          : undefined,
       checked: Array.isArray(value.checked)
         ? value.checked.filter((s: unknown) => typeof s === 'string')
         : [],

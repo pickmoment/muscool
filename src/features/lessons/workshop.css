@@ -1,0 +1,168 @@
+.workshop .workshop-task {
+  color: var(--ink);
+  font-weight: 600;
+  margin: 5px 0 12px;
+}
+.workshop-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 14px;
+  margin: 0;
+  background: #f1f5ec;
+  border-radius: 12px;
+  list-style: none;
+  counter-reset: action;
+}
+.workshop-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  counter-increment: action;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.workshop-steps li::before {
+  content: counter(action);
+  flex: none;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  color: var(--accent);
+  font-weight: 700;
+  text-align: center;
+  background: #dce9d0;
+}
+.workshop-tip {
+  border-bottom: 1px solid var(--line);
+}
+.workshop-tip summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  min-height: 40px;
+  gap: 4px;
+  color: #79552b;
+  font-size: 13px;
+  font-weight: 600;
+}
+.workshop-tip summary::after {
+  content: '+';
+}
+.workshop-tip[open] summary::after {
+  content: '−';
+}
+.workshop-tip p {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+.workshop-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr repeat(3, 1fr);
+  gap: 5px;
+}
+.workshop-tabs button,
+.workshop .mc-bar-picker button {
+  padding-inline: 3px;
+}
+.workshop-tabs button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+}
+.workshop .mc-bar-picker button {
+  flex: 1;
+}
+.workshop .mc-parts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+}
+.workshop .learn-chords {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+  gap: 6px;
+}
+.workshop .learn-chords label {
+  padding: 8px;
+  background: #f3f5ef;
+  border-radius: 12px;
+  font-size: 13px;
+  text-align: center;
+  font-weight: 600;
+}
+.workshop .learn-chords label.active {
+  background: var(--sage);
+  box-shadow: inset 0 0 0 1px #95ac7f;
+}
+.workshop .learn-chords select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.workshop .mc-check {
+  font-size: 14px;
+}
+.workshop .mc-check input {
+  flex: none;
+}
+.workshop .mc-slider {
+  grid-template-columns: 84px minmax(0, 1fr) 66px;
+}
+.workshop .mc-slider input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  margin: 0;
+}
+.workshop .learn-mix {
+  margin-block: 10px;
+}
+.workshop .workshop-feedback {
+  font-size: 13px;
+  margin: 10px 0;
+}
+.workshop-feedback b {
+  color: var(--accent);
+  margin-right: 5px;
+}
+.workshop-compare {
+  margin-block: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: #f1f5ec;
+  padding: 14px 16px;
+  border-radius: 12px;
+}
+.workshop-compare .mc-btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--sage);
+}
+.workshop-compare .mc-line {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.workshop .workshop-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: 12px;
+  font-weight: 550;
+  color: var(--accent);
+}
+@media (max-width: 660px), (min-width: 811px) and (max-width: 960px) {
+  .workshop-steps {
+    grid-template-columns: 1fr;
+    gap: 7px;
+    padding: 12px;
+  }
+  .workshop .mc-slider {
+    grid-template-columns: 74px minmax(0, 1fr) 58px;
+    font-size: 12px;
+  }
+  .workshop .mc-bottom .mc-listen,
+  .workshop .mc-bottom .mc-primary {
+    padding-inline: 9px;
+  }
+}

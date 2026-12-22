@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Check, Flag, Play, Square } from 'lucide-react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, Check, Flag, Play, Square, FlaskConical } from 'lucide-react';
 import type { Editor } from '../compose/Composer';
 import { type Study, describeChange } from '../../music/journey';
 import { planFor, type Scene } from '../../content/journeys';
@@ -18,6 +18,7 @@ import {
 } from '../../music/song';
 import { hasAudibleMaterial } from '../../music/arrangement';
 import { Examples } from './Journeys';
+const SceneLab = lazy(() => import('./SceneLab'));
 
 type Props = {
   editor: Editor;
@@ -51,6 +52,7 @@ export default function Studio({
   const { song, idx, bar, playing, playingBar, transport } = editor;
   const plan = planFor(study.course);
   const step = plan.steps[study.step];
+  const [experiment, openExperiment] = useState(false);
   const { task, hint } = lessonInstructions(step, song.meter);
   const last = study.step === plan.steps.length - 1;
   const review = !!study.reviewOf && !last;
@@ -166,7 +168,7 @@ export default function Studio({
             </button>
             {last ? (
               song.finished ? (
-                <a href="#lessons" className="mc-primary">
+                <a href="#lessons/projects" className="mc-primary">
                   다음 곡 고르기 <ArrowRight size={16} />
                 </a>
               ) : (
@@ -285,6 +287,22 @@ export default function Studio({
           )}
           {visibleSections.length > 0 && (
             <Compare key={step.topic} editor={editor} scope={listenScope} />
+          )}
+          <button
+            className="mc-btn jr-lab"
+            onClick={() => {
+              transport.stop();
+              if (review) markHelp();
+              openExperiment(true);
+            }}
+          >
+            <FlaskConical size={16} />
+            관련 원리 실험하기
+          </button>
+          {experiment && (
+            <Suspense fallback={<p role="status">소리 실험실을 열고 있어요…</p>}>
+              <SceneLab step={step} transport={transport} close={() => openExperiment(false)} />
+            </Suspense>
           )}
           <details
             className="jr-more"

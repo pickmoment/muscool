@@ -10,7 +10,8 @@ import { challenge } from '../../content/workshop';
 export function useLessonSession(lesson: Lesson, transport: Transport, onCheck: () => void) {
   const [answer, setAnswer] = useState<number | null>(null);
   const [heard, setHeard] = useState<ExampleVariant[]>([]);
-  const [clips] = useState(() => challenge(lesson, Math.random() < 0.5));
+  const [clips, setClips] = useState(() => challenge(lesson, Math.random() < 0.5));
+  const [retry, setRetry] = useState(false);
   const [listened, setListened] = useState<number[]>([]);
   const [playing, setPlaying] = useState<string | null>(null);
   const [message, setMessage] = useState('');
@@ -21,6 +22,7 @@ export function useLessonSession(lesson: Lesson, transport: Transport, onCheck: 
     generation.current++;
     active.current = false;
     setPlaying(null);
+    setMessage('');
     stop();
   }, [stop]);
   useEffect(() => {
@@ -78,6 +80,7 @@ export function useLessonSession(lesson: Lesson, transport: Transport, onCheck: 
   const correct = answer !== null && clips[answer].correct;
   return {
     answer,
+    retry,
     heard,
     playing,
     message,
@@ -96,9 +99,14 @@ export function useLessonSession(lesson: Lesson, transport: Transport, onCheck: 
       }),
     choose: (i: number) => {
       if (listened.length < 2 || active.current || correct) return;
-      setAnswer(i);
-      if (clips[i].correct) onCheck();
-      else setListened([]);
+      if (clips[i].correct) {
+        setAnswer(i);
+        onCheck();
+      } else {
+        setRetry(true);
+        setClips(challenge(lesson, Math.random() < 0.5));
+        setListened([]);
+      }
     },
   };
 }

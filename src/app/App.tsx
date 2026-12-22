@@ -4,6 +4,7 @@ import { storage } from '../storage/database';
 import type { Progress, Work } from '../storage/database';
 import { newSong, fromLesson } from '../music/song';
 import type { Song } from '../music/song';
+import { isCourseWork } from '../music/lessonTransfer';
 import { useTransport } from '../audio/useTransport';
 import { defaultPlaybackLevels, type PlaybackLevels } from '../audio/playbackLevels';
 import { Modal } from '../shared/Modal';
@@ -15,6 +16,7 @@ const Collection = lazy(() =>
   import('../features/compose/Collection').then(({ Collection }) => ({ default: Collection })),
 );
 const Journeys = lazy(() => import('../features/lessons/Journeys'));
+const Lessons = lazy(() => import('../features/lessons/Lessons'));
 const Daily = lazy(() => import('../features/lessons/Daily'));
 const Composer = lazy(() => import('../features/compose/Composer'));
 const PlaybackSettings = lazy(() => import('./PlaybackSettings'));
@@ -26,7 +28,7 @@ const nav = [
 ] as const;
 export default function App() {
   const [route, setRoute] = useState(location.hash.slice(1));
-  const [path, id] = route.split('/');
+  const [path, id, guide] = route.split('/');
   const [works, setWorks] = useState<Work[]>([]);
   const [ready, setReady] = useState(false),
     [help, setHelp] = useState(false);
@@ -45,8 +47,13 @@ export default function App() {
   const transport = useTransport(work?.song ?? fallback, notify, levels);
   const [saving, setSaving] = useState(0),
     [failed, setFailed] = useState(false);
+  const openingCourse = path === 'edit' && work && isCourseWork(work) ? work : undefined;
   const current =
-    path === 'daily' || path === 'lessons' ? 'lessons' : path === 'library' ? 'library' : 'make';
+    path === 'daily' || path === 'lessons' || openingCourse
+      ? 'lessons'
+      : path === 'library'
+        ? 'library'
+        : 'make';
   useEffect(() => {
     let live = true;
     void Promise.all([storage.works(), storage.loadProgress(), storage.loadPlaybackLevels()])
@@ -167,9 +174,11 @@ export default function App() {
         <Suspense fallback={<p role="status">화면을 준비하고 있어요…</p>}>
           {!ready ? (
             <p role="status">음악을 준비하고 있어요…</p>
-          ) : work && (path === 'edit' || (path === 'lessons' && work.study)) ? (
+          ) : work &&
+            ((path === 'edit' && !openingCourse) || (path === 'lessons' && work.study)) ? (
             <Composer
               key={route}
+              guide={guide}
               studying={path === 'lessons'}
               work={work}
               save={save}
@@ -182,6 +191,7 @@ export default function App() {
               {path === 'daily' ? (
                 <Daily
                   key={id}
+                  lessonId={id}
                   transport={transport}
                   dates={progress.dailyDates}
                   onComplete={() =>
@@ -196,8 +206,19 @@ export default function App() {
                     return true;
                   }}
                 />
-              ) : (
+              ) : path === 'lessons' && id === 'projects' ? (
                 <Journeys works={works} transport={transport} save={save} />
+              ) : (
+                <Lessons
+                  works={works}
+                  transport={transport}
+                  save={save}
+                  progress={progress}
+                  record={record}
+                  openingCourse={openingCourse}
+                  activeId={id}
+                  status={failed ? '저장 실패' : saving ? '저장 중' : '자동 저장됨'}
+                />
               )}
             </>
           ) : path === 'library' ? (
@@ -245,6 +266,10 @@ export default function App() {
       {help && (
         <Modal title="작곡 작업실 사용법" onClose={() => setHelp(false)}>
           <ol className="help-list">
+            <li>
+              배우기에서 두 소리를 비교하고 소리 실험실을 열어 보세요. 연습곡을 작곡하기로 옮기면
+              별도 사본에서 도구를 익힐 수 있어요.
+            </li>
             <li>
               건반, 허밍, 코드, 리듬 등 먼저 떠오른 요소를 고르세요. 빈 마디나 템플릿으로도 시작할
               수 있어요.

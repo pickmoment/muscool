@@ -67,9 +67,11 @@ import ThemeActions from './ThemeActions';
 import SectionTransition from './SectionTransition';
 
 const Studio = lazy(() => import('../lessons/Studio'));
+const ToolGuide = lazy(() => import('../lessons/ToolGuide'));
 const Workspace = lazy(() => import('../studio/Workspace'));
 type Props = {
   studying?: boolean;
+  guide?: string;
   work: Work;
   save: (w: Work) => void;
   status: string;
@@ -105,7 +107,15 @@ const stages = [
   [3, '믹스와 출력'],
 ] as const;
 const emptyHistory: { song: Song; part: number; bar: number; stage: number }[] = [];
-export default function Composer({ studying, work, save, status, transport, notify }: Props) {
+export default function Composer({
+  studying,
+  guide,
+  work,
+  save,
+  status,
+  transport,
+  notify,
+}: Props) {
   const { stage, free, versions } = work;
   const themesOnly = stage < 2;
   const storedSong = useMemo(
@@ -545,7 +555,7 @@ export default function Composer({ studying, work, save, status, transport, noti
       <div className="mc-head">
         <div className="mc-line">
           <a
-            href={study ? '#lessons' : '#make'}
+            href={study ? '#lessons/projects' : '#make'}
             aria-label={study ? '배우기로 돌아가기' : '시작 화면'}
             className="mc-icon"
           >
@@ -607,6 +617,7 @@ export default function Composer({ studying, work, save, status, transport, noti
           )}
         </div>
       </div>
+      {guide && <ToolGuide id={guide} />}
       {study ? (
         <Studio
           study={study}
@@ -719,7 +730,7 @@ export default function Composer({ studying, work, save, status, transport, noti
                   <BookOpen size={16} />
                   {work.study
                     ? planFor(work.study.course).title + ' 수업으로 돌아가기'
-                    : '세 곡으로 배우는 작곡'}
+                    : '음악 이론과 작곡 실습'}
                   <ArrowRight size={15} />
                 </a>
               </aside>

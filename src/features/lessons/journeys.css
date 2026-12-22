@@ -3,6 +3,28 @@
   margin: auto;
   padding-top: clamp(26px, 5vh, 54px);
 }
+.jr-lab {
+  width: 100%;
+  margin-top: 15px;
+}
+.modal.mc.jr-lab-modal {
+  max-width: 740px;
+  min-height: 0;
+}
+.jr-lab-modal .mc-primary {
+  margin: 16px 0 0 auto;
+}
+.jr-lab-modal h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .modal.mc.jr-lab-modal {
+    padding: 20px 12px;
+  }
+}
 .jr-heading,
 .jr-actions,
 .jr-resume,

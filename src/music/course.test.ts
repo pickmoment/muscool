@@ -3,13 +3,17 @@ import { lessons } from '../content/lessons';
 import { challenge, tasks } from '../content/workshop';
 import { lessonRange } from '../content/examples';
 import { sounds } from '../audio/score';
-import { parseSong } from './song';
+import { isCourseWork } from './lessonTransfer';
+import { newSong, parseSong, songLength, withThemeLibrary } from './song';
 import {
   addSection,
   audibleBar,
+  comparePractice,
   editCourse,
   finishCourse,
+  heardPractice,
   milestone,
+  observation,
   repeatBar,
   startCourse,
 } from './course';
@@ -18,6 +22,12 @@ describe('배우기 프로젝트', () => {
   for (const lesson of lessons) {
     it(lesson.id + ' 수업에 바로 진입해도 편집할 수 있고 문제 순서와 정답이 함께 바뀐다', () => {
       const work = startCourse(lesson);
+      expect(isCourseWork(work)).toBe(true);
+      for (let bar = 0; bar < songLength(work.song) / 16; bar++) {
+        const feedback = observation(lesson.id, work.song, bar);
+        expect(feedback.length).toBeGreaterThan(10);
+        expect(feedback).not.toMatch(/undefined|NaN|null/);
+      }
       expect(parseSong(work.song)).toEqual(work.song);
       expect(tasks[lesson.id].tip.length).toBeGreaterThan(15);
       const clips = challenge(lesson, false);
@@ -34,6 +44,86 @@ describe('배우기 프로젝트', () => {
       expect(reversed[0].correct).toBe(clips[1].correct);
     });
   }
+  it('자유 작곡 사본이나 마디 길이·박자·편성이 달라진 곡은 기초 실습에서 덮어쓰지 않는다', () => {
+    const work = startCourse(lessons[0]);
+    const song = work.song;
+    expect(isCourseWork({ ...work, course: undefined })).toBe(false);
+    expect(isCourseWork({ ...work, song: newSong(-1, 2) })).toBe(false);
+    expect(
+      isCourseWork({ ...work, song: { ...song, meter: { signature: '2/4', division: 8 } } }),
+    ).toBe(false);
+    expect(isCourseWork({ ...work, song: withThemeLibrary(song) })).toBe(false);
+    expect(
+      isCourseWork({
+        ...work,
+        song: { ...song, parts: [...song.parts, ...song.parts, ...song.parts] },
+      }),
+    ).toBe(false);
+    song.parts[0].bassline = Array(64).fill(null);
+    expect(isCourseWork(work)).toBe(false);
+  });
+  it('수정 전후 비교는 바뀐 두 마디를 고정하고 해당 구간을 끝까지 들었을 때만 기록한다', () => {
+    const lesson = lessons.find((l) => l.id === 'rhythm-variation')!;
+    const before = startCourse(lesson);
+    const edited = editCourse(before, lesson.id, 1, (_, p) => (p.drums.kick[30] = true));
+    expect(observation(lesson.id, edited.song, 1)).toContain('15칸');
+    expect(comparePractice(lesson, before.song, edited.song, 1)).toEqual({
+      label: '1–2마디',
+      start: 0,
+      end: 32,
+      originalEnd: 32,
+      changed: true,
+      hasBefore: true,
+      hasAfter: true,
+    });
+    expect(comparePractice(lesson, before.song, edited.song, 2).changed).toBe(false);
+    expect(heardPractice(edited, lesson.id, 0, 16)).toBe(edited);
+    expect(heardPractice(edited, lesson.id, 0, 31)).toBe(edited);
+    const listened = heardPractice(edited, lesson.id, 0, 32);
+    expect(listened.course?.[lesson.id].heard).toBe(true);
+    expect(edited.course?.[lesson.id].heard).toBe(false);
+  });
+  it('재생 시 무음은 기록하지 않고 앞 마디에서 넘어온 음은 감지한다', () => {
+    const work = startCourse(lessons[0]);
+    const silent = editCourse(work, 'tempo', 0, (s) => (s.bpm = 120));
+    expect(heardPractice(silent, 'tempo', 0, 64)).toBe(silent);
+    const phrase = editCourse(silent, 'contour', 0, (_, p) => (p.melody[15] = 60));
+    expect(audibleBar(phrase.song, 1)).toBe(true);
+    expect(comparePractice(lessons[0], silent.song, phrase.song, 1)).toMatchObject({
+      changed: true,
+      hasBefore: false,
+      hasAfter: true,
+    });
+  });
+  it('수업의 편집 결과로 템포와 음정, 근음의 움직임을 설명한다', () => {
+    const song = newSong(0);
+    song.bpm = 120;
+    expect(observation('tempo', song, 0)).toContain('0.50초');
+    expect(observation('steps-leaps', song, 0)).toContain('↑4 → ↑3 → ↓3');
+    expect(observation('bass-role', song, 0)).toContain('도(C2) → 라(A1) → 파(F2) → 도(C2)');
+    song.parts[0].harmony.chords[0] = 'Cm';
+    expect(observation('major-minor', song, 0)).toContain('미♭까지 반음 3개');
+    song.parts[0].melody.fill(null);
+    expect(observation('motif', song, 0)).toContain('각각 음을');
+  });
+  it('구성 수업에 바로 들어가도 첫 구간에서 시작해 여덟 마디를 만들고 마지막 마디를 편집한다', () => {
+    const lesson = lessons.find((l) => l.id === 'sections')!;
+    const first = startCourse(lesson);
+    expect(songLength(first.song)).toBe(64);
+    const second = editCourse(first, lesson.id, 4, (s) => addSection(s, false));
+    expect(comparePractice(lesson, first.song, second.song, 4)).toMatchObject({
+      originalEnd: 64,
+      end: 128,
+      changed: true,
+    });
+    const start = editCourse(second, 'complete-piece', 0, (_, p) => (p.harmony.chords[0] = 'Am'));
+    expect(start.course?.['complete-piece']).toBeUndefined();
+    const ending = editCourse(start, 'complete-piece', 7, (_, p) => (p.harmony.chords[3] = 'C'));
+    expect(heardPractice(ending, 'complete-piece', 112, 128)).toBe(ending);
+    expect(heardPractice(ending, 'complete-piece', 0, 128).course?.['complete-piece'].heard).toBe(
+      true,
+    );
+  });
   it('한 곡에 드럼과 선율, 코드와 두 번째 구간을 쌓아 버전으로 남긴다', () => {
     const work = startCourse(lessons[0]);
     expect(audibleBar(work.song, 0)).toBe(false);
@@ -132,7 +222,14 @@ it('24개 수업을 한 곡에서 순서대로 연습할 수 있다', () => {
           : (tasks[lesson.id].bar ?? 0);
     work = editCourse(work, lesson.id, bar, edits[lesson.id]);
     expect(work.song.id).toBe(id);
+    expect(isCourseWork(work)).toBe(true);
+    const { start, end } = comparePractice(lesson, work.song, work.song, bar);
+    expect(start).toBeLessThanOrEqual(bar * 16);
+    expect(end).toBeGreaterThanOrEqual((bar + 1) * 16);
+    expect(end).toBeLessThanOrEqual(songLength(work.song));
     expect(work.course?.[lesson.id], lesson.id).toEqual({ bar, heard: false });
+    work = heardPractice(work, lesson.id, 0, songLength(work.song));
+    expect(work.course?.[lesson.id]?.heard, lesson.id).toBe(true);
     expect(milestone(lesson.id, work.song), lesson.id).toBe('');
     expect(parseSong(work.song)).toEqual(work.song);
   }

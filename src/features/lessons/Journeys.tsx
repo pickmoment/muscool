@@ -155,12 +155,18 @@ export default function Journeys({ works, transport, save }: Props) {
         <div>
           <b className="jr-kicker">
             <Headphones size={15} />
-            작곡 수업
+            <a href="#lessons">배우기</a> / 작품 만들기
           </b>
           <h1>어떤 음악을 완성해 볼까요?</h1>
           <p>그림을 눌러 먼저 들어보세요. 어느 곡부터 시작해도 좋아요.</p>
         </div>
-        <Theory transport={transport} />
+        <div className="mc-line">
+          <a className="mc-btn" href="#lessons">
+            <BookOpen size={16} />
+            이론과 실습
+          </a>
+          <Theory transport={transport} />
+        </div>
       </div>
       {recent && (
         <a className="jr-resume" href={'#lessons/' + recent.song.id}>

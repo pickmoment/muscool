@@ -16,7 +16,7 @@ export const tasks: Record<string, Task> = {
   pulse: {
     panel: '리듬',
     practice: 'pulse',
-    tip: '먼저 책상을 두드려 마음에 드는 박을 찾으세요. 킥은 낮은 쿵, 스네어는 짝, 하이햇은 짧은 칫 소리예요. 킥 줄의 1·5·9·13칸을 켠 뒤 두 곳을 비워보세요.',
+    tip: '첫 마디를 채운 뒤 ‘비교 기준으로 정하기’를 누르세요. 쿵을 두 개 덜어 내면 수정 전과 후를 번갈아 들을 수 있어요.',
   },
   tempo: {
     panel: '리듬',
@@ -113,7 +113,7 @@ export const tasks: Record<string, Task> = {
   },
   timbre: {
     panel: '소리',
-    tip: '건반과 종으로 같은 멜로디를 들어보세요. 여운이 다음 음에 얼마나 겹치는지 비교해요.',
+    tip: '멜로디가 있는 마디에서 포근한 건반과 맑은 종을 비교해요. 같은 높이를 눌러도 종의 높은 울림이 더 선명하게 섞여요.',
   },
   'part-roles': {
     panel: '멜로디',
