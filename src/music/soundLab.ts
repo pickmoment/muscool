@@ -1,6 +1,6 @@
 import { lessonExample } from '../content/examples';
 import type { Project, SectionId } from './model';
-import { voices } from './instruments';
+import { catalog } from './instruments';
 import { autoBassline } from './bassline';
 import { syncArrangement } from './arrangement';
 import { CHORDS, type ChordId } from './chords';
@@ -292,7 +292,7 @@ export const soundLabs: Record<
     controls: [
       choose(
         '악기',
-        instruments.map((id) => voices[id]),
+        instruments.map((id) => catalog[id].name),
         (p, i) => {
           p.instrument = instruments[i];
         },

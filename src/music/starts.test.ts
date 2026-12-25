@@ -65,7 +65,7 @@ describe('곡의 출발점', () => {
     '입력 순서와 쉼을 %i칸 간격으로 보존하고 마지막 마디를 채운다',
     (steps) => {
       const notes = [36, null, 63, 63, 92, 76, 67, 72, 96];
-      const song = melodyStart(notes, steps, 120, 'upright');
+      const song = melodyStart(notes, steps, 120, 'feltPiano');
       const original = [...notes];
       notes.fill(null);
       expect(songBars(song)).toBe(steps === 2 ? 2 : 3);
@@ -77,7 +77,7 @@ describe('곡의 출발점', () => {
       original.forEach((midi, i) => {
         const tick = events[i * steps];
         if (midi === null) expect(tick).toEqual([]);
-        else expect(tick).toMatchObject([{ midi, duration: steps, instrument: 'upright' }]);
+        else expect(tick).toMatchObject([{ midi, duration: steps, instrument: 'feltPiano' }]);
       });
     },
   );

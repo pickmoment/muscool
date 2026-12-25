@@ -57,9 +57,11 @@ export default function App() {
   useEffect(() => {
     let live = true;
     void Promise.all([storage.works(), storage.loadProgress(), storage.loadPlaybackLevels()])
-      .then(([songs, record, storedLevels]) => {
+      .then(([{ works, skipped }, record, storedLevels]) => {
         if (live) {
-          setWorks(songs);
+          setWorks(works);
+          if (skipped)
+            notify('현재 형식으로 읽을 수 없는 작품 ' + skipped + '개를 목록에서 제외했어요.');
           setProgress(record);
           setLevels(storedLevels);
         }

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { programs } from '../music/instruments';
+import { catalog } from '../music/instruments';
 import type { Voice } from '../music/orchestra';
 import { changeMeter, newSong, parseSong } from '../music/song';
-import { recordingRequests, renderWav } from './engine';
+import { renderWav } from './engine';
 import { renderMidi, renderMultitrackMidi } from './midi';
 import { sounds, stepSeconds } from './score';
 
@@ -20,7 +20,7 @@ function fixture() {
   p.orchestra = [
     voice('violin'),
     voice('harp', 'arp'),
-    voice('fluteLive', 'octave'),
+    voice('flute', 'octave'),
     voice('cello', 'sub'),
   ];
   return song;
@@ -69,7 +69,7 @@ async function decode(blob: Blob) {
 }
 
 describe('다중 악기 재생과 내보내기', () => {
-  it('기본 파트가 쉬어도 수동으로 합류한 악기는 독립적으로 연주하고 녹음을 요청한다', () => {
+  it('기본 파트가 쉬어도 수동으로 합류한 악기는 독립적으로 연주한다', () => {
     const song = fixture();
     const p = song.parts[0];
     p.texture = [{ energy: 0, layers: { melody: false } }];
@@ -81,32 +81,22 @@ describe('다중 악기 재생과 내보내기', () => {
     sub.volume = 0;
     const events = sounds(song, 0);
     expect(new Set(events.map((e) => e.channel))).toEqual(new Set([3, 5]));
-    expect(recordingRequests(song)).toEqual(
-      new Map(
-        [pad, octave].map((v) => [
-          v.instrument,
-          new Set(events.filter((e) => e.instrument === v.instrument).map((e) => e.midi)),
-        ]),
-      ),
+    expect(new Set(events.map((e) => e.instrument))).toEqual(
+      new Set([pad.instrument, octave.instrument]),
     );
-    for (const solo of ['melody', 'chords', 'bass', 'kick'] as const)
-      expect(recordingRequests(song, { start: 0, end: 16, solo, liveMix: true }).size).toBe(0);
     expect(sounds(song, 0, false, { melody: 1, chords: 1, bass: 1, drums: 1 })).toEqual(events);
   });
 
-  it('재생 범위 중간에서 이어 받는 추가 성부의 녹음만 미리 준비한다', () => {
+  it('미리듣기 시작점에서 앞 마디의 추가 성부를 이어 받는다', () => {
     const song = newSong(-1, 2);
     const p = song.parts[0];
-    p.orchestra = [{ ...voice('custom', 'octave'), bars: [null, null] }];
+    p.orchestra = [{ ...voice('fingerBass', 'octave'), bars: [null, null] }];
     p.melody[14] = 60;
     p.lengths[14] = 6;
-    const range = { start: 16, end: 32 };
-    expect(recordingRequests(song, range).size).toBe(0);
+    expect(sounds(song, 16).some((e) => e.channel === 3)).toBe(false);
     const held = sounds(song, 16, false, undefined, true).find((e) => e.channel === 3)!;
     expect(held.duration).toBe(4);
-    expect(recordingRequests(song, { ...range, audition: true })).toEqual(
-      new Map([['custom', new Set([held.midi])]]),
-    );
+    expect(held).toMatchObject({ instrument: 'fingerBass', midi: 72 });
   });
 
   it('기본 및 분리 MIDI에 같은 음을 기록하고 구간 경계에서 발음을 끝낸 뒤 음색을 바꾼다', async () => {
@@ -151,10 +141,10 @@ describe('다중 악기 재생과 내보내기', () => {
       expect(lane.filter((e) => e[1] === 144 + channel)).toEqual(attacks);
     }
     const first = split.tracks[4].events;
-    expect(first[0]).toEqual([0, 195, programs.violin]);
+    expect(first[0]).toEqual([0, 195, catalog.violin.program]);
     const boundary = first.filter((e) => e[0] === 1920);
     expect(boundary[0][1]).toBe(131);
-    expect(boundary).toContainEqual([1920, 195, programs.strings]);
+    expect(boundary).toContainEqual([1920, 195, catalog.strings.program]);
     expect(boundary.at(-1)![1]).toBe(147);
   });
 
@@ -177,7 +167,7 @@ describe('다중 악기 재생과 내보내기', () => {
     ];
     const { tracks } = await decode(renderMultitrackMidi(parseSong(song)));
     expect(tracks[4].events).toEqual([
-      [0, 195, programs.soft],
+      [0, 195, catalog.soft.program],
       [400, 147, 73, 52],
       [720, 131, 73, 0],
     ]);
@@ -211,7 +201,9 @@ describe('다중 악기 재생과 내보내기', () => {
           connect: vi.fn(),
         });
         createBiquadFilter = () => ({ frequency: {}, gain: {}, connect: vi.fn() });
+        createPeriodicWave = vi.fn();
         createOscillator = () => ({
+          setPeriodicWave: vi.fn(),
           connect: vi.fn(),
           frequency: {},
           start: starts,

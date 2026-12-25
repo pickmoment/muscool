@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 
 const dist = new URL('../dist/', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('.vite/manifest.json', dist), 'utf8'));
@@ -41,6 +41,7 @@ for (const name of [
   'TemplateStart',
   'OtherStarts',
   'Composer',
+  'NewBarCreator',
   'RhythmDesigner',
   'HarmonyDesigner',
   'MelodyDesigner',
@@ -65,7 +66,6 @@ for (const name of [
   'SceneLab',
   'ToolGuide',
   'Daily',
-  'samples',
 ]) {
   assert(
     chunks.some((c) => c.name === name && c.isDynamicEntry),
@@ -78,21 +78,8 @@ for (const name of ['music', 'audio']) {
     '엔진 모듈 누락 ' + name,
   );
 }
-const source = new URL('../public/samples/', import.meta.url);
-assert(
-  readFileSync(new URL('samples/CREDITS.txt', dist)).equals(
-    readFileSync(new URL('CREDITS.txt', source)),
-  ),
-);
-const recordings = readdirSync(source).filter((file) => file.endsWith('.mp3'));
-assert(recordings.length, '악기 샘플이 없습니다.');
-for (const file of recordings) {
-  const size = statSync(new URL('samples/' + file, dist)).size;
-  assert(size > 0 && size === statSync(new URL(file, source)).size, '샘플 복사 오류 ' + file);
-}
 console.log(
-  '빌드 검증 완료 · 시작 JS %d개 · 동적 모듈 %d개 · 녹음 %d개',
+  '빌드 검증 완료 · 시작 JS %d개 · 동적 모듈 %d개',
   initial.size,
   chunks.filter((c) => c.isDynamicEntry).length,
-  recordings.length,
 );

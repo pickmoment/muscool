@@ -243,13 +243,6 @@
   font-size: 12px;
   line-height: 1.6;
 }
-.instrument-browser-info a {
-  display: block;
-  width: fit-content;
-  color: var(--ib-green);
-  text-decoration: underline;
-}
-
 .instrument-browser-play {
   display: flex;
   flex-shrink: 0;

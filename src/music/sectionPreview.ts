@@ -1,8 +1,10 @@
+import type { BarSpan } from './editorPlayback';
 import { audibleRange } from './sounding';
 import { autoBassline } from './bassline';
 import { barGrid } from './meter';
 import { partBarSteps, partStartBar, songLength, type Song } from './song';
 export type Scope =
+  | '현재 루프'
   | '합주'
   | '곡 전체'
   | '선택 마디'
@@ -11,9 +13,18 @@ export type Scope =
   | '베이스만'
   | '킥과 베이스'
   | '앞뒤 한 마디 포함';
-export function preview(song: Song, idx: number, scope: Scope, bar = 0) {
+export function preview(song: Song, idx: number, scope: Scope, bar = 0, loop?: BarSpan) {
   const part = song.parts[idx];
   const width = partBarSteps(part);
+  if (scope === '현재 루프' && loop) {
+    const start = loop.first * width;
+    const end = (loop.last + 1) * width;
+    return {
+      score: song,
+      audible: audibleRange(song, start, end),
+      range: { start, end, audition: true },
+    };
+  }
   const around = scope === '앞뒤 한 마디 포함';
   const solo = scope === '화음만' || scope === '멜로디만';
   const first = around ? Math.max(0, idx - 1) : idx;

@@ -71,21 +71,20 @@ export function paint(
   layer: Layer | number,
   value: boolean | undefined,
   start: number,
-  through: boolean,
+  end: number,
   locked: number[],
 ) {
+  const first = Math.min(start, end);
+  const last = Math.max(start, end);
+  const skip = (i: number) => i < first || i > last || locked.includes(i);
   if (typeof layer === 'number') {
     const voices = mix.voices.map((row, slot) =>
-      slot === layer
-        ? row.map((n, i) =>
-            i < start || (!through && i !== start) || locked.includes(i) ? n : (value ?? null),
-          )
-        : row,
+      slot === layer ? row.map((n, i) => (skip(i) ? n : (value ?? null))) : row,
     );
     return { ...mix, voices };
   }
   const overrides = mix.overrides.map((row, i) => {
-    if (i < start || (!through && i !== start) || locked.includes(i)) return row;
+    if (skip(i)) return row;
     const next = { ...row };
     if (value === undefined) delete next[layer];
     else next[layer] = value;

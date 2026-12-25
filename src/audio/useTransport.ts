@@ -8,7 +8,7 @@ export function useTransport(
   onError: (message: string) => void,
   levels: PlaybackLevels,
 ) {
-  const engine = useRef(new AudioEngine(onError));
+  const engine = useRef(new AudioEngine());
   const projectRef = useRef(project);
   projectRef.current = project;
   const [playingId, setPlayingId] = useState('');
@@ -56,10 +56,6 @@ export function useTransport(
     },
     [onError, stop],
   );
-  const prepareAudition = useCallback(
-    (score: Score, range: PlaybackRange) => engine.current.prepareAudition(score, range),
-    [],
-  );
   const preview = useCallback(
     (
       value: Parameters<AudioEngine['preview']>[0],
@@ -97,7 +93,6 @@ export function useTransport(
     playing,
     step,
     start,
-    prepareAudition,
     stop,
     preview,
     previewChord,

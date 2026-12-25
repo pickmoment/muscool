@@ -1,5 +1,5 @@
 import type { Sound } from '../audio/score';
-import { bassDuration, secondBackingStep } from './bassline';
+import { bassDuration, matchesAutoBassBar, secondBackingStep } from './bassline';
 import { CHORDS, chordAt, type ChordId } from './chords';
 import type { barGrid } from './meter';
 import { enabled, type AnswerNote } from './orchestra';
@@ -158,7 +158,7 @@ export function automaticAnswerNotes(part: Part, bar: number, grid: Grid, key: K
 
 function sub(part: Part, step: number, bar: number, grid: Grid, id: ChordId | null, play: Play) {
   const { steps, numerator } = grid;
-  if (part.bassline) {
+  if (part.bassline && (part.bassline[step] === null || !matchesAutoBassBar(part, bar, grid))) {
     const midi = part.bassline[step];
     if (midi !== null)
       play(midi - 12, bassDuration(part.bassline, step, steps, steps / numerator), 0.7);

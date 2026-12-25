@@ -1,8 +1,9 @@
+import { catalog } from './instruments';
 import { missions } from '../content/missions';
 import { CHORDS, type ChordId } from './chords';
 import type { DrumId } from './model';
 import { pitchName, solfege } from './pitches';
-import { barNotes, drumOrder, drumNames, voices, type Part, type Song } from './song';
+import { barNotes, drumOrder, drumNames, type Part, type Song } from './song';
 
 export type Feedback = { title: string; detail: string; next: string };
 
@@ -437,7 +438,7 @@ export function missionFeedback(id: string, before: Song, after: Song, bar: numb
     }
     case 'timbre':
       return answer(
-        delta(voices[old.instrument], voices[p.instrument]),
+        delta(catalog[old.instrument].name, catalog[p.instrument].name),
         notes.length
           ? '첫 음 ' +
               name(notes[0].midi) +

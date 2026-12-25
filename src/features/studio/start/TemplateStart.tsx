@@ -4,7 +4,7 @@ import { forms, sketch, styles, type FormId } from '../../../music/forms';
 import { backingStyles } from '../../../music/backing';
 import { partBars, songLength, songBars, songDuration } from '../../../music/song';
 import { arrange, ensemble, presets } from '../../../music/sectionOrchestra/design';
-import { voices } from '../../../music/instruments';
+import { catalog } from '../../../music/instruments';
 import { KeySelect } from '../KeySelect';
 import { Notes } from '../Notes';
 import type { StartProps } from './Controls';
@@ -63,9 +63,7 @@ export default function TemplateStart({ start, transport }: StartProps) {
           </label>
           {preset && (
             <small>
-              {song.parts[0].orchestra
-                ?.map((v) => voices[v.instrument].split(' · ')[0])
-                .join(' · ')}
+              {song.parts[0].orchestra?.map((v) => catalog[v.instrument].name).join(' · ')}
             </small>
           )}
         </div>
@@ -110,7 +108,7 @@ export default function TemplateStart({ start, transport }: StartProps) {
             )}
           </button>
           <div>
-            <b>{voices[style.instrument]}</b>
+            <b>{catalog[style.instrument].name}</b>
             <div className="sk-progress">
               <i
                 style={{

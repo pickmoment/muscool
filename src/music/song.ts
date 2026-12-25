@@ -1,5 +1,4 @@
-import { isInstrument, voices } from './instruments';
-export { voices } from './instruments';
+import { isInstrument, instrumentIds } from './instruments';
 import { inMajor, isPitch, relativeMajor, roots, shiftPitch } from './pitches';
 import type { PlaybackLevels } from '../audio/playbackLevels';
 import { createProject, parseMusicSection, sectionOf, NOTE_ROWS } from './model';
@@ -977,10 +976,7 @@ export function randomTheme(
 }
 
 function setRandomBacking(part: Part, direction: RandomDirection, random: () => number) {
-  part.instrument = pickRandom(
-    Object.keys(voices).filter((id) => id !== 'custom') as Instrument[],
-    random,
-  );
+  part.instrument = pickRandom(instrumentIds, random);
   const { chords } = pickRandom(progressions, random);
   part.harmony = {
     chords: Array.from({ length: partBars(part) }, (_, index) => chords[index % chords.length]),

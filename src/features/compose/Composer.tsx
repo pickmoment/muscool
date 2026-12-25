@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import SongTools from '../studio/SongTools';
 import type { PlaybackPart } from '../../audio/playbackLevels';
 import { planFor } from '../../content/journeys';
@@ -20,6 +20,8 @@ import {
   Plus,
   BookOpen,
 } from 'lucide-react';
+import { editBarVersions, type BarEdit, type BarUndo } from '../../music/barHistory';
+import type { BarVersion } from '../../music/barVersions';
 import type { Work } from '../../storage/database';
 import type { Transport } from '../../audio/useTransport';
 import {
@@ -52,7 +54,7 @@ import {
   type Signature,
 } from '../../music/meter';
 import type { Song, Part, Role } from '../../music/song';
-import { editorRange } from '../../music/editorPlayback';
+import { editorRange, loopSpan, type BarSpan } from '../../music/editorPlayback';
 import { useLatest } from './useLivePreview';
 import { audibleRange } from '../../music/sounding';
 import { renderMidi, renderMultitrackMidi } from '../../audio/midi';
@@ -81,7 +83,10 @@ type Props = {
   transport: Transport;
   notify: (s: string) => void;
 };
+type LoopPreview = { score: Song; start: number; end: number; loop?: boolean };
+
 export type Editor = {
+  activeLoop?: { span: BarSpan; preview: (value: LoopPreview | null) => void };
   song: Song;
   part: Part;
   idx: number;
@@ -101,7 +106,12 @@ export type Editor = {
   ) => void;
   playing: string;
   playingBar: number | null;
-  change: (s: Song, part?: number, bar?: number, options?: { keepFinished?: boolean }) => void;
+  change: (
+    s: Song,
+    part?: number,
+    bar?: number,
+    options?: { keepFinished?: boolean; barEdit?: BarEdit },
+  ) => void;
   notify: Props['notify'];
 };
 const stages = [
@@ -109,7 +119,8 @@ const stages = [
   [2, '곡 구성'],
   [3, '믹스와 출력'],
 ] as const;
-const emptyHistory: { song: Song; part: number; bar: number; stage: number }[] = [];
+const emptyHistory: { song: Song; part: number; bar: number; stage: number; barUndo?: BarUndo }[] =
+  [];
 export default function Composer({
   studying,
   guide,
@@ -153,6 +164,13 @@ export default function Composer({
         Math.min(study?.bar ?? work.editorBar ?? 0, partBars(song.parts[initialPart]) - 1),
     ),
     [loop, setLoop] = useState(false);
+  const [selection, setSelection] = useState<BarSpan>();
+  // A modal can audition an unsaved score on the running bar loop.
+  const auditionRef = useRef<LoopPreview | null>(null);
+  const previewLoop = useCallback((value: LoopPreview | null) => {
+    auditionRef.current = value;
+  }, []);
+  const [comparingBar, setComparingBar] = useState(false);
   const [dialog, show] = useState<'name' | 'finish' | 'history' | null>(null),
     [name, setName] = useState('');
   const [editingSection, setEditingSection] = useState(false);
@@ -162,11 +180,18 @@ export default function Composer({
   const songPlayback = useRef('');
   const [pinned, setPinned] = useState(false);
   const playingBar =
-    playing && playing === songPlayback.current && transport.step >= 0
+    playing &&
+    playing === songPlayback.current &&
+    transport.step >= 0 &&
+    !(playing === 'bar-loop' && comparingBar)
       ? Math.floor(transport.step / barSteps)
       : null;
   const followBar =
-    pinned || stage === 3 || playing.startsWith('timeline-') || playing.startsWith('compare-')
+    pinned ||
+    stage === 3 ||
+    playing === 'bar-loop' ||
+    playing.startsWith('timeline-') ||
+    playing.startsWith('compare-')
       ? null
       : playingBar;
   const requestedBar = Math.min(followBar ?? selectedBar, totalBars - 1);
@@ -194,7 +219,12 @@ export default function Composer({
     };
     return { ...song, parts };
   }, [song, idx, part]);
-  const latest = useLatest({ song, idx, bar, loop, bassSolo });
+  const span = loopSpan(
+    selection?.first ?? visibleBar,
+    selection?.last ?? visibleBar + 1,
+    totalBars,
+  );
+  const latest = useLatest({ song, idx, bar, loop, bassSolo, span });
   // Keep the same grid mounted while dragging a note across a playback boundary.
   const pinMeasure = () => {
     if (followBar === null) return;
@@ -220,12 +250,16 @@ export default function Composer({
       (s === song && !id.startsWith('compare-') && !id.startsWith('coach'));
     songPlayback.current = live || s === song || id.startsWith('measure-candidate-') ? id : '';
     const liveMix = stage === 3 && s === song && !id.startsWith('compare-');
-    const audition = id.startsWith('timeline-') || id.startsWith('compare-');
-    const liveRange = () => ({
-      ...editorRange(id, start / barSteps, end / barSteps, latest.current),
-      solo,
-    });
-    const currentScore = () => (id === 'bass-solo' ? latest.current.bassSolo : latest.current.song);
+    const audition = id === 'bar-loop' || id.startsWith('timeline-') || id.startsWith('compare-');
+    const draft = () => (id === 'bar-loop' ? auditionRef.current : null);
+    const liveRange = () => {
+      const preview = draft();
+      return preview
+        ? { start: preview.start, end: preview.end, loop: preview.loop ?? true }
+        : { ...editorRange(id, start / barSteps, end / barSteps, latest.current), solo };
+    };
+    const currentScore = () =>
+      draft()?.score ?? (id === 'bass-solo' ? latest.current.bassSolo : latest.current.song);
     void transport.start(
       live ? currentScore : s,
       {
@@ -243,6 +277,7 @@ export default function Composer({
   };
   const update = (patch: Partial<Work>, nextBar = bar) => {
     const nextStage = patch.stage ?? stage;
+    if (nextStage < 2 !== themesOnly) setSelection(undefined);
     if (nextStage !== stage || (patch.study && patch.study.step !== study?.step)) transport.stop();
     else if (transport.playing) setPinned(true);
     const draft = patch.song ?? { ...storedSong, updatedAt: Date.now() };
@@ -264,15 +299,15 @@ export default function Composer({
       song: nextSong,
     });
   };
-  const remember = () => {
-    setPast((history) => [...history.slice(-39), snapshot]);
+  const remember = (barUndo?: BarUndo) => {
+    setPast((history) => [...history.slice(-39), { ...snapshot, barUndo }]);
     setFuture([]);
   };
   const change: Editor['change'] = (
     next,
     part = idx,
     nextBar = bar,
-    { keepFinished = false } = {},
+    { keepFinished = false, barEdit } = {},
   ) => {
     let parts = numberThemes(next.parts);
     let draft = { ...next, parts, finished: keepFinished && next.finished };
@@ -300,9 +335,15 @@ export default function Composer({
         finished: !meterChanged && next.bpm === storedSong.bpm && storedSong.finished,
       };
     }
-    remember();
+    const revision =
+      barEdit &&
+      editBarVersions(work.barVersions, barEdit, themesOnly ? 'theme' : 'song', meter, selection);
+    remember(revision?.inverse);
+    if (barEdit?.kind === 'insert')
+      setSelection({ first: barEdit.position - 1, last: barEdit.position });
     update(
       {
+        ...(revision && { barVersions: revision.versions }),
         song: { ...draft, updatedAt: Date.now() },
         part,
       },
@@ -332,23 +373,33 @@ export default function Composer({
     const source = redo ? future : past,
       target = source.at(-1);
     if (!target) return;
+    const shift = target.barUndo;
+    const revision =
+      shift && editBarVersions(work.barVersions, shift, shift.scope, meter, selection);
+    const other = { ...snapshot, barUndo: revision?.inverse };
+    if (shift) setSelection(shift.selection);
     if (redo) {
-      setPast([...past, snapshot]);
+      setPast([...past, other]);
       setFuture(future.slice(0, -1));
     } else {
       setPast(past.slice(0, -1));
-      setFuture([...future, snapshot]);
+      setFuture([...future, other]);
     }
     const restoredStage = target.stage < 2 === themesOnly ? stage : target.stage;
     if (restoredStage !== stage) setEditingSection(false);
     update(
-      { stage: restoredStage, part: target.part, song: { ...target.song, updatedAt: Date.now() } },
+      {
+        stage: restoredStage,
+        part: target.part,
+        ...(revision && { barVersions: revision.versions }),
+        song: { ...target.song, updatedAt: Date.now() },
+      },
       target.bar,
     );
   };
   const selectMeasure = (absoluteBar: number) => {
     const position = barPosition(song, absoluteBar);
-    if (!position || (listenScope && position.idx !== idx)) return;
+    if (!position || (sectionEditor && position.idx !== idx)) return;
     if (study || position.idx !== idx) update({ part: position.idx }, position.bar);
     else {
       setPinned(true);
@@ -387,6 +438,7 @@ export default function Composer({
     show(kind);
   };
   const editor: Editor = {
+    activeLoop: playing === 'bar-loop' ? { span, preview: previewLoop } : undefined,
     song,
     part,
     idx,
@@ -401,6 +453,16 @@ export default function Composer({
     playing,
     playingBar,
     notify,
+  };
+  const barLoop = {
+    span,
+    totalBars,
+    active: playing === 'bar-loop',
+    select: setSelection,
+    toggle: () => {
+      setSelection(span);
+      play('bar-loop');
+    },
   };
   const finish = () => {
     if (!audibleRange(song, 0, songLength(song))) {
@@ -504,6 +566,23 @@ export default function Composer({
       }}
     />
   );
+  const previewBar = (score: Song | null) => {
+    const start = visibleBar * barSteps;
+    previewLoop(score ? { score, start, end: start + 2 * barSteps } : null);
+    setComparingBar(!!score);
+    if (score && !barLoop.active) startPlayback('bar-loop');
+  };
+  const barKey = (themesOnly ? 'theme-' : 'song-') + visibleBar;
+  const barLibrary = {
+    versions: work.barVersions?.[barKey] ?? [],
+    save: (versions: BarVersion[]) =>
+      save({
+        ...work,
+        part: idx,
+        editorBar: bar,
+        barVersions: { ...work.barVersions, [barKey]: versions },
+      }),
+  };
   const themePicker = themesOnly && (
     <div className="mc-theme-picker">
       <div className="mc-chips" role="group" aria-label="편집할 주제">
@@ -548,6 +627,9 @@ export default function Composer({
           {themeIndexes.length > 0 ? (
             <MeasureEditor
               key={topic ?? 'free'}
+              barLoop={barLoop}
+              barLibrary={barLibrary}
+              previewBar={previewBar}
               pinMeasure={pinMeasure}
               editor={editor}
               initial={
@@ -585,6 +667,9 @@ export default function Composer({
           </div>
           <MeasureEditor
             crossSections
+            barLoop={barLoop}
+            barLibrary={barLibrary}
+            previewBar={previewBar}
             pinMeasure={pinMeasure}
             editor={editor}
             initial={
@@ -780,6 +865,8 @@ export default function Composer({
                   {...editor}
                   title={themesOnly ? '주제 흐름' : '내 곡의 흐름'}
                   selectedBar={visibleBar}
+                  barLoop={barLoop}
+                  editBar={listenScope ? editMeasure : undefined}
                   openPart={(i) => {
                     if (themesOnly || sectionEditor) editMeasure(partStartBar(song, i));
                     else if (stage === 2 && playing === 'all') selectStructurePart(i);
@@ -1101,7 +1188,7 @@ function Finish(
   const wav = async () => {
     setBusy(true);
     try {
-      download(await renderWav(song, false, transport.levels, notify), song.name + '.wav');
+      download(await renderWav(song, false, transport.levels), song.name + '.wav');
     } catch {
       notify('WAV를 만들지 못했어요. 브라우저 메모리를 확인해 주세요.');
     } finally {
@@ -1224,7 +1311,7 @@ function Finish(
         </button>
       </div>
       <p className="mc-hint">
-        DAW에서 음표를 편집하려면 트랙 분리 MIDI를, 녹음 음색을 유지하며 파트마다 믹스하려면 파트별
+        DAW에서 음표를 편집하려면 트랙 분리 MIDI를, 합성 음색을 유지하며 파트마다 믹스하려면 파트별
         WAV를 선택하세요.
       </p>
       {stems && (

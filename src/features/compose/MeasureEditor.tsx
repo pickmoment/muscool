@@ -1,7 +1,8 @@
+import BarVersions, { type BarLibrary } from './BarVersions';
 import { BassEditor } from './BassEditor';
 import CandidatePanel from './CandidatePanel';
-import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Copy, Play, Square } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, Copy, Play, Plus, Square } from 'lucide-react';
 import { CHORDS, setSecondChord } from '../../music/chords';
 import { secondBackingStep } from '../../music/bassline';
 import ConnectedChords from './ConnectedChords';
@@ -27,7 +28,12 @@ import {
   songBars,
 } from '../../music/song';
 import type { Editor } from './Composer';
+import { BarLoop, type LoopControls } from './CompositionListening';
+import InstrumentOptions from '../../shared/InstrumentOptions';
+import { defaultChords, defaultBass, type Instrument } from '../../music/instruments';
 import { BarPicker, DrumGrid } from './Editors';
+import ThemeBarNav from './ThemeBarNav';
+import { moveBar } from '../../music/moveBar';
 import { BackingGrid } from './BackingGrid';
 import { GenreBacking } from './GenreBacking';
 import { MelodyGrid } from './MelodyGrid';
@@ -36,8 +42,13 @@ import { Modal } from '../../shared/Modal';
 import InstrumentButton from '../studio/InstrumentButton';
 import { CoachButton, PracticeButton } from './Practice';
 
+const NewBarCreator = lazy(() => import('./NewBarCreator'));
+
 type Props = {
+  previewBar: (score: Editor['song'] | null) => void;
   editor: Editor;
+  barLoop: LoopControls;
+  barLibrary: BarLibrary;
   initial: MeasureElement | '베이스';
   onTab?: (element: MeasureElement | '베이스') => void;
   selectMeasure: (absoluteBar: number) => void;
@@ -50,6 +61,9 @@ type Props = {
 
 export default function MeasureEditor({
   editor,
+  previewBar,
+  barLoop,
+  barLibrary,
   initial,
   selectMeasure,
   guided,
@@ -71,9 +85,25 @@ export default function MeasureEditor({
   const size = grid.steps;
   const count = partBars(part);
   const absoluteBar = offset / size + bar;
+  const [source, setSource] = useState<{ song: Editor['song']; absoluteBar: number }>();
+  useEffect(() => setSource(undefined), [song, absoluteBar]);
   const start = offset + size * bar;
   const totalBars = songBars(song);
+  const instrumentField =
+    element === '멜로디' ? 'instrument' : element === '화음' ? 'chordInstrument' : 'bassInstrument';
   const hasNext = bar + 1 < count;
+  const canReorder = !crossSections && count > 1;
+  const first = offset / size;
+  function reorder(from: number, to: number) {
+    const moved = moveBar(part, from, to);
+    if (moved === part) return;
+    const parts = [...song.parts];
+    parts[idx] = moved;
+    change({ ...song, parts }, idx, to, {
+      barEdit: { kind: 'move', position: first + from, to: first + to },
+    });
+    notify(`${first + from + 1}마디를 ${first + to + 1}마디 자리로 옮겼어요.`);
+  }
   const contents = measureContents(part, bar);
   const hasChord = !!(contents.chord || contents.secondChord);
   const anyChords = part.harmony.chords.some(Boolean) || part.harmony.secondChords?.some(Boolean);
@@ -106,11 +136,13 @@ export default function MeasureEditor({
     notify(`${absoluteBar + 2}마디에 복사했어요.`);
   };
 
-  const changeLength = (nextCount: number) => {
-    if (nextCount < 1 || totalBars - count + nextCount > maxSongBars) return;
+  const removeEnd = () => {
+    if (count <= 1) return;
     const parts = [...song.parts];
-    parts[idx] = resizePart(part, nextCount, (song.meter ?? defaultMeter).division);
-    change({ ...song, parts }, idx, nextCount > count ? count : Math.min(bar, nextCount - 1));
+    parts[idx] = resizePart(part, count - 1, (song.meter ?? defaultMeter).division);
+    change({ ...song, parts }, idx, Math.min(bar, count - 2), {
+      barEdit: { kind: 'remove', position: offset / size + count - 1 },
+    });
     setRemoveLast(false);
   };
   const deleteLast = () => {
@@ -124,12 +156,24 @@ export default function MeasureEditor({
       contents.answer
     ) {
       setRemoveLast(true);
-    } else changeLength(count - 1);
+    } else removeEnd();
   };
 
   const helping = !guided && !editor.free;
   const hasMaterial =
     contents.melody || contents.rhythm || contents.bass || hasChord || contents.answer;
+  if (source?.song === song && source.absoluteBar === absoluteBar)
+    return (
+      <div className="mc-measure">
+        <Suspense fallback={<p role="status">새 마디 준비 중…</p>}>
+          <NewBarCreator
+            editor={editor}
+            previewBar={previewBar}
+            close={() => setSource(undefined)}
+          />
+        </Suspense>
+      </div>
+    );
   const moreTools = (
     <div className="mc-measure-actions">
       {genre && (
@@ -170,7 +214,11 @@ export default function MeasureEditor({
   return (
     <div className="mc-measure" onPointerDownCapture={pinMeasure}>
       <div className="mc-line mc-measure-heading">
-        <h2>{absoluteBar + 1}마디 편집</h2>
+        {!crossSections && totalBars > 1 ? (
+          <ThemeBarNav song={song} position={absoluteBar} select={selectMeasure} />
+        ) : (
+          <h2>{absoluteBar + 1}마디 편집</h2>
+        )}
         <div className="mc-measure-actions">
           <button className="mc-listen" onClick={() => play('measure', song, start, start + size)}>
             {playing === 'measure' ? (
@@ -226,20 +274,70 @@ export default function MeasureEditor({
         moreTools
       )}
       <div className="mc-measure-length">
-        <BarPicker {...editor} />
+        <BarPicker
+          {...editor}
+          loopSpan={barLoop.active ? barLoop.span : undefined}
+          moveBar={canReorder ? reorder : undefined}
+        />
         <div className="mc-line">
           <button
-            className="mc-link"
+            className="mc-btn"
             disabled={totalBars >= maxSongBars}
-            onClick={() => changeLength(count + 1)}
+            onClick={() => {
+              pinMeasure();
+              setSource({ song, absoluteBar });
+            }}
           >
-            마디 추가
+            <Plus size={15} />새 마디
           </button>
+          {canReorder && (
+            <select
+              className="mc-reorder-bar"
+              aria-label={`${absoluteBar + 1}마디 순서 변경`}
+              value=""
+              onChange={(event) => reorder(bar, Number(event.target.value))}
+            >
+              <option disabled value="">
+                순서 변경
+              </option>
+              {Array.from({ length: count }, (_, i) => (
+                <option key={i} value={i} disabled={i === bar}>
+                  {first + i + 1}마디 자리로
+                </option>
+              ))}
+            </select>
+          )}
           <button className="mc-link" disabled={count === 1} onClick={deleteLast}>
             끝 마디 빼기
           </button>
         </div>
       </div>
+      <BarLoop {...barLoop} />
+      {barLoop.active && (
+        <div className="mc-line mc-loop-edit">
+          <small>
+            {editor.playingBar === null ? '재생 준비 중' : editor.playingBar + 1 + '마디 재생 중'} ·
+            마디를 눌러 편집하세요.
+          </small>
+          {element !== '리듬' && (
+            <label>
+              구간 {element} 악기{' '}
+              <select
+                value={part[instrumentField] ?? (element === '화음' ? defaultChords : defaultBass)}
+                onChange={(e) => {
+                  const id = e.target.value as Instrument;
+                  edit((p) => {
+                    p[instrumentField] = id;
+                  });
+                }}
+              >
+                <InstrumentOptions />
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+      <BarVersions key={absoluteBar} editor={editor} position={absoluteBar} library={barLibrary} />
       {removeLast && (
         <Modal title="끝 마디를 뺄까요?" onClose={() => setRemoveLast(false)}>
           <p>이 구간의 마지막 마디에 놓은 소리도 함께 지워집니다. 되돌리기로 복구할 수 있어요.</p>
@@ -247,7 +345,7 @@ export default function MeasureEditor({
             <button className="secondary-button" onClick={() => setRemoveLast(false)}>
               취소
             </button>
-            <button className="primary-button" onClick={() => changeLength(count - 1)}>
+            <button className="primary-button" onClick={removeEnd}>
               마디 빼기
             </button>
           </div>
@@ -442,7 +540,7 @@ export default function MeasureEditor({
       <div className="mc-line mc-measure-nav">
         <button
           className="mc-link"
-          disabled={bar === 0}
+          disabled={crossSections ? bar === 0 : absoluteBar === 0}
           onClick={() => selectMeasure(absoluteBar - 1)}
         >
           <ArrowLeft size={15} />
@@ -456,7 +554,7 @@ export default function MeasureEditor({
         )}
         <button
           className="mc-link"
-          disabled={!hasNext}
+          disabled={crossSections ? !hasNext : absoluteBar + 1 === totalBars}
           onClick={() => selectMeasure(absoluteBar + 1)}
         >
           다음 마디

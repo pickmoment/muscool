@@ -33,7 +33,7 @@ describe('구간 텍스처 설계', () => {
     song.parts.push(newSong(-1, 1).parts[0]);
     const before = structuredClone(song);
     const p = song.parts[0];
-    const mix = paint(initial(p), 'melody', false, 1, true, [2]);
+    const mix = paint(initial(p), 'melody', false, 1, 3, [2]);
     expect(mix.overrides).toEqual([{}, { melody: false }, {}, { melody: false }]);
     mix.levels = curve('점진적 고조', 4);
     mix.dropout = true;
@@ -53,10 +53,10 @@ describe('구간 텍스처 설계', () => {
   });
   it('한 칸만 자동으로 되돌리고 마지막 수동 설정을 지우면 기본값으로 돌아간다', () => {
     const song = newSong(-1, 2);
-    const mix = paint(initial(song.parts[0]), 'bass', true, 0, true, []);
+    const mix = paint(initial(song.parts[0]), 'bass', true, 0, 1, []);
     const a = design(song, 0, mix, []);
     expect(audibleLayers(a.draft, 0).every((row) => !row.size)).toBe(true);
-    const b = design(a.draft, 0, paint(mix, 'bass', undefined, 0, false, []), []);
+    const b = design(a.draft, 0, paint(mix, 'bass', undefined, 0, 0, []), []);
     expect(b.part.texture).toEqual([null, { layers: { bass: true } }]);
     const c = design(b.draft, 0, initial(song.parts[0]), []);
     expect(c.part).toEqual(song.parts[0]);

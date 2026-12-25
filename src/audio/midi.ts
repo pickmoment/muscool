@@ -1,4 +1,4 @@
-import { programs } from '../music/instruments';
+import { catalog, defaultChords, defaultBass } from '../music/instruments';
 import type { Song } from '../music/song';
 import { partBars, songLength } from '../music/song';
 import { sounds } from './score';
@@ -45,10 +45,10 @@ function channelEvents(s: Song) {
   for (const part of s.parts) {
     const program = (channel: number, id: number) =>
       events.push({ at: sectionStart, bytes: [192 + channel, id] });
-    program(1, part.chordInstrument ? programs[part.chordInstrument] : 4);
-    program(2, part.bassInstrument ? programs[part.bassInstrument] : 33);
-    program(0, programs[part.instrument]);
-    part.orchestra?.forEach((voice, i) => program(3 + i, programs[voice.instrument]));
+    program(1, catalog[part.chordInstrument ?? defaultChords].program);
+    program(2, catalog[part.bassInstrument ?? defaultBass].program);
+    program(0, catalog[part.instrument].program);
+    part.orchestra?.forEach((voice, i) => program(3 + i, catalog[voice.instrument].program));
     sectionStart += partBars(part) * grid.steps;
   }
   const end = songLength(s);

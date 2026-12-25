@@ -24,8 +24,6 @@ function sharedChunk(id: string) {
     )
   )
     return 'audio';
-  // The engine dynamically imports the sampler. Its preloader must not import the app.
-  if (path.endsWith('vite/preload-helper.js')) return 'preload';
   if (path.endsWith('/src/storage/database.ts')) return 'storage';
   if (path.endsWith('/src/shared/zip.ts')) return; // Load ZIP support with StemExport.
   if (/\/src\/shared\/.*\.tsx?$/.test(path)) return 'ui';

@@ -3,7 +3,7 @@ import {
   playbackParts,
   type PlaybackLevels,
 } from '../../audio/playbackLevels';
-import { voices } from '../instruments';
+import { catalog } from '../instruments';
 import { enabled } from '../orchestra';
 import { pitchName } from '../pitches';
 import { barPosition, drumOrder, partBars, type Song } from '../song';
@@ -81,7 +81,7 @@ function orchestra({ sections, song }: Review, findings: Finding[]) {
             : v.style === 'octave' || v.style === 'third'
               ? '멜로디'
               : '코드';
-      missing.push(j + 1 + '번 ' + voices[v.instrument].split(' · ')[0] + '(' + source + ')');
+      missing.push(j + 1 + '번 ' + catalog[v.instrument].name + '(' + source + ')');
     }
     return { bars, summary: missing.join(', ') };
   });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { voices } from '../music/instruments';
+import { catalog } from '../music/instruments';
 import { newSong } from '../music/song';
 import { renderStem, renderWav, wavFrames } from './engine';
 import { defaultPlaybackLevels as levels } from './playbackLevels';
@@ -19,7 +19,7 @@ function example() {
   const part = song.parts[0];
   part.label = '도입';
   part.melody[0] = 60;
-  part.instrument = 'upright';
+  part.instrument = 'feltPiano';
   part.drums.kick[0] = part.drums.snare[4] = part.drums.hat[6] = true;
   part.harmony = { chords: ['C'], bass: true };
   part.orchestra = [
@@ -29,7 +29,7 @@ function example() {
   const next = structuredClone(part);
   next.instrument = 'pluck';
   next.label = '전개';
-  next.orchestra![0].instrument = 'fluteLive';
+  next.orchestra![0].instrument = 'flute';
   next.drums.kick.fill(false);
   song.parts.push(next);
   return song;
@@ -55,8 +55,8 @@ describe('파트별 WAV 묶음', () => {
     const song = example();
     const rows = availableStems(song, levels, false);
     expect(rows.map((r) => r.id)).toEqual(['melody', 'chords', 'bass', 'layer1', 'drums']);
-    expect(rows[0].instruments).toEqual([voices.upright, voices.pluck]);
-    expect(rows[3].instruments).toEqual([voices.violin, voices.fluteLive]);
+    expect(rows[0].instruments).toEqual([catalog.feltPiano.name, catalog.pluck.name]);
+    expect(rows[3].instruments).toEqual([catalog.violin.name, catalog.flute.name]);
     expect(rows[3].sections).toEqual([0, 1]);
     const split = availableStems(song, { ...levels, melody: 0, bass: 0 }, true);
     expect(split.map((r) => r.id)).toEqual(['chords', 'layer1', 'kick', 'snare', 'hat']);
@@ -67,17 +67,15 @@ describe('파트별 WAV 묶음', () => {
     expect(availableStems(newSong(-1, 1), levels, false)).toEqual([]);
     expect(waveBytes(song, 3)).toBe(3 * (44 + 4 * wavFrames(song)));
   });
-  it('선택한 WAV, 비교용 믹스, 전체 MIDI와 중복 없는 녹음 안내를 기록한다', async () => {
+  it('선택한 WAV, 비교용 믹스, 전체 MIDI와 구간별 안내를 기록한다', async () => {
     const song = example();
     const rows = availableStems(song, levels, true).filter((r) => r.id === 'kick');
-    vi.mocked(renderStem).mockImplementation(async (_, id, __, warn) => {
-      warn?.('녹음 경고');
-      warn?.('녹음 경고');
+    vi.mocked(renderStem).mockImplementation(async (_, id) => {
       return new Blob([id]);
     });
     vi.mocked(renderWav).mockResolvedValue(new Blob(['mix']));
     const progress: Progress[] = [];
-    const { blob, warnings } = await exportStems(
+    const blob = await exportStems(
       song,
       levels,
       rows,
@@ -90,7 +88,6 @@ describe('파트별 WAV 묶음', () => {
       [1, 3],
       [2, 3],
     ]);
-    expect(warnings).toEqual(['킥 · 녹음 경고']);
     const files = await unpack(blob);
     expect([...files.keys()]).toEqual([rows[0].filename, '00-mix.wav', 'song.mid', 'README.txt']);
     expect(await files.get(rows[0].filename)!.text()).toBe('kick');
@@ -102,13 +99,12 @@ describe('파트별 WAV 묶음', () => {
     expect(notes).toContain(song.bpm + ' BPM · 4/4 · 2마디');
     expect(notes).toContain('1마디 · 도입 · ' + rows[0].filename);
     expect(notes).toContain('2마디 · 전개 · 쉼');
-    expect(notes.match(/녹음 경고/g)).toHaveLength(1);
   });
   it('기본 설정에서는 선택된 파일과 안내만 포함한다', async () => {
     const song = example();
     const rows = availableStems(song, levels, false).slice(0, 1);
     vi.mocked(renderStem).mockResolvedValue(new Blob(['melody']));
-    const { blob } = await exportStems(
+    const blob = await exportStems(
       song,
       levels,
       rows,

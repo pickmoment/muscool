@@ -58,7 +58,7 @@ describe('구간별 추가 악기 편성', () => {
     expect(parseSong(old).parts[0]).not.toHaveProperty('orchestra');
     const song = sketch();
     song.parts[0].orchestra!.push(
-      { ...voice(), style: 'answer', instrument: 'custom', volume: 100, threshold: 0 },
+      { ...voice(), style: 'answer', instrument: 'fingerBass', volume: 100, threshold: 0 },
       { ...voice(), style: 'sub', instrument: 'cello', volume: 0, threshold: 100, muted: true },
     );
     expect(song.parts[0].orchestra).toHaveLength(maxVoices);

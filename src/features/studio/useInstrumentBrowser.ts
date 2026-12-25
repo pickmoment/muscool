@@ -88,11 +88,7 @@ export function useInstrumentBrowser({
       setReadyLayers((was) => ({ ...was, [next.layer]: ready }));
     }
     if (!ready) {
-      setError(
-        phrase.score.parts[0][instrumentFields[next.layer]] === 'custom'
-          ? '내 샘플을 재생할 수 없어요. 등록한 녹음을 확인해 주세요.'
-          : '소리를 준비하지 못했어요. 연결과 오디오 권한을 확인한 뒤 다시 들어보세요.',
-      );
+      setError('소리를 준비하지 못했어요. 브라우저의 오디오 권한을 확인한 뒤 다시 들어보세요.');
     }
   }
   const onClose = () => {

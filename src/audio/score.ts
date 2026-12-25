@@ -1,3 +1,4 @@
+import { defaultChords, defaultBass } from '../music/instruments';
 import { texture } from '../music/texture';
 import { orchestraNotes } from '../music/orchestraNotes';
 import { bassDuration, matchesAutoBassBar, secondBackingStep } from '../music/bassline';
@@ -24,7 +25,7 @@ export type Sound = {
   velocity?: number;
   volume: number;
   duration: number;
-  instrument: Instrument | 'bass' | 'chords';
+  instrument: Instrument;
   drum?: DrumId;
 };
 const drums = { kick: 36, snare: 38, hat: 42 };
@@ -81,7 +82,7 @@ function styledBacking(
         events.push({
           channel: 1,
           midi,
-          instrument: part?.chordInstrument ?? 'chords',
+          instrument: part?.chordInstrument ?? defaultChords,
           volume: volumes.chords * 0.45,
           duration:
             voicing === 'alberti'
@@ -96,7 +97,7 @@ function styledBacking(
     events.push({
       channel: 2,
       midi: chord.root,
-      instrument: part?.bassInstrument ?? 'bass',
+      instrument: part?.bassInstrument ?? defaultBass,
       volume: volumes.bass * 0.7,
       duration: Math.max(1, Math.floor((nextBass - step) * bassSustain)),
     });
@@ -163,7 +164,7 @@ export function sounds(
         channel: 1,
         midi,
         volume: volumes.chords * 0.45,
-        instrument: part?.chordInstrument ?? 'chords',
+        instrument: part?.chordInstrument ?? defaultChords,
         duration: Math.max(1, span - 1),
       });
     if (autoBass && harmony.bass !== null)
@@ -171,7 +172,7 @@ export function sounds(
         channel: 2,
         midi: harmony.bass,
         volume: volumes.bass * 0.7,
-        instrument: part?.bassInstrument ?? 'bass',
+        instrument: part?.bassInstrument ?? defaultBass,
         duration: Math.max(1, Math.floor((span * 5) / 8)),
       });
   }
@@ -180,7 +181,7 @@ export function sounds(
       channel: 2,
       midi: p.bassline[i],
       volume: volumes.bass * 0.7,
-      instrument: part?.bassInstrument ?? 'bass',
+      instrument: part?.bassInstrument ?? defaultBass,
       duration: bassDuration(p.bassline, i, grid.steps, grid.steps / grid.numerator),
     });
   }

@@ -29,8 +29,8 @@
 .ec-plot {
   display: flex;
   position: relative;
-  height: 84px;
-  margin: 14px 0;
+  height: 108px;
+  margin: 17px 0;
   background: linear-gradient(#d6e2cf 1px, transparent 1px) 0 0 / 100% 25%;
   box-shadow: 0 1px #d6e2cf;
   cursor: crosshair;
@@ -61,8 +61,8 @@
   position: absolute;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -72,8 +72,8 @@
 }
 .ec-handle::before {
   content: '';
-  width: 10px;
-  height: 10px;
+  width: 13px;
+  height: 13px;
   border: 2px solid #3e7144;
   border-radius: 50%;
   background: white;

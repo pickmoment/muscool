@@ -1,3 +1,4 @@
+import InstrumentOptions from '../../shared/InstrumentOptions';
 import { BarPicker, DrumGrid } from '../compose/Editors';
 import { MelodyGrid } from '../compose/MelodyGrid';
 import { useMemo, useState } from 'react';
@@ -21,7 +22,7 @@ import {
 import { NOTE_NAMES, NOTE_ROWS } from '../../music/model';
 import type { Instrument } from '../../music/model';
 import { CHORDS, isChordId } from '../../music/chords';
-import { lastNote, songLength, voices, type Part, type Song } from '../../music/song';
+import { lastNote, songLength, type Part, type Song } from '../../music/song';
 import type { Work } from '../../storage/database';
 import type { useLessonSession } from './useLessonSession';
 import './workshop.css';
@@ -520,13 +521,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
                 value={part.instrument}
                 onChange={(e) => edit((_, p) => (p.instrument = e.target.value as Instrument))}
               >
-                {Object.entries(voices)
-                  .filter(([v]) => v !== 'custom' || part.instrument === 'custom')
-                  .map(([v, label]) => (
-                    <option key={v} value={v}>
-                      {label}
-                    </option>
-                  ))}
+                <InstrumentOptions />
               </select>
             </label>
           </div>

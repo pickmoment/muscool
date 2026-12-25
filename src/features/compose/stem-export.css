@@ -113,15 +113,10 @@
   margin: 12px 0;
   gap: 8px 20px;
 }
-.stem-body .stem-empty,
-.stem-body .stem-warning {
+.stem-body .stem-empty {
   padding: 10px;
   border-radius: 8px;
   background: #f1f5ec;
-}
-.stem-body .stem-warning {
-  background: #fbefde;
-  color: #874321;
 }
 .stem-bottom {
   position: sticky;

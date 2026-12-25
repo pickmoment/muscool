@@ -43,21 +43,21 @@ export const roles: Record<
   },
   third: {
     title: '3도 화성',
-    instrument: 'clarinetLive',
+    instrument: 'clarinet',
     threshold: 55,
     volume: 45,
     hint: '멜로디에 화음을 고려한 보조 선율을 붙여요.',
   },
   answer: {
     title: '응답 선율',
-    instrument: 'fluteLive',
+    instrument: 'flute',
     threshold: 35,
     volume: 50,
     hint: '멜로디가 쉰 자리에 짧은 답을 넣어요.',
   },
   sub: {
     title: '서브 베이스',
-    instrument: 'soft',
+    instrument: 'synthBass',
     threshold: 80,
     volume: 44,
     hint: '직접 쓴 베이스나 자동 베이스의 저음을 보강해요.',
@@ -78,24 +78,24 @@ export const presets: Record<string, Spec[]> = {
   ],
   어쿠스틱: [
     ['arp', 'guitar', 20],
-    ['answer', 'clarinetLive', 40],
+    ['answer', 'clarinet', 40],
     ['strings', 'cello', 65],
   ],
   시네마틱: [
     ['pad', 'strings', 20],
     ['arp', 'harp', 40],
-    ['answer', 'fluteLive', 55],
+    ['answer', 'flute', 55],
     ['octave', 'violin', 75],
   ],
   일렉트로닉: [
     ['pad', 'pad', 25],
     ['arp', 'pluck', 45],
     ['octave', 'lead', 70],
-    ['sub', 'soft', 80],
+    ['sub', 'synthBass', 80],
   ],
   '멜로디 듀오': [
-    ['answer', 'fluteLive', 0],
-    ['third', 'clarinetLive', 55],
+    ['answer', 'flute', 0],
+    ['third', 'clarinet', 55],
   ],
 };
 export function ensemble(name: string, bars: number) {

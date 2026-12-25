@@ -1,6 +1,7 @@
+import InstrumentOptions from '../../shared/InstrumentOptions';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Headphones, Plus, Square, Trash2, Volume2, VolumeX } from 'lucide-react';
-import { isRecording, voices, type Instrument } from '../../music/instruments';
+import { catalog, type Instrument } from '../../music/instruments';
 import { barGrid } from '../../music/meter';
 import { enabled, maxVoices, type AnswerNote, type Style, type Voice } from '../../music/orchestra';
 import { automaticAnswerNotes } from '../../music/orchestraNotes';
@@ -23,9 +24,8 @@ import { useLivePreview } from './useLivePreview';
 import './section-designer.css';
 import './orchestra-designer.css';
 
-const instrumentIds = Object.keys(voices) as Instrument[];
 const gates = { 자동: null, 합류: true, 쉼: false } as const;
-const shortName = (v: Voice) => voices[v.instrument].split(' · ')[0];
+const shortName = (v: Voice) => catalog[v.instrument].name;
 
 export default function OrchestraDesigner({
   editor,
@@ -190,17 +190,7 @@ export default function OrchestraDesigner({
                   value={voice.instrument}
                   onChange={(e) => patch({ instrument: e.target.value as Instrument })}
                 >
-                  {[true, false].map((live) => (
-                    <optgroup key={String(live)} label={live ? '녹음 악기' : '합성 악기'}>
-                      {instrumentIds
-                        .filter((id) => isRecording(id) === live)
-                        .map((id) => (
-                          <option key={id} value={id}>
-                            {voices[id]}
-                          </option>
-                        ))}
-                    </optgroup>
-                  ))}
+                  <InstrumentOptions />
                 </select>
               </label>
               {(['volume', 'threshold'] as const).map((key) => (

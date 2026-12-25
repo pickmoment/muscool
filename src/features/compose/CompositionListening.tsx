@@ -14,6 +14,7 @@ import {
   type Part,
   type Song,
 } from '../../music/song';
+import type { BarSpan } from '../../music/editorPlayback';
 import type { Editor } from './Composer';
 
 type Listening = Pick<Editor, 'song' | 'idx' | 'playing' | 'playingBar' | 'play'>;
@@ -35,6 +36,62 @@ export function MelodyBarNotes({ part, bar }: { part: Part; bar: number }) {
   ));
 }
 
+export type LoopControls = {
+  span: BarSpan;
+  totalBars: number;
+  active: boolean;
+  select: (span: BarSpan) => void;
+  toggle: () => void;
+};
+
+export function BarLoop({
+  span: { first, last },
+  totalBars,
+  active,
+  select,
+  toggle,
+}: LoopControls) {
+  const bars = useMemo(
+    () =>
+      Array.from({ length: totalBars }, (_, i) => (
+        <option key={i} value={i}>
+          {i + 1}마디
+        </option>
+      )),
+    [totalBars],
+  );
+  return (
+    <div className="mc-bar-loop" role="group" aria-label="마디 반복" data-active={active}>
+      <Repeat2 size={16} aria-hidden="true" />
+      <select
+        aria-label="반복 시작 마디"
+        value={first}
+        onChange={(e) => {
+          const next = Number(e.target.value);
+          select({ first: next, last: Math.max(last, next) });
+        }}
+      >
+        {bars}
+      </select>
+      <span aria-hidden="true">–</span>
+      <select
+        aria-label="반복 끝 마디"
+        value={last}
+        onChange={(e) => {
+          const next = Number(e.target.value);
+          select({ first: Math.min(first, next), last: next });
+        }}
+      >
+        {bars}
+      </select>
+      <button type="button" className="mc-listen" aria-pressed={active} onClick={toggle}>
+        {active ? <Square size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
+        {active ? '반복 정지' : '반복 재생'}
+      </button>
+    </div>
+  );
+}
+
 export function SongTimeline({
   song,
   idx,
@@ -43,10 +100,14 @@ export function SongTimeline({
   play,
   title = '내 곡의 흐름',
   selectedBar,
+  barLoop,
+  editBar,
   openPart,
   openStructure,
 }: Listening & {
   selectedBar: number;
+  barLoop: LoopControls;
+  editBar?: (bar: number) => void;
   title?: string;
   openPart: (idx: number) => void;
   openStructure: () => void;
@@ -56,12 +117,7 @@ export function SongTimeline({
   const length = songLength(song);
   const totalBars = length / size;
   const selectedStart = Math.min(start ?? selectedBar, totalBars - 1);
-  const loopStart = Math.min(selectedStart, Math.max(0, totalBars - 2));
-  const loopEnd = Math.min(loopStart + 2, totalBars);
-  const loopId = 'timeline-loop';
-  const loopLabel =
-    loopEnd - loopStart === 1 ? `${loopEnd}마디 반복` : `${loopStart + 1}–${loopEnd}마디 반복`;
-
+  const editingLoop = barLoop.active && editBar;
   return (
     <div className="mc-timeline">
       <div className="mc-line">
@@ -85,10 +141,20 @@ export function SongTimeline({
                 <button
                   className={playingBar === absoluteBar ? 'sounding' : undefined}
                   key={bar}
-                  aria-label={`${absoluteBar + 1}마디부터 ${playing === id ? '정지' : '듣기'}`}
+                  data-loop={
+                    barLoop.active &&
+                    absoluteBar >= barLoop.span.first &&
+                    absoluteBar <= barLoop.span.last
+                  }
+                  aria-label={
+                    editingLoop
+                      ? String(absoluteBar + 1) + '마디 편집'
+                      : `${absoluteBar + 1}마디부터 ${playing === id ? '정지' : '듣기'}`
+                  }
                   aria-current={playingBar === absoluteBar ? 'step' : undefined}
-                  data-start={selectedStart === absoluteBar}
+                  data-start={(editingLoop ? selectedBar : selectedStart) === absoluteBar}
                   onClick={() => {
+                    if (editingLoop) return editingLoop(absoluteBar);
                     setStart(absoluteBar);
                     play(id, song, absoluteBar * size, length);
                   }}
@@ -101,14 +167,7 @@ export function SongTimeline({
           </div>
         </div>
       ))}
-      <button
-        className="mc-btn mc-timeline-repeat"
-        aria-pressed={playing === loopId}
-        onClick={() => play(loopId, song, loopStart * size, loopEnd * size, true)}
-      >
-        {playing === loopId ? <Square size={14} /> : <Repeat2 size={15} />}
-        {playing === loopId ? `${loopLabel} 정지` : loopLabel}
-      </button>
+      {!editBar && <BarLoop {...barLoop} />}
     </div>
   );
 }

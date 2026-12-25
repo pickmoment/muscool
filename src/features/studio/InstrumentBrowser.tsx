@@ -20,10 +20,10 @@ import {
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  catalog,
+  families,
   isInstrument,
-  isRecording,
-  programs,
-  voices,
+  type Family,
   type Instrument,
 } from '../../music/instruments';
 import type { BrowserProps } from './useInstrumentBrowser';
@@ -38,55 +38,25 @@ const layers = Object.keys(layerNames) as BrowserProps['layer'][];
 const lengths = [1, 2, 4, 'all'] as const;
 const slots = ['A', 'B'] as const;
 const favoriteKey = 'muscool.instrument-favorites';
-const instruments = Object.keys(voices) as Instrument[];
-
-const families = [
-  { key: 'keys', name: '건반', Icon: Piano },
-  { key: 'strings', name: '현악기', Icon: Guitar },
-  { key: 'winds', name: '관악기', Icon: Wind },
-  { key: 'percussion', name: '타악기', Icon: Drum },
-  { key: 'synths', name: '신스', Icon: Waves },
-  { key: 'samples', name: '내 샘플', Icon: AudioLines },
-] as const;
-const studio = { key: 'studio', name: '스튜디오 음원', Icon: Headphones } as const;
+const icons = {
+  keys: Piano,
+  strings: Guitar,
+  winds: Wind,
+  bass: AudioLines,
+  percussion: Drum,
+  synths: Waves,
+};
+const familyGroups = families.map((family) => ({ ...family, Icon: icons[family.key] }));
 const favoritesGroup = { key: 'favorites', name: '즐겨찾기', Icon: Star } as const;
-type Family = (typeof families)[number]['key'];
-type Filter = Family | 'all' | 'studio' | 'favorites';
+type Filter = Family | 'all' | 'favorites';
 
-function familyOf(id: Instrument): Family {
-  if (id === 'custom') return 'samples';
-  const program = programs[id];
-  if (program < 8 || (program >= 16 && program < 24)) return 'keys';
-  if (program < 16) return 'percussion';
-  if (program < 56) return 'strings';
-  if (program < 80) return 'winds';
-  return 'synths';
-}
-
-const studioInstruments = instruments.filter((id) => id.startsWith('studio'));
-const familyGroups = families.map((family) => ({
-  ...family,
-  items: instruments.filter((id) => familyOf(id) === family.key),
-}));
-const fullCatalog = [
-  { ...studio, items: studioInstruments },
-  ...familyGroups.map((family) => ({
-    ...family,
-    items: family.items.filter((id) => !studioInstruments.includes(id)),
-  })),
-];
 const defaultGroup = {
   key: 'default',
   name: '기본 악기',
   Icon: Music2,
   items: [undefined],
 } as const;
-const filters = [
-  { key: 'all', name: '전체' },
-  favoritesGroup,
-  ...(studioInstruments.length ? [{ key: 'studio', name: '스튜디오' } as const] : []),
-  ...families,
-] as const;
+const filters = [{ key: 'all', name: '전체' }, favoritesGroup, ...families] as const;
 
 function readFavorites(): Instrument[] {
   try {
@@ -98,13 +68,7 @@ function readFavorites(): Instrument[] {
 }
 
 function voiceName(id: Instrument | undefined, layer: BrowserProps['layer']) {
-  return id ? voices[id].split(' · ')[0] : `기본 ${layerNames[layer]}`;
-}
-
-function voiceSource(id: Instrument) {
-  if (id === 'custom') return '사용자 샘플';
-  if (studioInstruments.includes(id)) return '스튜디오 녹음';
-  return isRecording(id) ? '녹음' : '합성';
+  return id ? catalog[id].name : `기본 ${layerNames[layer]}`;
 }
 
 export default function InstrumentBrowser({
@@ -171,14 +135,10 @@ export default function InstrumentBrowser({
   let groups;
   switch (filter) {
     case 'all':
-      groups =
-        layer === 'melody' ? fullCatalog : [fullCatalog[0], defaultGroup, ...fullCatalog.slice(1)];
+      groups = layer === 'melody' ? familyGroups : [defaultGroup, ...familyGroups];
       break;
     case 'favorites':
       groups = [{ ...favoritesGroup, items: favorites }];
-      break;
-    case 'studio':
-      groups = [{ ...studio, items: studioInstruments }];
       break;
     default:
       groups = familyGroups.filter((family) => family.key === filter);
@@ -243,7 +203,7 @@ export default function InstrumentBrowser({
             <div className="instrument-browser-comparison" role="group" aria-label="A/B 음색 비교">
               {slots.map((item) => {
                 const voice = item === 'A' ? a : b;
-                const name = voice ? voices[voice] : voiceName(undefined, layer);
+                const name = voiceName(voice, layer);
                 return (
                   <button
                     key={item}
@@ -332,9 +292,6 @@ export default function InstrumentBrowser({
             <div className="instrument-browser-info">
               악기를 고르면 B로 들어볼 수 있어요. 적용하면 이 구간 전체의 {layerNames[layer]} 악기가
               바뀌어요.
-              <a href="./samples/CREDITS.txt" target="_blank" rel="noreferrer">
-                녹음 출처와 이용 조건
-              </a>
             </div>
           </section>
 
@@ -375,7 +332,7 @@ export default function InstrumentBrowser({
                     <ul>
                       {items.map((id) => {
                         const name = voiceName(id, layer);
-                        const source = id && voiceSource(id);
+
                         const favorite = id !== undefined && favorites.includes(id);
                         return (
                           <li key={id ?? 'default'} data-selected={b === id || undefined}>
@@ -387,7 +344,7 @@ export default function InstrumentBrowser({
                             >
                               <span>
                                 <strong>{name}</strong>
-                                {source && <small>{source}</small>}
+                                {id && <small>{catalog[id].tone}</small>}
                               </span>
                               {b === id && <Check size={16} aria-hidden="true" />}
                             </button>
@@ -395,7 +352,7 @@ export default function InstrumentBrowser({
                               <button
                                 className="instrument-browser-favorite"
                                 type="button"
-                                aria-label={`${name} · ${source} 즐겨찾기`}
+                                aria-label={`${name} 즐겨찾기`}
                                 aria-pressed={favorite}
                                 onClick={() => toggleFavorite(id)}
                               >

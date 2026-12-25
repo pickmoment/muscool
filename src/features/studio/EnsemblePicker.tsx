@@ -1,8 +1,8 @@
+import InstrumentOptions from '../../shared/InstrumentOptions';
 import { Play, Square } from 'lucide-react';
 import { useMemo } from 'react';
 import { useLatest } from '../compose/useLivePreview';
 import type { Transport } from '../../audio/useTransport';
-import { isRecording, voices, type Instrument } from '../../music/instruments';
 import type { Part, Song } from '../../music/song';
 import InstrumentButton from './InstrumentButton';
 import { examplePhrase } from './instrumentPreview';
@@ -20,7 +20,6 @@ const layers = [
   ['chordInstrument', '화음', 'chords'],
   ['bassInstrument', '베이스', 'bass'],
 ] as const;
-const instruments = Object.keys(voices) as Instrument[];
 
 export default function EnsemblePicker(props: Props) {
   const { part, change, transport } = props;
@@ -53,17 +52,7 @@ export default function EnsemblePicker(props: Props) {
                 }}
               >
                 {field !== 'instrument' && <option value="">기본 {label}</option>}
-                {[true, false].map((recording) => (
-                  <optgroup key={String(recording)} label={recording ? '녹음 악기' : '합성 악기'}>
-                    {instruments
-                      .filter((id) => isRecording(id) === recording)
-                      .map((id) => (
-                        <option key={id} value={id}>
-                          {voices[id]}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
+                <InstrumentOptions />
               </select>
             </label>
             <button

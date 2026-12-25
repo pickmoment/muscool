@@ -6,7 +6,7 @@ import './energy-curve.css';
 type Props = {
   label?: string;
   levels: number[];
-  editLevels?: number[];
+  preview?: (values: number[] | null) => void;
   locked: number[];
   first: number;
   active: number;
@@ -16,14 +16,18 @@ type Props = {
 };
 type Drag = Stroke & {
   id: number;
-  offset: number;
+  initial: number[];
+  handle: boolean;
+  startY: number;
+  startLevel: number;
+  height: number;
 };
 const clamp = (value: number, max = 100) => Math.min(max, Math.max(0, Math.round(value)));
 
 export default function EnergyCurve({
   label = '에너지',
   levels,
-  editLevels = levels,
+  preview,
   locked,
   first,
   active,
@@ -36,27 +40,33 @@ export default function EnergyCurve({
   const plot = useRef<HTMLDivElement>(null);
   const stroke = useRef<Drag | null>(null);
   const [draft, setDraft] = useState<number[] | null>(null);
+  function renderStroke(next: number[] | null) {
+    setDraft(next);
+    preview?.(next);
+  }
   const values = draft ?? levels;
   const count = values.length;
   const path = values.map((n, i) => (i ? 'L' : 'M') + (i * 100 + 50) + ' ' + (100 - n)).join(' ');
   const line = count === 1 ? 'M0 ' + (100 - values[0]) + ' H100' : path;
   const margin = count === 1 ? 0 : 50;
 
+  // Live texture editing keeps the selected bar in view as playback advances.
+  const visible = !preview && active >= 0 && active < count ? active : selected;
   useEffect(() => {
     const track = viewport.current;
     if (!track || stroke.current) return;
-    const bar = active >= 0 && active < count ? active : selected;
+    const bar = visible;
     const width = track.scrollWidth / count;
     if (bar * width < track.scrollLeft) track.scrollLeft = bar * width;
     else if ((bar + 1) * width > track.scrollLeft + track.clientWidth)
       track.scrollLeft = (bar + 1) * width - track.clientWidth;
-  }, [active, selected, count]);
+  }, [visible, count]);
 
   function focus(bar: number) {
     select(bar);
     plot.current?.querySelectorAll('button')[bar]?.focus({ preventScroll: true });
   }
-  function coordinates(e: PointerEvent<HTMLDivElement>, offset = 0) {
+  function coordinates(e: PointerEvent<HTMLDivElement>) {
     const track = viewport.current!;
     const { left, right } = track.getBoundingClientRect();
     const x = Math.min(right, Math.max(left, e.clientX));
@@ -67,40 +77,68 @@ export default function EnergyCurve({
     return {
       bar: clamp(position, count - 1),
       position,
-      level: clamp(((rect.bottom - e.clientY + offset) * 100) / rect.height),
+      level: clamp(((rect.bottom - e.clientY) * 100) / rect.height),
     };
   }
   function start(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button !== 0 || stroke.current) return;
     const handle = (e.target as Element).closest('.ec-handle');
-    const rect = handle?.getBoundingClientRect();
-    const offset = rect ? e.clientY - rect.top - rect.height / 2 : 0;
-    const { bar, level, position } = coordinates(e, offset);
-    const values = [...editLevels];
+    const { bar, position, level: pointed } = coordinates(e);
+    const level = handle ? levels[bar] : pointed;
+    if (handle && locked.includes(bar)) {
+      select(bar);
+      return;
+    }
+    const values = [...levels];
     if (!locked.includes(bar)) values[bar] = level;
-    stroke.current = { id: e.pointerId, bar, anchor: level, offset, values, level, position };
+    stroke.current = {
+      id: e.pointerId,
+      initial: levels,
+      handle: !!handle,
+      startY: e.clientY,
+      startLevel: levels[bar],
+      height: e.currentTarget.getBoundingClientRect().height,
+      bar,
+      anchor: level,
+      values,
+      level,
+      position,
+    };
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDraft(values);
+    renderStroke(values);
     select(bar);
   }
   function draw(e: PointerEvent<HTMLDivElement>) {
     const down = stroke.current;
     if (!down || down.id !== e.pointerId) return;
-    const point = coordinates(e, down.offset);
+    // A handle adjusts one bar. Measure displacement from the grab point so
+    // small horizontal drift or a resizing dialog cannot move another bar.
+    if (down.handle) {
+      const level = clamp(down.startLevel + ((down.startY - e.clientY) * 100) / down.height);
+      if (level === down.level) return;
+      const values = [...down.initial];
+      values[down.bar] = level;
+      stroke.current = { ...down, level, values };
+      renderStroke(values);
+      return;
+    }
+    const point = coordinates(e);
     if (point.position === down.position && point.level === down.level) return;
     const segment = drawSegment(down, point, locked);
     stroke.current = { ...down, ...segment };
-    setDraft(segment.values);
+    renderStroke(segment.values);
+    if (point.bar !== down.bar) select(point.bar);
   }
   function finish(e: PointerEvent<HTMLDivElement>) {
+    if (e.type === 'lostpointercapture' && e.currentTarget !== e.target) return;
     if (e.type === 'pointerup') draw(e);
     const down = stroke.current;
     if (!down || down.id !== e.pointerId) return;
     stroke.current = null;
-    setDraft(null);
+    renderStroke(null);
     if (e.type !== 'pointerup') return;
     focus(down.bar);
-    if (down.values.some((n, i) => n !== editLevels[i])) change(down.values);
+    if (down.values.some((n, i) => n !== down.initial[i])) change(down.values);
   }
   function adjust(e: KeyboardEvent<HTMLButtonElement>, i: number) {
     if (stroke.current) return;
@@ -123,13 +161,15 @@ export default function EnergyCurve({
     e.preventDefault();
     if (locked.includes(i)) return;
     const level = clamp(target[e.key]);
-    if (level !== levels[i]) change(editLevels.map((n, b) => (b === i ? level : n)));
+    if (level !== levels[i]) change(levels.map((n, b) => (b === i ? level : n)));
   }
   return (
     <section className="ec-curve" aria-label={'마디별 ' + label + ' 곡선'}>
       <div className="ec-title">
         <b>{label} 곡선</b>
-        <span id={id + '-hint'}>드래그로 그리기 · ←→ 이동 · ↑↓ 조절</span>
+        <span id={id + '-hint'}>
+          점을 위아래로 조절 · 빈 곳에서 여러 마디 그리기 · ←→ 이동 · ↑↓ 조절
+        </span>
       </div>
       <div className="ec-scroll" ref={viewport}>
         <div style={{ minWidth: count * 46 }}>

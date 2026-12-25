@@ -61,7 +61,7 @@ describe('다중 악기 편곡과 편집기 연동', () => {
     const p = song.parts[0];
     p.orchestra = [createVoice('pad', 4), createVoice('strings', 4)];
     const before = structuredClone(p);
-    const mix = paint(initial(p), 0, false, 0, true, [1]);
+    const mix = paint(initial(p), 0, false, 0, 3, [1]);
     const result = design(song, 0, mix, [2]);
     expect(result.count).toBe(2);
     expect(result.part.orchestra![0].bars).toEqual([false, null, null, false]);
@@ -72,7 +72,7 @@ describe('다중 악기 편곡과 편집기 연동', () => {
     expect(layers[0].has(1)).toBe(true);
     expect(layers[1].has(0)).toBe(true);
     expect(p).toEqual(before);
-    const reset = paint(initial(result.part), 0, undefined, 0, true, []);
+    const reset = paint(initial(result.part), 0, undefined, 0, 3, []);
     expect(design(result.draft, 0, reset, []).part).toEqual(p);
   });
   it('다른 파트가 쉬어도 단독 연주가 가능하고 기존 솔로에는 추가 악기가 섞이지 않는다', () => {

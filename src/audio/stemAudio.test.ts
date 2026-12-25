@@ -4,13 +4,8 @@ import { renderStem, renderWav, stemId, wavFrames, type StemId } from './engine'
 import { defaultPlaybackLevels as levels } from './playbackLevels';
 import { sounds, stepSeconds } from './score';
 
-const samples = vi.hoisted(() => ({ load: vi.fn(), play: vi.fn(() => true) }));
-vi.mock('./samples', () => ({
-  prepareSamples: async (_: unknown, requests: unknown) => {
-    samples.load(requests);
-    return { play: samples.play, warning: '샘플 경고' };
-  },
-}));
+import { note } from './timbres';
+vi.mock('./timbres', { spy: true });
 
 const starts = vi.fn();
 const ramps = vi.fn();
@@ -43,10 +38,12 @@ class Offline {
     stop: vi.fn(),
     connect: vi.fn(),
   });
+  createPeriodicWave = vi.fn();
   createOscillator() {
     const frequency = param();
     return {
       frequency,
+      setPeriodicWave: vi.fn(),
       start: (time: number) => starts(frequency.value, time),
       stop: vi.fn(),
       connect: vi.fn(),
@@ -144,12 +141,12 @@ describe('파트별 WAV', () => {
     await renderStem(song, 'drums', { ...levels, snare: 0 });
     expect(starts.mock.calls).toEqual([...kick, ...hat]);
   });
-  it('선택 악기의 녹음만 요청하고 마디별 음소거, 파트 음량과 출력 레벨을 구분한다', async () => {
+  it('선택 악기만 합성하고 마디별 음소거, 파트 음량과 출력 레벨을 구분한다', async () => {
     const song = newSong(-1, 2);
     const p = song.parts[0];
     p.melody[0] = 60;
     p.melody[16] = 64;
-    p.instrument = 'upright';
+    p.instrument = 'feltPiano';
     p.chordInstrument = 'harp';
     p.harmony.chords = ['C', 'F'];
     p.orchestra = [
@@ -162,7 +159,7 @@ describe('파트별 WAV', () => {
         bars: [false, null],
       },
       {
-        instrument: 'fluteLive',
+        instrument: 'flute',
         style: 'octave',
         volume: 55,
         threshold: 0,
@@ -171,22 +168,20 @@ describe('파트별 WAV', () => {
       },
     ];
     const before = structuredClone(song);
-    const warn = vi.fn();
     const mix = { ...levels, melody: 0 };
-    await renderStem(song, 'melody', mix, warn);
-    await renderStem(song, 'layer2', mix, warn);
-    expect(samples.load).not.toHaveBeenCalled();
-    await renderStem(song, 'layer1', mix, warn);
-    expect(samples.load.mock.calls).toEqual([[new Map([['violin', new Set([76])]])]]);
-    expect(warn).toHaveBeenCalledWith('샘플 경고');
-    const note = sounds(song, 16).find((s) => s.channel === 3)!;
-    expect(samples.play).toHaveBeenCalledExactlyOnceWith(
+    await renderStem(song, 'melody', mix);
+    await renderStem(song, 'layer2', mix);
+    expect(note).not.toHaveBeenCalled();
+    await renderStem(song, 'layer1', mix);
+    const event = sounds(song, 16).find((s) => s.channel === 3)!;
+    expect(note).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
-      'violin',
+      expect.anything(),
       76,
       16 * stepSeconds(song),
-      note.volume,
-      note.duration * stepSeconds(song),
+      event.volume,
+      'violin',
+      event.duration * stepSeconds(song),
       80,
     );
     expect(song).toEqual(before);
@@ -194,22 +189,23 @@ describe('파트별 WAV', () => {
   it('WAV와 파트별 파일에 음량과 별개로 악보에 적은 세기를 전달한다', async () => {
     const song = newSong(-1, 1);
     const part = song.parts[0];
-    part.instrument = 'studioPiano';
+    part.instrument = 'piano';
     part.melody[0] = part.melody[4] = 60;
     part.strengths[0] = 55;
     part.strengths[4] = 110;
     part.volumes.melody = 0.2;
     await renderWav(song);
     await renderStem(song, 'melody', levels);
-    expect(samples.play).toHaveBeenCalledTimes(4);
+    expect(note).toHaveBeenCalledTimes(4);
     for (const [i, strength] of [55, 110, 55, 110].entries()) {
-      expect(samples.play).toHaveBeenNthCalledWith(
+      expect(note).toHaveBeenNthCalledWith(
         i + 1,
         expect.anything(),
-        'studioPiano',
+        expect.anything(),
         60,
         expect.any(Number),
         expect.closeTo((0.2 * strength) / 100),
+        'piano',
         expect.any(Number),
         strength,
       );

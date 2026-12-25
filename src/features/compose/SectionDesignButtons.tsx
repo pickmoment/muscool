@@ -24,11 +24,11 @@ export default function SectionDesignButtons({
   const [open, setOpen] = useState<Kind | null>(null);
   const Designer = designers[open ?? '멜로디'];
   function launch(kind: Kind) {
-    editor.transport.stop();
+    if (kind !== '텍스처' || !editor.activeLoop) editor.transport.stop();
     setOpen(kind);
   }
   function close() {
-    editor.transport.stop();
+    if (open !== '텍스처' || !editor.activeLoop) editor.transport.stop();
     setOpen(null);
   }
   return (

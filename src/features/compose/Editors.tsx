@@ -1,3 +1,4 @@
+import type { BarSpan } from '../../music/editorPlayback';
 import { barGrid, isDefaultMeter } from '../../music/meter';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Play, Square, ChevronDown } from 'lucide-react';
@@ -22,12 +23,19 @@ export function BarPicker({
   selectBar,
   offset = 0,
   playingBar,
+  loopSpan,
+  moveBar,
   song,
   part,
-}: Pick<Editor, 'bar' | 'selectBar'> &
+}: { loopSpan?: BarSpan; moveBar?: (from: number, to: number) => void } & Pick<
+  Editor,
+  'bar' | 'selectBar'
+> &
   Partial<Pick<Editor, 'offset' | 'playingBar' | 'song' | 'part'>>) {
   const size = barGrid(song?.meter).steps;
+  const count = part ? partBars(part) : 4;
   const picker = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ from: number; over?: number }>();
   useEffect(() => {
     const row = picker.current;
     const selected = row?.children.item(bar);
@@ -39,13 +47,50 @@ export function BarPicker({
   }, [bar, offset]);
   return (
     <div ref={picker} className="mc-chips mc-bar-picker" role="group" aria-label="편집할 마디">
-      {Array.from({ length: part ? partBars(part) : 4 }, (_, i) => {
+      {Array.from({ length: count }, (_, i) => {
         const number = offset / size + i + 1;
         return (
           <button
             key={i}
             onClick={() => selectBar(i)}
+            onKeyDown={(event) => {
+              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+              const target = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: count - 1 }[
+                event.key
+              ];
+              if (target === undefined) return;
+              event.preventDefault();
+              if (target < 0 || target >= count || target === i) return;
+              selectBar(target);
+              picker.current?.querySelectorAll('button')[target]?.focus({ preventScroll: true });
+            }}
+            draggable={!!moveBar}
+            title={moveBar ? '눌러서 편집 · 끌어서 순서 변경' : undefined}
+            data-drop={drag?.over === i && drag.from !== i}
+            onDragStart={(event) => {
+              if (!moveBar) return;
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', number + '마디');
+              setDrag({ from: i });
+            }}
+            onDragOver={(event) => {
+              if (!drag) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'move';
+              if (drag.over !== i) setDrag({ ...drag, over: i });
+            }}
+            onDragLeave={() => {
+              if (drag?.over === i) setDrag({ from: drag.from });
+            }}
+            onDrop={(event) => {
+              if (!drag) return;
+              event.preventDefault();
+              setDrag(undefined);
+              moveBar?.(drag.from, i);
+            }}
+            onDragEnd={() => setDrag(undefined)}
             aria-pressed={bar === i}
+            data-loop={loopSpan && number - 1 >= loopSpan.first && number - 1 <= loopSpan.last}
             aria-current={playingBar === number - 1 ? 'step' : undefined}
           >
             {number}마디

@@ -8,30 +8,38 @@ export const ensembles: { name: string; instruments: Ensemble }[] = [
   {
     name: '피아노와 현악',
     instruments: {
-      instrument: 'studioPiano',
-      chordInstrument: 'studioStrings',
+      instrument: 'piano',
+      chordInstrument: 'strings',
       bassInstrument: 'cello',
     },
   },
   {
     name: '클래식 기타와 피아노',
     instruments: {
-      instrument: 'studioGuitar',
-      chordInstrument: 'studioPiano',
+      instrument: 'nylon',
+      chordInstrument: 'piano',
       bassInstrument: 'cello',
     },
   },
   {
     name: '목관과 하프',
     instruments: {
-      instrument: 'fluteLive',
+      instrument: 'flute',
       chordInstrument: 'harp',
-      bassInstrument: 'clarinetLive',
+      bassInstrument: 'clarinet',
+    },
+  },
+  {
+    name: '재즈 트리오',
+    instruments: {
+      instrument: 'vibraphone',
+      chordInstrument: 'electric',
+      bassInstrument: 'doubleBass',
     },
   },
   {
     name: '신스 밴드',
-    instruments: { instrument: 'lead', chordInstrument: 'pad', bassInstrument: 'pluck' },
+    instruments: { instrument: 'lead', chordInstrument: 'pad', bassInstrument: 'synthBass' },
   },
 ];
 export function emptyStart(bars: number, name: string, bpm: number, ensemble?: Ensemble) {

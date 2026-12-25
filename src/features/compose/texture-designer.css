@@ -128,17 +128,37 @@
 }
 .tx-grid button {
   font-variant-numeric: tabular-nums;
-  min-height: 28px;
+  min-height: 32px;
   padding: 4px 1px;
   border-color: transparent;
   border-radius: 5px;
   font-size: 12px;
 }
+.tx-column {
+  display: flex;
+  gap: 2px;
+}
+.tx-column button {
+  flex: 1;
+  min-width: 0;
+  background: #f2f5ef;
+}
+.tx-column button:first-child[aria-pressed='true'] {
+  background: #21523c;
+  color: white;
+}
+.tx-column .tx-lock {
+  flex: 0 0 26px;
+}
+.tx-row button {
+  touch-action: pan-y;
+  user-select: none;
+}
 .tx-grid .tx-lock {
   background: #f2f5ef;
   color: #536959;
 }
-.tx-grid .tx-lock[data-change='true'] {
+.tx-column button[data-change='true'] {
   background: #deedbd;
   color: #2e533d;
 }

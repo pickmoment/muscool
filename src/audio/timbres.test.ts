@@ -1,0 +1,73 @@
+import { describe, expect, it, vi } from 'vitest';
+import { catalog, instrumentIds } from '../music/instruments';
+import { note } from './timbres';
+
+function synth() {
+  const param = () => ({
+    value: 1,
+    setValueAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
+    exponentialRampToValueAtTime: vi.fn(),
+  });
+  const createGain = vi.fn(() => ({ gain: param(), connect: vi.fn() }));
+  const createOscillator = vi.fn(() => ({
+    frequency: param(),
+    detune: param(),
+    setPeriodicWave: vi.fn(),
+    connect: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
+  }));
+  const createPeriodicWave = vi.fn((_real: Float32Array, imag: Float32Array) => imag);
+  const ctx = {
+    sampleRate: 44100,
+    createPeriodicWave,
+    createGain,
+    createOscillator,
+  } as unknown as BaseAudioContext;
+  return { ctx, createGain, createOscillator, createPeriodicWave };
+}
+const out = {} as AudioNode;
+
+describe('합성 악기', () => {
+  it('모든 음색의 배음 에너지와 발음 시작·종료를 일정한 범위로 유지한다', () => {
+    const { ctx, createGain, createOscillator, createPeriodicWave } = synth();
+    for (const id of instrumentIds) {
+      expect(catalog[id].program).toBeGreaterThanOrEqual(0);
+      expect(catalog[id].program).toBeLessThan(128);
+      for (const [duration, velocity] of [
+        [0.03, 35],
+        [1, 100],
+      ]) {
+        const gainIndex = createGain.mock.calls.length;
+        const oscIndex = createOscillator.mock.calls.length;
+        note(ctx, out, 69, 1, 0.75, id, duration, velocity);
+        const wave = createPeriodicWave.mock.lastCall![1];
+        expect(wave[0]).toBe(0);
+        expect(Math.hypot(...wave)).toBeCloseTo(1);
+        const gain = createGain.mock.results[gainIndex].value.gain;
+        expect(gain.value).toBe(0);
+        const [endLevel, endTime] = gain.linearRampToValueAtTime.mock.lastCall!;
+        expect(endLevel).toBe(0);
+        expect(endTime).toBeGreaterThan(1 + duration);
+        expect(endTime).toBeLessThan(1 + duration + 0.25);
+        const sources = createOscillator.mock.results.slice(oscIndex);
+        expect(sources[0].value.frequency.value).toBe(440);
+        for (const { value } of sources) {
+          expect(value.start).toHaveBeenCalledExactlyOnceWith(1);
+          expect(value.stop.mock.calls[0][0]).toBeLessThanOrEqual(endTime);
+        }
+      }
+    }
+  });
+
+  it('같은 세기의 음은 파형을 공유하고 음량과 무관하게 강한 음의 배음이 밝다', () => {
+    const { ctx, createPeriodicWave } = synth();
+    note(ctx, out, 60, 0, 0.2, 'piano', 0.5, 48);
+    note(ctx, out, 72, 1, 0.9, 'piano', 0.2, 48);
+    note(ctx, out, 60, 2, 0.2, 'piano', 0.5, 110);
+    expect(createPeriodicWave).toHaveBeenCalledTimes(2);
+    const [[, soft], [, loud]] = createPeriodicWave.mock.calls;
+    expect(loud[4] / loud[1]).toBeGreaterThan(soft[4] / soft[1]);
+  });
+});

@@ -1,3 +1,4 @@
+import type { BarVersion } from '../music/barVersions';
 import type { MeasureElement } from '../music/measure';
 import type { Study } from '../music/journey';
 import { parseRhythmHistory, parseRhythmProfile } from '../music/rhythmPractice';
@@ -10,6 +11,7 @@ export type Work = {
   course?: Record<string, { bar: number; heard: boolean }>;
   song: Song;
   versions: Song[];
+  barVersions?: Record<string, BarVersion[]>;
   stage: number;
   editorTab?: MeasureElement | '베이스';
   editorBar?: number;
@@ -81,11 +83,19 @@ export const storage = {
   async saveRhythmHistory(history: RhythmSummary[]) {
     await transaction('settings', 'readwrite', (s) => s.put(history.slice(-20), 'rhythmHistory'));
   },
-  async works(): Promise<Work[]> {
+  async works() {
     const data: Work[] = await transaction('projects', 'readonly', (s) => s.getAll());
-    return data
-      .map((w) => ({ ...w, song: parseSong(w.song), versions: w.versions.map(parseSong) }))
-      .sort((a, b) => b.song.updatedAt - a.song.updatedAt);
+    // One invalid project must not prevent the rest of the library from loading.
+    const works: Work[] = [];
+    for (const work of data) {
+      try {
+        works.push({ ...work, song: parseSong(work.song), versions: work.versions.map(parseSong) });
+      } catch {
+        continue;
+      }
+    }
+    works.sort((a, b) => b.song.updatedAt - a.song.updatedAt);
+    return { works, skipped: data.length - works.length };
   },
   async put(work: Work) {
     await transaction('projects', 'readwrite', (s) => s.put(work));

@@ -1,4 +1,4 @@
-import { voices } from '../music/instruments';
+import { catalog } from '../music/instruments';
 import { defaultMeter } from '../music/meter';
 import { partLabel, partRange, songBars, type Song } from '../music/song';
 import { zipFiles } from '../shared/zip';
@@ -29,7 +29,6 @@ export type Stem = {
 };
 export type Options = { mix: boolean; midi: boolean };
 export type Progress = { done: number; total: number; label: string };
-export type ExportResult = { blob: Blob; warnings: string[] };
 
 function makeStem(id: StemId): Stem {
   const n = Object.keys(titles).indexOf(id) + 1;
@@ -56,13 +55,7 @@ export function availableStems(song: Song, levels: PlaybackLevels, split: boolea
         const row = rows.get(id) ?? makeStem(id);
         rows.set(id, row);
         if (row.sections.at(-1) !== idx) row.sections.push(idx);
-        const name = event.drum
-          ? titles[event.drum]
-          : event.instrument === 'bass'
-            ? '기본 베이스'
-            : event.instrument === 'chords'
-              ? '기본 화음'
-              : voices[event.instrument];
+        const name = event.drum ? titles[event.drum] : catalog[event.instrument].name;
         if (!row.instruments.includes(name)) row.instruments.push(name);
       }
     }
@@ -74,7 +67,7 @@ export function waveBytes(song: Song, count: number) {
   return count * (44 + wavFrames(song) * 4);
 }
 
-function notes(song: Song, stems: Stem[], options: Options, warnings: string[]) {
+function notes(song: Song, stems: Stem[], options: Options) {
   const lines = [
     song.name,
     song.bpm + ' BPM · ' + (song.meter ?? defaultMeter).signature + ' · ' + songBars(song) + '마디',
@@ -105,7 +98,6 @@ function notes(song: Song, stems: Stem[], options: Options, warnings: string[]) 
           .map((s) => s.filename)
           .join(', ') || '쉼'),
     ),
-    ...(warnings.length ? ['', '녹음 안내', ...warnings] : []),
   ];
   return new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });
 }
@@ -119,21 +111,19 @@ export async function exportStems(
   options: Options,
   signal: AbortSignal,
   report: (value: Progress) => void,
-): Promise<ExportResult> {
+): Promise<Blob> {
   signal.throwIfAborted();
   if (!stems.length) throw Error('저장할 파트를 선택해 주세요.');
   const files: { name: string; blob: Blob }[] = [];
-  const warnings = new Set<string>();
   const total = stems.length + Number(options.mix) + 1;
   async function render(stem?: Stem) {
     signal.throwIfAborted();
     const title = stem?.title ?? '전체 믹스';
     report({ done: files.length, total, label: title + ' 만드는 중' });
     signal.throwIfAborted();
-    const warn = (message: string) => warnings.add(title + ' · ' + message);
     const blob = stem
-      ? await renderStem(song, stem.id, levels, warn)
-      : await renderWav(song, false, levels, warn);
+      ? await renderStem(song, stem.id, levels)
+      : await renderWav(song, false, levels);
     signal.throwIfAborted();
     files.push({ name: stem?.filename ?? '00-mix.wav', blob });
   }
@@ -142,8 +132,8 @@ export async function exportStems(
   report({ done: files.length, total, label: 'ZIP 묶는 중' });
   signal.throwIfAborted();
   if (options.midi) files.push({ name: 'song.mid', blob: renderMultitrackMidi(song) });
-  files.push({ name: 'README.txt', blob: notes(song, stems, options, [...warnings]) });
+  files.push({ name: 'README.txt', blob: notes(song, stems, options) });
   const blob = await zipFiles(files, signal);
   signal.throwIfAborted();
-  return { blob, warnings: [...warnings] };
+  return blob;
 }

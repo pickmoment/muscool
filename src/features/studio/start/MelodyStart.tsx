@@ -1,14 +1,15 @@
+import InstrumentOptions from '../../../shared/InstrumentOptions';
 import { useMemo, useState } from 'react';
 import { Delete, RotateCcw } from 'lucide-react';
 import { pitchName, solfege } from '../../../music/pitches';
 import { melodyStart } from '../../../music/starts';
-import { type Instrument, voices } from '../../../music/instruments';
+import type { Instrument } from '../../../music/instruments';
 import { Launch, Tempo, type StartProps } from './Controls';
 
 const white = [0, 2, 4, 5, 7, 9, 11, 12];
 export default function MelodyStart({ transport, start }: StartProps) {
   const [octave, setOctave] = useState(4);
-  const [instrument, setInstrument] = useState<Instrument>('studioPiano');
+  const [instrument, setInstrument] = useState<Instrument>('piano');
   const [steps, setSteps] = useState<2 | 4>(4);
   const [bpm, setBpm] = useState(100);
   const [notes, setNotes] = useState<(number | null)[]>([]);
@@ -49,11 +50,7 @@ export default function MelodyStart({ transport, start }: StartProps) {
         <label>
           악기
           <select value={instrument} onChange={(e) => setInstrument(e.target.value as Instrument)}>
-            {Object.entries(voices).map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
+            <InstrumentOptions />
           </select>
         </label>
         <label>

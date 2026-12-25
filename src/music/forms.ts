@@ -91,12 +91,12 @@ export const forms = {
 } satisfies Record<string, { title: string; sequence: string; slots: Slot[] }>;
 export type FormId = keyof typeof forms;
 export const styles: { id: BackingStyleId; bpm: number; instrument: Instrument }[] = [
-  { id: 'pop-steady', bpm: 108, instrument: 'upright' },
+  { id: 'pop-steady', bpm: 108, instrument: 'feltPiano' },
   { id: 'ballad-open', bpm: 76, instrument: 'harp' },
   { id: 'rock-driving', bpm: 138, instrument: 'guitar' },
   { id: 'hiphop-pocket', bpm: 88, instrument: 'electric' },
   { id: 'house-pulse', bpm: 126, instrument: 'lead' },
-  { id: 'bossa-sync', bpm: 112, instrument: 'clarinetLive' },
+  { id: 'bossa-sync', bpm: 112, instrument: 'clarinet' },
   { id: 'chamber-line', bpm: 96, instrument: 'violin' },
   { id: 'film-arc', bpm: 72, instrument: 'cello' },
 ];

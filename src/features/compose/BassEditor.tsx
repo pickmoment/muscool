@@ -1,3 +1,4 @@
+import { defaultBass } from '../../music/instruments';
 import { useState } from 'react';
 import { Copy, Headphones, RotateCcw, Square } from 'lucide-react';
 import { autoBassline, bassName } from '../../music/bassline';
@@ -23,7 +24,7 @@ export function BassEditor({ editor }: { editor: Editor }) {
   const selected = playing === 'bass-solo';
   const choose = (n: number) => {
     setPitch(n);
-    transport.preview(n, part.bassInstrument ?? 'pluck');
+    transport.preview(n, part.bassInstrument ?? defaultBass);
   };
   const write = (next: (number | null)[]) => {
     edit((p) => {
@@ -101,7 +102,7 @@ export function BassEditor({ editor }: { editor: Editor }) {
                 const next = n === pitch ? null : pitch;
                 write(notes.map((v, j) => (i === j ? next : v)));
                 if (next !== null && !transport.playing)
-                  transport.preview(next, part.bassInstrument ?? 'pluck');
+                  transport.preview(next, part.bassInstrument ?? defaultBass);
               }}
             >
               {n !== null && bassName(n)}

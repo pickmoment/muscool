@@ -60,7 +60,6 @@ export function instrumentPreview(song: Song, part: Part, bar: number, choice: A
     end: example ? score.parts[0].melody.length : end,
     loop: true,
     audition: true,
-    requireSamples: true,
     solo: solo ? layer : undefined,
   };
   return { score, range, example, startBar: first + 1, endBar, totalBars };
@@ -69,8 +68,8 @@ export function instrumentPreview(song: Song, part: Part, bar: number, choice: A
 type Preview = ReturnType<typeof instrumentPreview>;
 export const browserPlayback = 'instrument-browser';
 
-// Publish score and solo together only after the new samples are ready.
-export function previewSession(transport: Pick<Transport, 'start' | 'stop' | 'prepareAudition'>) {
+// The scheduler reads the score and its solo range from the same selection.
+export function previewSession(transport: Pick<Transport, 'start' | 'stop'>) {
   let generation = 0;
   let active: Preview | undefined;
   let running = false;
@@ -82,25 +81,19 @@ export function previewSession(transport: Pick<Transport, 'start' | 'stop' | 'pr
   }
   async function play(next: Preview) {
     const ticket = ++generation;
-    const current = () => active ?? next;
-    if (!running) active = next;
-    const ready = running
-      ? await transport.prepareAudition(next.score, next.range)
-      : await transport.start(
-          () => current().score,
-          {
-            ...next.range,
-            liveRange: () => current().range,
-          },
-          undefined,
-          browserPlayback,
-        );
+    active = next;
+    if (running) return true;
+    const ready = await transport.start(
+      () => (active ?? next).score,
+      { ...next.range, liveRange: () => (active ?? next).range },
+      undefined,
+      browserPlayback,
+    );
     if (ticket !== generation) return;
     if (!ready) {
       stop();
       return false;
     }
-    active = next;
     running = true;
     return true;
   }

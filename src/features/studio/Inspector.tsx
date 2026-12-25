@@ -20,7 +20,6 @@ import {
 } from '../../music/song';
 import { develop, transformations, type Transformation } from '../../music/development';
 import { backingStyles, type BackingStyleId } from '../../music/backing';
-import type { Instrument } from '../../music/instruments';
 import type { GenreLayers } from '../../music/genre';
 import BackingLayers from './BackingLayers';
 import EnsemblePicker from './EnsemblePicker';
@@ -29,7 +28,6 @@ import type { Editor } from '../compose/Composer';
 import { useLivePreview } from '../compose/useLivePreview';
 import SectionDesignButtons from '../compose/SectionDesignButtons';
 import SectionTransition from '../compose/SectionTransition';
-import SampleManager from './SampleManager';
 import { Notes } from './Notes';
 export default function Inspector({
   editor,
@@ -40,7 +38,7 @@ export default function Inspector({
   move: (from: number, to: number) => void;
   open: () => void;
 }) {
-  const { song, idx, part, edit, play, playing, change, transport, notify } = editor;
+  const { song, idx, part, edit, play, playing, change, transport } = editor;
   const [kind, setKind] = useState<Transformation>('split');
   const [layers, setLayers] = useState<GenreLayers>('all');
   const [style, setStyle] = useState<BackingStyleId>(
@@ -64,10 +62,6 @@ export default function Inspector({
     parts.splice(idx + 1, 0, { ...structuredClone(p), repeat: true });
     change({ ...song, parts }, idx + 1, 0);
   }
-  const choose = (id: Instrument) => {
-    edit((p) => (p.instrument = id));
-    if (!transport.playing) transport.preview(part.melody.find((n) => n !== null) ?? 60, id);
-  };
   const changed =
     JSON.stringify([
       variant.melody,
@@ -206,9 +200,6 @@ export default function Inspector({
             transport={transport}
             change={(patch) => edit((p) => Object.assign(p, patch))}
           />
-          <div className="st-row">
-            <SampleManager transport={transport} notify={notify} select={choose} />
-          </div>
           <div className="st-row">
             <select
               aria-label="장르 반주"

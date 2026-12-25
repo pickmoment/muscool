@@ -9,7 +9,6 @@ import { download } from '../../shared/files';
 import './stem-export.css';
 
 type Props = { song: Song; levels: PlaybackLevels; close: () => void };
-type Result = { size: number; warnings: string[] };
 const size = (bytes: number) => (bytes / 1_000_000).toFixed(1) + ' MB';
 const isDrum = (id: StemId) => id === 'kick' || id === 'snare' || id === 'hat' || id === 'drums';
 export default function StemExport({ song, levels, close }: Props) {
@@ -19,7 +18,7 @@ export default function StemExport({ song, levels, close }: Props) {
   const [midi, setMidi] = useState(false);
   const [progress, report] = useState<Progress | null>(null);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<Result>();
+  const [resultSize, setResultSize] = useState<number>();
   const job = useRef<AbortController | null>(null);
   useLayoutEffect(
     () => () => {
@@ -37,7 +36,7 @@ export default function StemExport({ song, levels, close }: Props) {
   const filename = song.name + '-stems.zip';
   function reset() {
     setError('');
-    setResult(undefined);
+    setResultSize(undefined);
   }
   function changeSplit(value: boolean) {
     const ids: StemId[] = skip.filter((id) => !isDrum(id));
@@ -51,7 +50,7 @@ export default function StemExport({ song, levels, close }: Props) {
     const controller = new AbortController();
     job.current = controller;
     try {
-      const { blob, warnings } = await exportStems(
+      const blob = await exportStems(
         song,
         levels,
         chosen,
@@ -61,7 +60,7 @@ export default function StemExport({ song, levels, close }: Props) {
       );
       if (controller.signal.aborted) return;
       download(blob, filename);
-      setResult({ size: blob.size, warnings });
+      setResultSize(blob.size);
     } catch {
       if (!controller.signal.aborted)
         setError('저장할 파일을 만들지 못했어요. 선택한 파트 수를 줄여 다시 시도해 주세요.');
@@ -176,16 +175,11 @@ export default function StemExport({ song, levels, close }: Props) {
             {error}
           </p>
         )}
-        {result && (
+        {resultSize !== undefined && (
           <div role="status" className="stem-result">
             <b>
-              <Check size={15} /> 다운로드 요청 완료 · {size(result.size)}
+              <Check size={15} /> 다운로드 요청 완료 · {size(resultSize)}
             </b>
-            {result.warnings.map((w) => (
-              <p className="stem-warning" key={w}>
-                {w}
-              </p>
-            ))}
           </div>
         )}
         {progress && (
