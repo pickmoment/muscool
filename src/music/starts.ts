@@ -7,7 +7,19 @@ export type Ensemble = Pick<Part, 'instrument' | 'bassInstrument' | 'chordInstru
 export const ensembles: { name: string; instruments: Ensemble }[] = [
   {
     name: '피아노와 현악',
-    instruments: { instrument: 'upright', chordInstrument: 'strings', bassInstrument: 'cello' },
+    instruments: {
+      instrument: 'studioPiano',
+      chordInstrument: 'studioStrings',
+      bassInstrument: 'cello',
+    },
+  },
+  {
+    name: '클래식 기타와 피아노',
+    instruments: {
+      instrument: 'studioGuitar',
+      chordInstrument: 'studioPiano',
+      bassInstrument: 'cello',
+    },
   },
   {
     name: '목관과 하프',

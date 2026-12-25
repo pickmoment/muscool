@@ -200,6 +200,8 @@ export default function Inspector({
             음색과 반주
           </h3>
           <EnsemblePicker
+            song={song}
+            bar={editor.bar}
             part={part}
             transport={transport}
             change={(patch) => edit((p) => Object.assign(p, patch))}

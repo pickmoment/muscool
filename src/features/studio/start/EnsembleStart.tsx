@@ -20,6 +20,7 @@ export default function EnsembleStart({ start, transport }: StartProps) {
         ))}
       </div>
       <EnsemblePicker
+        song={song}
         part={song.parts[0]}
         transport={transport}
         change={(patch) => setSound({ ...sound, ...patch })}

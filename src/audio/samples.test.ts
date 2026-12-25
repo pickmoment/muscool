@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addSample, analyze, library, nearest, prepareSamples, removeSample } from './samples';
+import {
+  addSample,
+  analyze,
+  library,
+  nearest,
+  prepareSamples,
+  removeSample,
+  playSample,
+  type Bank,
+} from './samples';
 import { sampleStore } from '../storage/samples';
 import { parseSong, newSong } from '../music/song';
 import { recordings, programs, type Recording } from '../music/instruments';
@@ -17,7 +26,13 @@ function mockBuffer(values = [0, 0.25, 0.5]) {
   } as unknown as AudioBuffer;
 }
 function mockAudio() {
-  const source = { start: vi.fn(), stop: vi.fn(), connect: vi.fn(), playbackRate: { value: 0 } };
+  const source = {
+    buffer: null as AudioBuffer | null,
+    start: vi.fn(),
+    stop: vi.fn(),
+    connect: vi.fn(),
+    playbackRate: { value: 0 },
+  };
   const gain = { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() };
   const decodeAudioData = vi.fn(async () => mockBuffer());
   const context = {
@@ -36,8 +51,13 @@ afterEach(() => {
 });
 describe('실제 악기 녹음', () => {
   it('악기별 음높이를 중복 없이 등록하고 옥타브 표기를 통일한다', () => {
-    expect(Object.values(library).flat()).toHaveLength(63);
+    expect(Object.keys(library).sort()).toEqual(
+      Object.keys(recordings)
+        .filter((id) => id !== 'custom')
+        .sort(),
+    );
     for (const keys of Object.values(library)) {
+      expect(keys.length).toBeGreaterThan(0);
       const pitches = keys.map((key) => key.midi);
       expect(new Set(pitches).size).toBe(keys.length);
       expect(nearest(pitches, 0)).toBe(Math.min(...pitches));
@@ -76,6 +96,52 @@ describe('실제 악기 녹음', () => {
     expect(quietAttack.offset).toBeCloseTo(0.124);
     expect(quietAttack.gain).toBeCloseTo(0.24);
     expect(() => analyze(mockBuffer([0, 0]))).toThrow();
+  });
+  it('현악기의 늦은 크레셴도도 반영해 녹음별 음량 차이를 줄인다', () => {
+    const quiet = Array(800).fill(0.08);
+    const loud = Array(400).fill(0.8);
+    const clip = analyze(mockBuffer([...quiet, ...loud]));
+    expect(clip.gain * 0.8).toBeCloseTo(0.15);
+    const { context, gain } = mockAudio();
+    const bank: Bank = new Map([['studioStrings', new Map([[60, { main: clip }]])]]);
+    playSample(context, bank, {} as AudioNode, 'studioStrings', 60, 0, 1, 0.25);
+    expect(gain.linearRampToValueAtTime.mock.calls[0][0] * 0.08).toBeCloseTo(0.12);
+  });
+  it('음량과 독립적으로 건반 세기에 맞는 녹음을 쓰고, 악보 길이 뒤에 감쇠한다', async () => {
+    const key = library.studioPiano.find((item) => item.softId)!;
+    const main = mockBuffer(Array(2000).fill(0.45));
+    const soft = mockBuffer(Array(2000).fill(0.2));
+    const { context, source, gain, decodeAudioData } = mockAudio();
+    const fetch = vi.fn(
+      async (path: string) =>
+        new Response(new ArrayBuffer(path.endsWith(key.softId + '.mp3') ? 1 : 2)),
+    );
+    vi.stubGlobal('fetch', fetch);
+    vi.mocked(context.decodeAudioData).mockImplementation(async (data) =>
+      data.byteLength === 1 ? soft : main,
+    );
+    const sampler = await prepareSamples(context, request('studioPiano', key.midi));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(decodeAudioData).toHaveBeenCalledTimes(2);
+    const out = {} as AudioNode;
+    sampler.play(out, 'studioPiano', key.midi, 1, 0.8, 1.5, 50);
+    expect(source.buffer).toBe(soft);
+    expect(gain.setValueAtTime.mock.lastCall?.[1]).toBe(2.5);
+    expect(source.stop.mock.lastCall?.[0]).toBeCloseTo(2.86);
+    expect(gain.linearRampToValueAtTime.mock.lastCall?.[0]).toBe(0);
+    sampler.play(out, 'studioPiano', key.midi, 4, 0.08, 0.1, 100);
+    expect(source.buffer).toBe(main);
+    expect(source.stop.mock.lastCall?.[0]).toBeCloseTo(4.225);
+  });
+  it('높은 음으로 재생 속도를 두 배로 올려도 실제 녹음이 끝나기 전에 소리를 줄인다', () => {
+    const main = analyze(mockBuffer(Array(1000).fill(0.4)));
+    const bank: Bank = new Map([['cello', new Map([[48, { main }]])]]);
+    const { context, source, gain } = mockAudio();
+    playSample(context, bank, {} as AudioNode, 'cello', 60, 1, 0.4, 3);
+    expect(source.playbackRate.value).toBe(2);
+    expect(gain.setValueAtTime.mock.lastCall?.[1]).toBeLessThan(1.5);
+    expect(gain.linearRampToValueAtTime.mock.lastCall).toEqual([0, 1.5]);
+    expect(source.stop).toHaveBeenCalledWith(1.5);
   });
   it('같은 재생 세션에서 악기를 추가해도 앞서 준비한 음원과 함께 쓸 수 있다', async () => {
     vi.stubGlobal('fetch', async () => new Response(new ArrayBuffer(4)));

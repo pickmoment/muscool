@@ -15,6 +15,8 @@ export type PlaybackRange = PlaybackWindow & {
   kickGain?: number;
   liveMix?: boolean;
   audition?: boolean;
+  /** Keep instrument comparisons honest when the selected recording is unavailable. */
+  requireSamples?: boolean;
   liveRange?: () => PlaybackWindow;
   /** Runs before scheduling the first step of a repeat. May switch the score getter. */
   onLoop?: () => void;

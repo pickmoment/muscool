@@ -39,6 +39,14 @@
   font-weight: 600;
   background: #f2f6ec;
 }
+.ensemble-picker .ensemble-browse {
+  background: #25553e;
+  color: white;
+  font-weight: 700;
+}
+.ensemble-picker .ensemble-browse:hover {
+  background: #193e2c;
+}
 .ensemble-picker button:hover,
 .ensemble-picker button[aria-pressed='true'] {
   background: #e4efcf;

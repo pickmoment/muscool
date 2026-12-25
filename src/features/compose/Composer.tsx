@@ -1094,6 +1094,8 @@ function Finish(
         {idx + 1} · {part.role} 소리 다듬기
       </h3>
       <EnsemblePicker
+        song={song}
+        bar={editor.bar}
         part={part}
         transport={transport}
         change={(patch) => edit((p) => Object.assign(p, patch))}

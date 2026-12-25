@@ -1,15 +1,19 @@
 import type { Recording } from '../music/instruments';
 import { sampleStore, type UserSample } from '../storage/samples';
+import { premiumKeys } from './premiumKeys';
 
-type Key = { midi: number; id: string; file?: File };
-type Clip = { buffer: AudioBuffer; gain: number; offset: number };
-export type Bank = Map<Recording, Map<number, Clip>>;
+type Key = { midi: number; id: string; softId?: string; file?: File };
+type Clip = { buffer: AudioBuffer; gain: number; offset: number; gains: number[] };
+type Layers = { main?: Clip; soft?: Clip };
+export type Bank = Map<Recording, Map<number, Layers>>;
+const gainWindow = 0.2;
 
 // Source octave conventions differ between VSCO sessions. Use measured roots.
 function keys(prefix: string, roots: Record<string, number>): Key[] {
   return Object.entries(roots).map(([key, midi]) => ({ midi, id: prefix + '-' + key }));
 }
-export const library: Record<Exclude<Recording, 'custom'>, Key[]> = {
+export const library: Record<Exclude<Recording, 'custom'>, readonly Key[]> = {
+  ...premiumKeys,
   upright: Array.from({ length: 12 }, (_, i) => ({
     midi: 41 + i * 4,
     id: 'upright-0' + (10 + i * 2),
@@ -78,10 +82,27 @@ export function analyze(buffer: AudioBuffer): Clip {
   let start = 0;
   while (start < buffer.length && rms(start, frame) < peak * 0.04) start += frame;
   if (start >= buffer.length) start = 0;
-  const attack = rms(start, frame * 20);
-  const sustain = rms(start, frame * 60);
-  const gain = Math.min(0.65 / peak, 0.12 / attack, 0.17 / sustain);
-  return { buffer, gain, offset: Math.max(0, start / buffer.sampleRate - 0.006) };
+  const offset = Math.max(0, start / buffer.sampleRate - 0.006);
+  // A bowed note may swell several seconds in. Cache the safe gain for each
+  // prefix so an unheard crescendo cannot drown out a short attack.
+  const gains: number[] = [];
+  const window = Math.max(1, Math.round(buffer.sampleRate * gainWindow));
+  let gain = 0.12 / Math.max(rms(start, window), peak * 0.01);
+  for (let i = Math.floor(offset * buffer.sampleRate); i < buffer.length; i += window) {
+    const end = Math.min(buffer.length, i + window);
+    let energy = 0;
+    let maximum = 0;
+    for (const data of channels) {
+      for (let j = i; j < end; j++) {
+        maximum = Math.max(maximum, Math.abs(data[j]));
+        energy += data[j] * data[j];
+      }
+    }
+    const sustain = Math.sqrt(energy / (window * channels.length));
+    gain = Math.min(gain, 0.65 / maximum, 0.15 / sustain);
+    gains.push(gain);
+  }
+  return { buffer, gain, offset, gains };
 }
 
 // Share in-flight decodes and completed AudioBuffers across previews and WAVs.
@@ -144,31 +165,45 @@ export async function prepareSamples(
   let warning: string | undefined;
   await Promise.all(
     [...requests].map(async ([instrument, pitches]) => {
-      const keys: Key[] =
+      const keys: readonly Key[] =
         instrument === 'custom' ? await sampleStore.list().catch(() => []) : library[instrument];
       if (!keys.length) {
         warning = '내 샘플에 녹음이 없어 건반 소리를 사용해요. 샘플을 등록해 주세요.';
         return;
       }
-      const clips = bank.get(instrument) ?? new Map<number, Clip>();
+      const clips = bank.get(instrument) ?? new Map<number, Layers>();
       bank.set(instrument, clips);
       const roots = keys.map((k) => k.midi);
       const needed = new Set([...pitches].map((n) => nearest(roots, n)));
       await Promise.all(
         keys
-          .filter((key) => needed.has(key.midi) && !clips.has(key.midi))
+          .filter((key) => needed.has(key.midi))
           .map(async (key) => {
-            try {
-              clips.set(key.midi, await load(context, key));
-            } catch {
-              warning = '불러오지 못한 샘플은 다른 음높이의 샘플이나 건반 소리로 대신해요.';
-            }
+            const layers = clips.get(key.midi) ?? {};
+            const prepare = async (layer: keyof Layers, id?: string) => {
+              if (!id || layers[layer]) return;
+              try {
+                layers[layer] = await load(context, { ...key, id });
+                clips.set(key.midi, layers);
+              } catch {
+                warning = '불러오지 못한 샘플은 다른 녹음이나 건반 소리로 대신해요.';
+              }
+            };
+            await Promise.all([prepare('main', key.id), prepare('soft', key.softId)]);
           }),
       );
     }),
   );
   return { play: playSample.bind(null, context, bank), warning };
 }
+
+function releaseTime(id: Recording) {
+  if (id === 'studioPiano' || id === 'upright' || id === 'harp') return 0.36;
+  if (id === 'studioGuitar') return 0.24;
+  if (id === 'studioStrings' || id === 'violin' || id === 'cello') return 0.2;
+  return id === 'custom' ? 0.05 : 0.12;
+}
+
 export function playSample(
   context: BaseAudioContext,
   bank: Bank,
@@ -178,26 +213,38 @@ export function playSample(
   time: number,
   volume: number,
   duration: number,
+  velocity = 80,
 ) {
   const clips = bank.get(id);
   if (!clips) return false;
   const base = nearest(clips.keys(), midi);
   if (base === undefined) return false;
-  const { buffer, gain, offset } = clips.get(base)!;
+  const { main, soft } = clips.get(base)!;
+  const clip = velocity < 80 ? (soft ?? main) : (main ?? soft);
+  if (!clip) return false;
+  const { buffer, offset } = clip;
   const rate = 2 ** ((midi - base) / 12);
-  const length = Math.min(duration + 0.03, (buffer.duration - offset) / rate);
+  // Keep the written note intact, then damp it. Fast passages need less
+  // overlap, and short recordings still need a fade before the buffer ends.
+  const available = (buffer.duration - offset) / rate;
+  const hold = Math.min(duration, available - Math.min(0.04, available * 0.4));
+  const tail = Math.min(available - hold, releaseTime(id), 0.06 + duration * 0.65);
   const source = context.createBufferSource();
   source.buffer = buffer;
   source.playbackRate.value = rate;
   const output = context.createGain();
-  const level = volume * gain;
+  const window = Math.ceil(((hold + tail) * rate) / gainWindow) - 1;
+  const level = volume * (clip.gains[window] ?? clip.gain);
+  output.gain.value = 0;
   output.gain.setValueAtTime(0, time);
-  output.gain.linearRampToValueAtTime(level, time + Math.min(0.004, length * 0.2));
-  output.gain.setValueAtTime(level, time + length - Math.min(0.036, length * 0.4));
-  output.gain.linearRampToValueAtTime(0, time + length);
+  output.gain.linearRampToValueAtTime(level, time + Math.min(0.003, hold * 0.2));
+  output.gain.setValueAtTime(level, time + hold);
+  output.gain.linearRampToValueAtTime(level * 0.35, time + hold + tail * 0.3);
+  output.gain.linearRampToValueAtTime(level * 0.08, time + hold + tail * 0.65);
+  output.gain.linearRampToValueAtTime(0, time + hold + tail);
   source.connect(output);
   output.connect(out);
   source.start(time, offset);
-  source.stop(time + length);
+  source.stop(time + hold + tail);
   return true;
 }

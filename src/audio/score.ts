@@ -19,6 +19,8 @@ export function scoreLength(score: Score, arranged = false) {
 export type Sound = {
   channel: number;
   midi: number;
+  /** Written attack strength, independent of faders and section volume. */
+  velocity?: number;
   volume: number;
   duration: number;
   instrument: Instrument | 'bass' | 'chords';
@@ -170,6 +172,7 @@ export function sounds(
     events.push({
       channel: 0,
       midi,
+      velocity: part?.strengths[noteIndex],
       volume: volumes.melody * (part ? part.strengths[noteIndex] / 100 : 1),
       duration: part
         ? noteIndex + melodyDuration(part, noteIndex) - i

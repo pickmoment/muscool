@@ -30,6 +30,7 @@ import { GenreBacking } from './GenreBacking';
 import { MelodyGrid } from './MelodyGrid';
 import Hum from './Hum';
 import { Modal } from '../../shared/Modal';
+import InstrumentButton from '../studio/InstrumentButton';
 
 type Props = {
   editor: Editor;
@@ -123,6 +124,18 @@ export default function MeasureEditor({
             />
           )}
           {!guided && <SectionDesignButtons editor={editor} arranged={crossSections} />}
+          {element !== '리듬' && (
+            <InstrumentButton
+              song={song}
+              part={part}
+              bar={bar}
+              transport={transport}
+              initialLayer={
+                element === '화음' ? 'chords' : element === '베이스' ? 'bass' : 'melody'
+              }
+              change={(patch) => edit((p) => Object.assign(p, patch))}
+            />
+          )}
           {!guided && (
             <button
               className="mc-btn"

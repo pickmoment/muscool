@@ -187,7 +187,32 @@ describe('파트별 WAV', () => {
       16 * stepSeconds(song),
       note.volume,
       note.duration * stepSeconds(song),
+      80,
     );
     expect(song).toEqual(before);
+  });
+  it('WAV와 파트별 파일에 음량과 별개로 악보에 적은 세기를 전달한다', async () => {
+    const song = newSong(-1, 1);
+    const part = song.parts[0];
+    part.instrument = 'studioPiano';
+    part.melody[0] = part.melody[4] = 60;
+    part.strengths[0] = 55;
+    part.strengths[4] = 110;
+    part.volumes.melody = 0.2;
+    await renderWav(song);
+    await renderStem(song, 'melody', levels);
+    expect(samples.play).toHaveBeenCalledTimes(4);
+    for (const [i, strength] of [55, 110, 55, 110].entries()) {
+      expect(samples.play).toHaveBeenNthCalledWith(
+        i + 1,
+        expect.anything(),
+        'studioPiano',
+        60,
+        expect.any(Number),
+        expect.closeTo((0.2 * strength) / 100),
+        expect.any(Number),
+        strength,
+      );
+    }
   });
 });

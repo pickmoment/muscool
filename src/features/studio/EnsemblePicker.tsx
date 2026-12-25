@@ -3,10 +3,14 @@ import { useMemo } from 'react';
 import { useLatest } from '../compose/useLivePreview';
 import type { Transport } from '../../audio/useTransport';
 import { isRecording, voices, type Instrument } from '../../music/instruments';
-import { newSong, type Part } from '../../music/song';
+import type { Part, Song } from '../../music/song';
+import InstrumentButton from './InstrumentButton';
+import { examplePhrase } from './instrumentPreview';
 import './ensemble.css';
 
 type Props = {
+  song: Song;
+  bar?: number;
   part: Part;
   change: (patch: Partial<Part>) => void;
   transport: Transport;
@@ -18,20 +22,9 @@ const layers = [
 ] as const;
 const instruments = Object.keys(voices) as Instrument[];
 
-// A disposable phrase lets a player choose a sound before entering any notes.
-function audition(part: Part) {
-  const song = newSong(-1, 1);
-  const example = song.parts[0];
-  example.instrument = part.instrument;
-  example.chordInstrument = part.chordInstrument;
-  example.bassInstrument = part.bassInstrument;
-  song.bpm = 108;
-  [60, 64, 67, 72].forEach((midi, i) => (example.melody[i * 4] = midi));
-  example.harmony = { chords: ['C'], bass: true };
-  return song;
-}
-export default function EnsemblePicker({ part, change, transport }: Props) {
-  const example = useLatest(useMemo(() => audition(part), [part]));
+export default function EnsemblePicker(props: Props) {
+  const { part, change, transport } = props;
+  const example = useLatest(useMemo(() => examplePhrase(part), [part]));
   function listen(solo?: (typeof layers)[number][2]) {
     const id = 'ensemble-' + (solo ?? 'all');
     if (transport.playingId === id) return transport.stop();
@@ -45,6 +38,7 @@ export default function EnsemblePicker({ part, change, transport }: Props) {
   const allPlaying = transport.playingId === 'ensemble-all';
   return (
     <div className="ensemble-picker" role="group" aria-label="파트별 악기 편성">
+      <InstrumentButton {...props} />
       {layers.map(([field, label, solo]) => {
         const playing = transport.playingId === 'ensemble-' + solo;
         return (

@@ -1,5 +1,8 @@
 // MIDI program numbers are zero based. Existing projects keep their original voices.
 export const recordings = {
+  studioPiano: '그랜드 피아노 · 녹음',
+  studioStrings: '현악 합주 · 녹음',
+  studioGuitar: '클래식 기타 · 녹음',
   upright: '업라이트 피아노 · 녹음',
   violin: '바이올린 합주 · 녹음',
   cello: '첼로 합주 · 녹음',
@@ -44,6 +47,9 @@ export const programs: Record<Instrument, number> = {
   pad: 89,
   lead: 81,
   marimba: 12,
+  studioPiano: 0,
+  studioStrings: 48,
+  studioGuitar: 24,
   upright: 0,
   violin: 40,
   cello: 42,

@@ -37,6 +37,7 @@ for (const name of [
   'BeatStart',
   'PlanStart',
   'EnsembleStart',
+  'InstrumentBrowser',
   'TemplateStart',
   'OtherStarts',
   'Composer',
@@ -78,6 +79,11 @@ for (const name of ['music', 'audio']) {
   );
 }
 const source = new URL('../public/samples/', import.meta.url);
+assert(
+  readFileSync(new URL('samples/CREDITS.txt', dist)).equals(
+    readFileSync(new URL('CREDITS.txt', source)),
+  ),
+);
 const recordings = readdirSync(source).filter((file) => file.endsWith('.mp3'));
 assert(recordings.length, '악기 샘플이 없습니다.');
 for (const file of recordings) {

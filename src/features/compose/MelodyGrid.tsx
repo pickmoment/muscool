@@ -97,6 +97,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
     transport.preview(midi, p.instrument, {
       seconds: (melodyDuration(p, i) * quartersPerStep(song.meter) * 60) / song.bpm,
       volume: (p.volumes.melody * p.strengths[i]) / 100,
+      velocity: p.strengths[i],
     });
   }
 

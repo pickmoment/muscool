@@ -14,7 +14,9 @@ export function useTransport(
   const [playingId, setPlayingId] = useState('');
   const [playing, setPlaying] = useState(false);
   const [step, setStep] = useState(-1);
+  const session = useRef(0);
   const stop = useCallback(() => {
+    session.current++;
     engine.current.stop();
     setPlaying(false);
     setStep(-1);
@@ -26,11 +28,12 @@ export function useTransport(
       onEnded?: () => void,
       id = '',
     ) => {
+      const current = ++session.current;
       setPlayingId(id);
       setPlaying(true);
       setStep(-1);
       try {
-        return await engine.current.play(
+        const started = await engine.current.play(
           typeof example === 'function' ? example : () => example ?? projectRef.current,
           setStep,
           range,
@@ -42,13 +45,20 @@ export function useTransport(
               onError('일부 소리가 건너뛰어졌어요. 화면을 열어둔 채 다시 끝까지 들어주세요.');
           },
         );
+        if (!started && session.current === current) stop();
+        return started;
       } catch {
+        if (session.current !== current) return false;
         stop();
         onError('소리를 시작하지 못했어요. 브라우저의 오디오 권한을 확인하고 다시 눌러주세요.');
         return false;
       }
     },
     [onError, stop],
+  );
+  const prepareAudition = useCallback(
+    (score: Score, range: PlaybackRange) => engine.current.prepareAudition(score, range),
+    [],
   );
   const preview = useCallback(
     (
@@ -87,6 +97,7 @@ export function useTransport(
     playing,
     step,
     start,
+    prepareAudition,
     stop,
     preview,
     previewChord,

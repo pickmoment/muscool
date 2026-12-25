@@ -8,7 +8,7 @@ import { Launch, Tempo, type StartProps } from './Controls';
 const white = [0, 2, 4, 5, 7, 9, 11, 12];
 export default function MelodyStart({ transport, start }: StartProps) {
   const [octave, setOctave] = useState(4);
-  const [instrument, setInstrument] = useState<Instrument>('upright');
+  const [instrument, setInstrument] = useState<Instrument>('studioPiano');
   const [steps, setSteps] = useState<2 | 4>(4);
   const [bpm, setBpm] = useState(100);
   const [notes, setNotes] = useState<(number | null)[]>([]);

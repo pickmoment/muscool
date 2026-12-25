@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AudioEngine } from './engine';
+import { AudioEngine, type PlaybackRange } from './engine';
 import { createProject } from '../music/model';
 import { createArrangement } from '../music/arrangement';
 import { changeMeter, newSong, songLength } from '../music/song';
@@ -7,6 +7,7 @@ import { playbackCursor } from './playbackCursor';
 let clockOffset = 0;
 const gainTarget = vi.fn();
 const played = vi.fn();
+const sampled = vi.fn();
 class MockContext {
   state = 'running';
   destination = {};
@@ -34,6 +35,23 @@ class MockContext {
       start: (time: number) => played(time, frequency.value),
       stop: vi.fn(),
       connect: vi.fn(),
+    };
+  }
+  createBufferSource() {
+    return {
+      playbackRate: { value: 0 },
+      start: sampled,
+      stop: vi.fn(),
+      connect: vi.fn(),
+    };
+  }
+  async decodeAudioData() {
+    return {
+      numberOfChannels: 1,
+      sampleRate: 1000,
+      length: 1000,
+      duration: 1,
+      getChannelData: () => new Float32Array(1000).fill(0.5),
     };
   }
   createDynamicsCompressor() {
@@ -73,6 +91,7 @@ describe('한 번 듣기와 루프 재생', () => {
     clockOffset = 0;
     gainTarget.mockClear();
     played.mockClear();
+    sampled.mockClear();
     vi.stubGlobal('AudioContext', MockContext);
     vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) =>
       setTimeout(() => fn(Date.now()), 16),
@@ -222,6 +241,69 @@ describe('한 번 듣기와 루프 재생', () => {
     expect(cursor.next()).toMatchObject({ step: 33, window: { solo: 'melody' } });
     start = 0;
     expect(cursor.next()).toMatchObject({ step: 2, window: { solo: undefined } });
+  });
+  it('실시간 독주 범위를 먼저 읽고 합성음에서 녹음으로 바뀌는 첫 음까지 미리 준비한다', async () => {
+    const fetch = vi.fn(async () => new Response(new ArrayBuffer(1)));
+    vi.stubGlobal('fetch', fetch);
+    const song = newSong(-1, 1);
+    song.bpm = 120;
+    song.parts[0].instrument = 'pluck';
+    song.parts[0].melody.fill(69);
+    song.parts[0].harmony = { chords: ['C'], bass: true };
+    song.parts[0].bassInstrument = 'cello';
+    const live: PlaybackRange = { start: 0, end: 2, solo: 'melody', requireSamples: true };
+    await engine.play(() => song, vi.fn(), { ...live, solo: 'bass', liveRange: () => live });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(played.mock.calls).toEqual([[0.05, 440]]);
+
+    const next = { ...live, solo: 'bass' as const };
+    expect(await engine.prepareAudition(song, next)).toBe(true);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('./samples/cello-C1.mp3');
+    live.solo = 'bass';
+    await vi.advanceTimersByTimeAsync(230);
+    expect(sampled.mock.calls).toEqual([[0.3, 0]]);
+    expect(played).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('새 요청이나 정지 이후 도착한 늦은 준비 결과와 오류는 무시한다', async () => {
+    const warn = vi.fn();
+    engine = new AudioEngine(warn);
+    const song = silence();
+    song.instrument = 'pluck';
+    song.melody[0] = 69;
+    const range = { start: 0, end: 4, requireSamples: true };
+    await engine.play(() => song, vi.fn(), range);
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => (finish = resolve));
+    const fetch = vi.fn(() => pending);
+    vi.stubGlobal('fetch', fetch);
+    const old = engine.prepareAudition({ ...song, instrument: 'harp' }, range);
+    expect(await engine.prepareAudition(song, range)).toBe(true);
+    const latest = engine.prepareAudition({ ...song, instrument: 'violin' }, range);
+    engine.stop();
+    finish(new Response(null, { status: 404 }));
+    expect(await old).toBe(false);
+    expect(await latest).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(warn).not.toHaveBeenCalled();
+    expect(sampled).not.toHaveBeenCalled();
+  });
+  it('녹음 누락 시 악기 비교만 중단하며 일반 재생에서는 대체음을 유지한다', async () => {
+    const warn = vi.fn();
+    engine = new AudioEngine(warn);
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 404 }));
+    const project = silence();
+    project.instrument = 'trumpet';
+    project.melody[0] = 69;
+    const range = { start: 0, end: 4, requireSamples: true };
+    expect(await engine.play(() => project, vi.fn(), range)).toBe(false);
+    expect(played).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('녹음'));
+    expect(await engine.play(() => project, vi.fn(), { ...range, requireSamples: false })).toBe(
+      true,
+    );
+    expect(played).toHaveBeenCalled();
+    expect(warn).toHaveBeenLastCalledWith(expect.stringContaining('건반'));
   });
   it('중간으로 이동한 전체 곡 반복은 마지막 마디 다음에 첫 마디로 돌아간다', async () => {
     const onStep = vi.fn();

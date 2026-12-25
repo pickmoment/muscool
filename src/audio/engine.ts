@@ -32,6 +32,7 @@ async function samplerFor(context: Context, requests: Map<Recording, Set<number>
   const { prepareSamples } = await import('./samples');
   return prepareSamples(context, requests, bank);
 }
+const auditionWarning = '녹음을 불러오지 못했어요. 샘플을 확인하고 다시 시도해 주세요.';
 function playbackLayer(sound: Sound): PlaybackPart | 'orchestra' {
   if (sound.drum) return sound.drum;
   if (sound.channel >= 3) return 'orchestra';
@@ -61,19 +62,20 @@ export function recordingRequests(score: Score, range?: PlaybackRange, include?:
     )
   )
     return requests;
-  const start = range?.loopStart ?? range?.start ?? 0;
-  const end = range?.end ?? scoreLength(score, range?.arrangement);
+  const window = range?.liveRange?.() ?? range;
+  const start = window ? Math.min(window.start, window.loopStart ?? window.start) : 0;
+  const end = window?.end ?? scoreLength(score, range?.arrangement);
   for (let tick = start; tick < end; tick++) {
     const notes = sounds(
       score,
       tick,
       range?.arrangement,
       range?.liveMix ? unityVolumes : undefined,
-      !!range?.audition && tick === range.start,
+      !!range?.audition && tick === window?.start,
     );
     for (const event of notes) {
       if (
-        (range?.solo && playbackLayer(event) !== range.solo) ||
+        (window?.solo && playbackLayer(event) !== window.solo) ||
         !isRecording(event.instrument) ||
         (include && !include(event))
       )
@@ -213,10 +215,13 @@ export function note(
   instrument: Instrument | 'bass' | 'chords',
   duration = 0.35,
   sampler?: Sampler,
+  velocity = 80,
+  requireSamples = false,
 ) {
   if (volume <= 0) return;
   if (isRecording(instrument)) {
-    if (sampler?.play(out, instrument, midi, time, volume, duration)) return;
+    if (sampler?.play(out, instrument, midi, time, volume, duration, velocity) || requireSamples)
+      return;
     instrument = 'soft';
   }
   if (
@@ -304,7 +309,11 @@ function createMix(
   context: Context,
   master: GainNode,
   levels: PlaybackLevels,
-  { kickGain = defaultKickGain, solo }: Pick<PlaybackRange, 'kickGain' | 'solo'> = {},
+  {
+    kickGain = defaultKickGain,
+    solo,
+    requireSamples,
+  }: Pick<PlaybackRange, 'kickGain' | 'solo' | 'requireSamples'> = {},
   sampler?: Sampler,
   include?: SoundFilter,
 ) {
@@ -319,7 +328,17 @@ function createMix(
     chords: connectGain(context, chordOutput(context, accompaniment), levels.chords),
     bass: connectGain(context, bass, levels.bass),
   };
-  return { backing, accompaniment, parts, levels, kickGain, solo, sampler, include };
+  return {
+    backing,
+    accompaniment,
+    parts,
+    levels,
+    kickGain,
+    solo,
+    sampler,
+    include,
+    requireSamples,
+  };
 }
 
 type SectionVolumes = MusicSection['volumes'];
@@ -390,6 +409,7 @@ function scheduleStep(
     solo,
     sampler,
     include,
+    requireSamples,
   }: ReturnType<typeof createMix>,
   project: Score,
   step: number,
@@ -438,6 +458,8 @@ function scheduleStep(
         sound.instrument,
         Math.min(sound.duration, (slice?.end ?? Infinity) - step) * stepSeconds(project),
         sampler,
+        sound.velocity ?? (part === 'chords' ? 70 : 80),
+        requireSamples,
       );
   }
 }
@@ -470,6 +492,8 @@ export class AudioEngine {
   private frame?: number;
   private queue: { step: number; time: number; loopHeard?: boolean }[] = [];
   private generation = 0;
+  private audition = 0;
+  private bank?: Bank;
   setPlaybackLevels(levels: PlaybackLevels) {
     this.levels = levels;
     if (!this.mix || !this.context) return;
@@ -509,6 +533,26 @@ export class AudioEngine {
     if (this.context.state === 'suspended') await this.context.resume();
     return this.context;
   }
+  async prepareAudition(score: Score, range: PlaybackRange) {
+    const ticket = ++this.audition;
+    const { context, bank, mix } = this;
+    if (!context || !bank || !mix) return false;
+    // All samplers for this playback read one bank. Even a synth-only session
+    // needs its sampler attached before the caller publishes the new score.
+    try {
+      const sampler = await samplerFor(context, recordingRequests(score, range), bank);
+      if (ticket !== this.audition || this.mix !== mix) return false;
+      if (sampler?.warning) {
+        this.warn?.(auditionWarning);
+        return false;
+      }
+      if (sampler) mix.sampler = sampler;
+      return true;
+    } catch {
+      if (ticket === this.audition && this.mix === mix) this.warn?.(auditionWarning);
+      return false;
+    }
+  }
   async play(
     getProject: () => Score,
     onStep: (step: number) => void,
@@ -524,7 +568,12 @@ export class AudioEngine {
     const requested = recordingRequests(initial, range);
     const sampler = await samplerFor(context, requested, bank);
     if (generation !== this.generation) return false;
+    if (sampler?.warning && range?.requireSamples) {
+      this.warn?.(auditionWarning);
+      return false;
+    }
     if (sampler?.warning) this.warn?.(sampler.warning);
+    this.bank = bank;
     const { input, output, limiter } = createOutput(context, this.levels);
     this.output = output;
     const mix = { ...createMix(context, input, this.levels, range, sampler), limiter };
@@ -540,6 +589,7 @@ export class AudioEngine {
       // Pending samples fall back to a synth, never blocking the audio clock.
       const wanted = recordingRequests(project, {
         ...range,
+        liveRange: undefined,
         solo: mix.solo,
         start: step,
         loopStart: undefined,
@@ -559,11 +609,15 @@ export class AudioEngine {
         .then((next) => {
           if (generation !== this.generation || !next) return;
           mix.sampler = next;
-          if (next.warning) this.warn?.(next.warning);
+          if (next.warning) this.warn?.(range?.requireSamples ? auditionWarning : next.warning);
         })
         .catch(() => {
           if (generation === this.generation)
-            this.warn?.('새 녹음을 불러오지 못해 건반 소리로 대신해요.');
+            this.warn?.(
+              range?.requireSamples
+                ? auditionWarning
+                : '새 녹음을 불러오지 못해 건반 소리로 대신해요.',
+            );
         });
     };
     let time = context.currentTime + 0.05;
@@ -652,12 +706,13 @@ export class AudioEngine {
     this.output = undefined;
     this.previewOutput = undefined;
     this.mix = undefined;
+    this.bank = undefined;
     this.sections = undefined;
   }
   async preview(
     midiOrDrum: number | DrumId,
     instrument: Instrument = 'soft',
-    melody?: { volume: number; seconds: number },
+    melody?: { volume: number; seconds: number; velocity?: number },
   ) {
     const generation = this.generation;
     const context = await this.ready();
@@ -696,6 +751,7 @@ export class AudioEngine {
         instrument,
         melody.seconds,
         sampler,
+        melody.velocity,
       );
     } else if (midiOrDrum === 'kick') {
       if (this.levels.kick === 0) return;
