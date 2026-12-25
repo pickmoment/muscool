@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Headphones, Plus, Square, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { isRecording, voices, type Instrument } from '../../music/instruments';
-import { enabled, maxVoices, type Style, type Voice } from '../../music/orchestra';
+import { barGrid } from '../../music/meter';
+import { enabled, maxVoices, type AnswerNote, type Style, type Voice } from '../../music/orchestra';
+import { automaticAnswerNotes } from '../../music/orchestraNotes';
 import {
   arrange,
   ensemble,
@@ -15,6 +17,7 @@ import type { Scope } from '../../music/sectionPreview';
 import { partBars, partBarSteps, partLabel, partRange } from '../../music/song';
 import { energyAt } from '../../music/texture';
 import type { Editor } from './Composer';
+import AnswerEditor from './AnswerEditor';
 import SectionPreview from './SectionPreview';
 import { useLivePreview } from './useLivePreview';
 import './section-designer.css';
@@ -51,6 +54,11 @@ export default function OrchestraDesigner({
     : -1;
   const track = useRef<HTMLDivElement>(null);
   const voice = list[slot];
+  const automaticAnswer = useMemo(
+    () =>
+      voice?.style === 'answer' ? automaticAnswerNotes(part, bar, barGrid(song.meter), song) : [],
+    [voice?.style, part, bar, song],
+  );
   const solo = playing === 'orchestra-solo';
   const soundingCount = (j: number) => sounding.filter((row) => row.has(j)).length;
   const current = active >= 0 && active < bars ? active : bar;
@@ -75,6 +83,12 @@ export default function OrchestraDesigner({
       slot,
     );
   }
+  function setFixedAnswer(notes: AnswerNote[] | null) {
+    if (!voice) return;
+    const answers = voice.bars.map((_, i) => (i === bar ? notes : (voice.answers?.[i] ?? null)));
+    patch({ answers: answers.some((answer) => answer !== null) ? answers : undefined });
+    if (!all) setScope('선택 마디');
+  }
   const isolated = useMemo(() => voice && isolate(draft, idx, slot), [voice, draft, idx, slot]);
   const listen = useLivePreview(transport, {
     'orchestra-solo': isolated && {
@@ -90,7 +104,9 @@ export default function OrchestraDesigner({
       ? '베이스가 있는지 확인하세요.'
       : ['answer', 'third', 'octave'].includes(voice.style)
         ? voice.style === 'answer'
-          ? '멜로디 뒤에 응답할 빈자리가 필요해요.'
+          ? voice.answers?.[bar]
+            ? '응답 선율에 음을 추가할 수 있어요.'
+            : '멜로디 뒤에 응답할 빈자리가 필요해요.'
           : '멜로디가 필요해요.'
         : '코드가 필요해요.');
   return (
@@ -156,7 +172,10 @@ export default function OrchestraDesigner({
                 연주 방식
                 <select
                   value={voice.style}
-                  onChange={(e) => patch({ style: e.target.value as Style })}
+                  onChange={(e) => {
+                    const style = e.target.value as Style;
+                    patch({ style, answers: style === 'answer' ? voice.answers : undefined });
+                  }}
                 >
                   {(Object.keys(roles) as Style[]).map((key) => (
                     <option key={key} value={key}>
@@ -281,6 +300,15 @@ export default function OrchestraDesigner({
                 모두 자동
               </button>
             </div>
+            {voice.style === 'answer' && (
+              <AnswerEditor
+                bar={first + bar}
+                steps={width}
+                automatic={automaticAnswer}
+                fixed={voice.answers?.[bar] ?? null}
+                setFixed={setFixedAnswer}
+              />
+            )}
             <p className="od-hint" role="status">
               {voice.muted
                 ? '이 악기의 음소거를 해제하면 연주해요.'
@@ -317,7 +345,7 @@ export default function OrchestraDesigner({
             {all && (
               <span className="od-hint">
                 {list.length
-                  ? '다른 구간은 각 구간의 에너지에 맞춰 자동으로 합류해요.'
+                  ? '다른 구간은 각 구간의 에너지에 맞춰 자동으로 합류하고, 응답도 그 구간의 가락을 따라요.'
                   : '모든 구간에서 추가 악기를 제거해요.'}
               </span>
             )}

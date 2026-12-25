@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { defaultPlaybackLevels } from '../../audio/playbackLevels';
 import { barGrid, signatures, type Signature } from '../meter';
 import { createVoice } from '../sectionOrchestra/design';
-import { changeMeter, newSong, maxSongBars } from '../song';
-import { review } from './index';
+import { changeMeter, newSong, maxSongBars, parseSong } from '../song';
+import { sounds } from '../../audio/score';
+import { review, reviewDraft } from './index';
 
 describe('곡 전체 점검', () => {
   it('빈 곡의 128마디를 한 항목으로 합치고 원본을 보존해요', () => {
@@ -125,6 +126,38 @@ describe('곡 전체 점검', () => {
     expect(review(song)[0].detail).toContain('20% → 65%');
   });
 
+  it('후렴 앞 한 마디의 들리는 드럼만 쉬고 기존 악보와 편성을 보존해요', () => {
+    const song = changeMeter(newSong(-1, 2), { signature: '7/8 (2+2+3)', division: 2 })!;
+    const a = song.parts[0];
+    const { steps } = barGrid(song.meter);
+    a.drums.kick[0] = a.drums.kick[steps] = true;
+    a.melody[0] = a.melody[steps] = 67;
+    a.texture = [null, { energy: 95, layers: { bass: true } }];
+    const b = structuredClone(a);
+    b.role = '후렴';
+    b.texture![0] = structuredClone(a.texture[1]);
+    song.parts.push(b);
+    const before = structuredClone(song);
+    const item = review(song).find((finding) => finding.drumRestBar !== undefined)!;
+    expect(item).toMatchObject({ start: 1, end: 2, drumRestBar: 1 });
+    const draft = reviewDraft(song, item)!;
+    expect(song).toEqual(before);
+    expect(draft.parts[0].drums).toEqual(a.drums);
+    expect(draft.parts[0].texture?.[1]).toEqual({
+      energy: 95,
+      layers: { bass: true, kick: false, snare: false, hat: false },
+    });
+    expect(sounds(draft, steps)).toEqual(sounds(song, steps).filter((event) => !event.drum));
+    expect(sounds(draft, steps * 2)).toEqual(sounds(song, steps * 2));
+    expect(parseSong(draft)).toEqual(draft);
+    expect(review(draft).some((finding) => finding.drumRestBar !== undefined)).toBe(false);
+    expect(
+      review(song, { ...defaultPlaybackLevels, kick: 0 }).some(
+        (finding) => finding.drumRestBar !== undefined,
+      ),
+    ).toBe(false);
+  });
+
   it('같은 구간의 마디선을 사이에 둔 도약과 한 음이 계속 이어지는 경우를 구별해요', () => {
     const song = newSong(-1, 2),
       p = song.parts[0];
@@ -157,7 +190,7 @@ describe('곡 전체 점검', () => {
     const b = structuredClone(a);
     song.parts.push(b);
     expect(review(song)).toMatchObject([
-      { category: '구조', target: 'structure', start: 0, end: 7 },
+      { category: '구조', target: 'structure', start: 0, end: 7, repeat: true },
     ]);
     b.melody[0] = 62;
     expect(review(song).map((f) => f.category)).toEqual(

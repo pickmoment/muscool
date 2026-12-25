@@ -1,12 +1,13 @@
 import { isInstrument, voices } from './instruments';
 export { voices } from './instruments';
-import { isPitch, shiftPitch } from './pitches';
+import { inMajor, isPitch, relativeMajor, roots, shiftPitch } from './pitches';
+import type { PlaybackLevels } from '../audio/playbackLevels';
 import { createProject, parseMusicSection, sectionOf, NOTE_ROWS } from './model';
 import type { Project, MusicSection, Instrument, DrumId } from './model';
-import { CHORDS, type ChordId } from './chords';
+import { CHORDS, setSecondChord, type ChordId } from './chords';
 import { getSection } from './arrangement';
 import { barGrid, defaultMeter, parseMeter, quartersPerStep, type Meter } from './meter';
-import { parseTexture, type BarTexture } from './texture';
+import { layerMode, parseTexture, type BarTexture } from './texture';
 import { parseOrchestra, type Voice } from './orchestra';
 
 export const roles = ['도입', '주제', '응답', '후렴', '마무리'] as const;
@@ -18,6 +19,7 @@ export type Part = MusicSection & {
   label?: string;
   energy?: number;
   texture?: (BarTexture | null)[];
+  dynamics?: (number | null)[];
   orchestra?: Voice[];
   dropout?: boolean;
   variations?: string[];
@@ -169,9 +171,15 @@ export function resizePart(part: Part, bars: number, division: number): Part {
   next.strengths = resize(next.strengths, target, 80);
   for (const id of drumOrder) next.drums[id] = resize(next.drums[id], target, false);
   next.harmony.chords = resize(next.harmony.chords, bars, null);
+  if (next.harmony.secondChords)
+    next.harmony.secondChords = resize(next.harmony.secondChords, bars, null);
+  if (next.dynamics) next.dynamics = resize(next.dynamics, bars, null);
   if (next.harmony.patterns) next.harmony.patterns = resize(next.harmony.patterns, bars, null);
   if (next.texture) next.texture = resize(next.texture, bars, null);
-  for (const voice of next.orchestra ?? []) voice.bars = resize(voice.bars, bars, null);
+  for (const voice of next.orchestra ?? []) {
+    voice.bars = resize(voice.bars, bars, null);
+    if (voice.answers) voice.answers = resize(voice.answers, bars, null);
+  }
   return next;
 }
 
@@ -179,6 +187,7 @@ export function emptyPart(source: Part, bars: number, division: number, keepBack
   const part = resizePart(source, bars, division);
   delete part.energy;
   delete part.texture;
+  delete part.dynamics;
   delete part.label;
   delete part.dropout;
   delete part.variations;
@@ -195,7 +204,10 @@ export function emptyPart(source: Part, bars: number, division: number, keepBack
     const size = partBarSteps(source);
     for (let bar = originalBars; bar < bars; bar++) {
       const from = bar % originalBars;
-      for (const voice of part.orchestra ?? []) voice.bars[bar] = voice.bars[from];
+      for (const voice of part.orchestra ?? []) {
+        voice.bars[bar] = voice.bars[from];
+        if (voice.answers) voice.answers[bar] = structuredClone(voice.answers[from]);
+      }
       if (source.bassline) {
         part.bassline?.splice(
           bar * size,
@@ -204,6 +216,8 @@ export function emptyPart(source: Part, bars: number, division: number, keepBack
         );
       }
       part.harmony.chords[bar] = source.harmony.chords[from];
+      if (part.harmony.secondChords)
+        part.harmony.secondChords[bar] = source.harmony.secondChords?.[from] ?? null;
       if (part.harmony.patterns)
         part.harmony.patterns[bar] = structuredClone(source.harmony.patterns?.[from] ?? null);
       for (const id of drumOrder)
@@ -474,6 +488,12 @@ export function parseSong(raw: unknown): Song {
         (typeof p.label !== 'string' || !p.label.trim() || p.label.length > 60)) ||
       (p.energy !== undefined && (!Number.isInteger(p.energy) || p.energy < 0 || p.energy > 100)) ||
       (p.dropout !== undefined && typeof p.dropout !== 'boolean') ||
+      (p.dynamics !== undefined &&
+        (!Array.isArray(p.dynamics) ||
+          p.dynamics.length !== bars ||
+          !Array.from(p.dynamics).every(
+            (value) => value === null || (Number.isInteger(value) && value >= 0 && value <= 100),
+          ))) ||
       (p.variations !== undefined &&
         (!Array.isArray(p.variations) ||
           p.variations.length > 24 ||
@@ -487,7 +507,7 @@ export function parseSong(raw: unknown): Song {
       throw Error('구간의 마디 수와 이름을 확인해 주세요.');
     }
     const length = size * bars;
-    const orchestra = p.orchestra === undefined ? [] : parseOrchestra(p.orchestra, bars);
+    const orchestra = p.orchestra === undefined ? [] : parseOrchestra(p.orchestra, bars, size);
     return {
       ...parseMusicSection(p, false, length, bars, true),
       ...(p.label && { label: p.label.trim() }),
@@ -495,6 +515,7 @@ export function parseSong(raw: unknown): Song {
       ...(p.bassInstrument && { bassInstrument: p.bassInstrument }),
       ...(p.energy !== undefined && { energy: p.energy }),
       ...(p.texture !== undefined && { texture: parseTexture(p.texture, bars) }),
+      ...(p.dynamics !== undefined && { dynamics: [...p.dynamics] }),
       ...(orchestra.length > 0 && { orchestra }),
       ...(p.dropout !== undefined && { dropout: p.dropout }),
       ...(p.variations && { variations: [...p.variations] }),
@@ -697,6 +718,7 @@ export function arrange(source: Part, role: Role): Part {
     const last = partBars(p) - 1;
     const start = last * size;
     p.harmony.chords[last] = 'C';
+    setSecondChord(p.harmony, last, null);
     p.melody.fill(null, start);
     p.melody[start] = 60;
     p.lengths[start] = size;
@@ -745,6 +767,19 @@ export function changeMeter(song: Song, meter: Meter): Song | null {
     target.strengths = Array(after * bars).fill(80);
     for (const id of drumOrder) target.drums[id] = Array(after * bars).fill(false);
     for (let bar = 0; bar < bars; bar++) {
+      for (const voice of target.orchestra ?? []) {
+        const fixed = voice.answers?.[bar];
+        if (!fixed) continue;
+        const starts = moveSteps(fixed.map((note) => note.at));
+        if (!starts) return null;
+        for (const [j, note] of fixed.entries()) {
+          note.at = starts[j];
+          note.length = Math.min(
+            after - note.at,
+            Math.max(1, Math.round((note.length * after) / before)),
+          );
+        }
+      }
       const notes = positions(part.melody, bar, (note) => note !== null);
       if (part.bassline && target.bassline) {
         const bass = positions(part.bassline, bar, (note) => note !== null);
@@ -986,27 +1021,27 @@ export function randomSong(
 export const coachTips = [
   {
     label: '조금 심심해요',
-    why: '같은 선율을 반복하다 마지막 음만 바꾸면 익숙한 가락에 작은 반전이 생겨요.',
+    why: '가락의 시작과 리듬을 기억하면서 끝음의 작은 변화를 들어 보세요.',
     lesson: 'motif',
   },
   {
     label: '너무 복잡해요',
-    why: '촘촘한 소리를 덜어내면 남은 음이 더 또렷해져요. 빈 곳도 리듬의 일부예요.',
+    why: '가락의 끝에 생긴 쉼이 다음 음을 더 또렷하게 들려주는지 들어 보세요.',
     lesson: 'space',
   },
   {
-    label: '조금 더 아련하게',
-    why: '라를 중심으로 한 반주를 붙였어요. 같은 멜로디도 받쳐 주는 음에 따라 다르게 들려요.',
+    label: '반주를 다르게 어울리게 하고 싶어요',
+    why: '같은 가락에 다른 화음을 붙여 분위기와 어울림을 들어 보세요.',
     lesson: 'major-minor',
   },
   {
     label: '끝나는 느낌을 내고 싶어요',
-    why: '마지막에 도를 길게 남기고 드럼을 쉬게 했어요. 도 화음 위에서 선율이 편안하게 멈춰요.',
+    why: '곡의 중심음에 머무르면 마무리가 더 분명하게 들리는지 들어 보세요.',
     lesson: 'home',
   },
   {
-    label: '더 신나게 하고 싶어요',
-    why: '곡 전체의 빠르기를 조절하고 이 구간의 네 박마다 낮은 드럼을 넣었어요. 규칙적인 쿵 소리에 맞춰 들어보세요.',
+    label: '기계처럼 들려요',
+    why: '같은 가락에서 한 음의 힘이 달라지면 어디가 강조되어 들리는지 비교해 보세요.',
     lesson: 'tempo',
   },
   {
@@ -1015,57 +1050,195 @@ export const coachTips = [
     lesson: 'question-answer',
   },
 ] as const;
-export function coachChoice(p: Part) {
+
+export function coachProfile(p: Part, song?: Song, levels?: PlaybackLevels) {
+  const grid = barGrid(song?.meter);
   const size = partBarSteps(p);
-  const count = p.melody.filter((n) => n !== null).length;
-  if (!count) return 0;
-  if (count > 24 || p.drums.hat.filter(Boolean).length > 36) return 1;
-  if (!p.harmony.chords.some(Boolean)) return 2;
-  if (p.melody.slice(0, size).every((n, i) => n === p.melody[i + (partBars(p) - 1) * size]))
-    return 0;
+  const meterBeats = grid.steps === size ? grid.beats.length : size / defaultMeter.division;
+  const end = p.melody.length - (p.dropout ? grid.beats.at(-1)! : 0);
+  const audible = new Uint8Array(p.melody.length);
+  const attacks = new Uint8Array(p.melody.length);
+  const phrases = new Set<string>();
+  let notes = 0;
+  let hats = 0;
+  let activeBars = 0;
+  let sounding = 0;
+  let rest = 0;
+  for (let i = 0; i < end; i++) {
+    const bar = Math.floor(i / size);
+    if (p.melody[i] === null || !p.volumes.melody || levels?.melody === 0) continue;
+    if (layerMode(p, bar, 'melody') === 'off' || p.dynamics?.[bar] === 0) continue;
+    let stop = Math.min(end, i + melodyDuration(p, i));
+    if (stop > (bar + 1) * size && layerMode(p, bar + 1, 'melody') === 'off')
+      stop = (bar + 1) * size;
+    attacks[i] = 1;
+    audible.fill(1, i, stop);
+  }
+  for (let bar = 0; bar < partBars(p); bar++) {
+    const start = bar * size;
+    const line = audible.subarray(start, start + size);
+    const barNotes = attacks.subarray(start, start + size);
+    const hasLine = line.includes(1);
+    const hatCount =
+      p.volumes.drums &&
+      levels?.hat !== 0 &&
+      p.dynamics?.[bar] !== 0 &&
+      layerMode(p, bar, 'hat') === 'full'
+        ? p.drums.hat.slice(start, Math.min(start + size, end)).filter(Boolean).length
+        : 0;
+    if (!hasLine && !hatCount) continue;
+    activeBars++;
+    hats += hatCount;
+    let gap = 0;
+    const phrase: number[] = [];
+    for (let i = 0; i < size; i++) {
+      if (barNotes[i]) {
+        notes++;
+        phrase.push(i, p.melody[start + i]!, melodyDuration(p, start + i));
+      }
+      sounding += line[i];
+      gap = line[i] ? 0 : gap + 1;
+      if (hasLine) rest = Math.max(rest, gap);
+    }
+    if (phrase.length) phrases.add(phrase.join());
+  }
+  return {
+    notes,
+    activeBars,
+    perBeat: notes / (Math.max(1, activeBars) * meterBeats),
+    perSecond:
+      (notes * (song?.bpm ?? 100)) /
+      (60 * Math.max(1, activeBars) * size * quartersPerStep(song?.meter)),
+    hatsPerBeat: hats / (Math.max(1, activeBars) * meterBeats),
+    coverage: sounding / (Math.max(1, activeBars) * size),
+    rest: (rest * meterBeats) / size,
+    repeats: activeBars > 1 && phrases.size === 1,
+  };
+}
+
+export function coachChoice(p: Part, song?: Song, levels?: PlaybackLevels) {
+  const profile = coachProfile(p, song, levels);
+  if (!profile.notes) return 0;
+  if (
+    (profile.perBeat >= 1.5 &&
+      profile.perSecond >= 2 &&
+      profile.coverage >= 0.7 &&
+      profile.rest < 1) ||
+    profile.hatsPerBeat > 2.25
+  )
+    return 1;
+  if (!p.harmony.chords.some(Boolean) && !p.harmony.secondChords?.some(Boolean)) return 2;
+  if (profile.repeats) return 0;
   return 3;
 }
-export function suggestion(song: Song, index: number, tip: number) {
-  const next = structuredClone(song),
-    p = next.parts[index];
+
+function nearestPitch(midi: number, match: (pitch: number) => boolean) {
+  for (let delta = 0; delta <= 12; delta++) {
+    for (const pitch of [midi + delta, midi - delta])
+      if (isPitch(pitch) && match(pitch)) return pitch;
+  }
+  return midi;
+}
+
+function coachChord(song: Song, p: Part, bar: number): ChordId {
+  const major = relativeMajor(song);
+  const byDegree = song.minor ? [9, 5, 0, 2, 4, 7] : [0, 9, 5, 7, 2, 4];
   const size = partBarSteps(p);
-  const middle = Math.floor(size / 2);
+  const start = bar * size;
+  const notes = p.melody.flatMap((midi, i) => {
+    if (midi === null || i >= start + size || i + melodyDuration(p, i) <= start) return [];
+    return [
+      { midi, length: Math.min(i + melodyDuration(p, i), start + size) - Math.max(i, start) },
+    ];
+  });
+  const bass = p.bassline?.slice(start, start + size).filter((midi) => midi !== null) ?? [];
+  return byDegree
+    .map((degree, priority) => {
+      const id = (roots[(major + degree) % 12] +
+        ([2, 4, 9].includes(degree) ? 'm' : '')) as ChordId;
+      const tones = CHORDS[id].notes.map((pitch) => pitch % 12);
+      const fit = [...notes, ...bass.map((midi) => ({ midi, length: 2 }))].reduce((score, note) => {
+        if (tones.includes(note.midi % 12)) return score + note.length;
+        return (
+          score -
+          (tones.some((pitch) => [1, 11].includes(Math.abs(pitch - (note.midi % 12))))
+            ? note.length * 2
+            : 0)
+        );
+      }, 0);
+      return { id, fit: fit - priority * 0.1 };
+    })
+    .filter(({ id }) => id !== p.harmony.chords[bar])
+    .sort((a, b) => b.fit - a.fit)[0].id;
+}
+
+export function suggestion(song: Song, index: number, tip: number, selectedBar?: number) {
+  const source = song.parts[index];
+  if (!source || tip < 0 || tip >= coachTips.length) return song;
+  const next = structuredClone(song);
+  const p = next.parts[index];
+  const grid = barGrid(song.meter);
   const bars = partBars(p);
+  const tonic = song.tonic ?? 0;
+  let last = -1;
+  for (let i = bars - 1; i >= 0 && last < 0; i--) last = lastNote(p, i);
+  const bar = selectedBar ?? Math.max(0, Math.floor(last / grid.steps));
+  const start = bar * grid.steps;
+  const end = start + grid.steps;
+  const note = lastNote(p, bar);
   if (tip === 0) {
-    for (let i = 0; i < bars; i++) {
-      const j = lastNote(p, i);
-      if (j < 0) {
-        p.melody[i * size] = 60;
-        if (middle > 0) p.melody[i * size + middle] = i === bars - 1 ? 64 : 67;
-      } else if (i === bars - 1) p.melody[j] = p.melody[j] === 60 ? 67 : 60;
+    if (note < 0) {
+      p.melody[start] = nearestPitch(60, (pitch) => pitch % 12 === tonic);
+      p.lengths[start] = grid.beats[0];
+      const second = grid.starts[1] ?? Math.floor(grid.steps / 2);
+      p.melody[start + second] = shiftPitch(p.melody[start], 7);
+      p.lengths[start + second] = Math.min(grid.beats[1] ?? grid.beats[0], grid.steps - second);
+    } else {
+      const midi = p.melody[note]!;
+      p.melody[note] = nearestPitch(
+        midi,
+        (pitch) => pitch !== midi && inMajor(pitch, relativeMajor(song)),
+      );
     }
-    p.volumes.melody = Math.max(0.5, p.volumes.melody);
   } else if (tip === 1) {
-    p.drums.hat.fill(false);
-    for (let bar = 0; bar < bars; bar++) {
-      const start = bar * size;
-      const notes = p.melody
-        .slice(start, start + size)
-        .flatMap((n, i) => (n !== null ? [start + i] : []));
-      if (notes.length > 2)
-        for (const [j, i] of notes.entries()) if (j % 2 === 1) p.melody[i] = null;
+    if (note >= 0 && melodyDuration(p, note) > 1) {
+      p.lengths[note] = Math.max(1, melodyDuration(p, note) - Math.ceil(grid.beats.at(-1)! / 2));
+    } else if (note >= 0 && p.melody.slice(start, note).some((midi) => midi !== null)) {
+      p.melody[note] = null;
+    } else {
+      p.drums.hat.fill(false, start + grid.starts.at(-1)!, end);
     }
-    p.volumes.drums *= 0.65;
   } else if (tip === 2) {
-    const pattern =
-      p.harmony.chords.join() === 'Am,F,C,Am'
-        ? (['Am', 'Am', 'F', 'Am'] as const)
-        : progressions[1].chords;
-    p.harmony.chords = p.harmony.chords.map((_, i) => pattern[i % pattern.length]);
-    p.volumes.chords = Math.max(0.5, p.volumes.chords);
+    p.harmony.chords[bar] = coachChord(song, p, bar);
   } else if (tip === 3) {
-    next.parts[index] = arrange(p, '마무리');
-    next.parts[index].role = p.role;
-  } else if (tip === 4) {
-    next.bpm = Math.min(220, song.bpm + 12);
-    setBeat(p, 3);
-    p.volumes.drums = Math.max(0.6, p.volumes.drums);
-  } else if (songBars(next) + bars <= maxSongBars)
-    next.parts.splice(index + 1, 0, arrange(p, '응답'));
+    const endBar = bars - 1;
+    const finalNote = lastNote(p, endBar);
+    const landing = Math.max(endBar * grid.steps, finalNote);
+    p.harmony.chords[endBar] = (roots[tonic] + (song.minor ? 'm' : '')) as ChordId;
+    setSecondChord(p.harmony, endBar, null);
+    p.melody[landing] = nearestPitch(p.melody[landing] ?? 60, (pitch) => pitch % 12 === tonic);
+    p.lengths[landing] = p.melody.length - landing;
+  } else if (tip === 4 && note >= 0) {
+    const candidates = p.melody.flatMap((midi, i) =>
+      midi === null || i < start || i >= end ? [] : [i],
+    );
+    const peak = candidates.reduce((best, i) => (p.melody[i]! > p.melody[best]! ? i : best));
+    p.strengths[peak] =
+      p.strengths[peak] >= 112 ? p.strengths[peak] - 18 : Math.min(127, p.strengths[peak] + 22);
+  } else if (tip === 5 && songBars(next) + bars <= maxSongBars) {
+    const reply: Part = { ...structuredClone(p), role: '응답' };
+    delete reply.label;
+    delete reply.repeat;
+    if (last >= 0) {
+      const midi = p.melody[last]!;
+      reply.melody[last] = nearestPitch(
+        midi,
+        (pitch) => pitch !== midi && inMajor(pitch, relativeMajor(song)),
+      );
+    } else {
+      reply.melody[0] = nearestPitch(60, (pitch) => pitch % 12 === tonic);
+    }
+    next.parts.splice(index + 1, 0, reply);
+  }
   return next;
 }

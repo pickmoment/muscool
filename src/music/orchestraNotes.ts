@@ -1,9 +1,9 @@
 import type { Sound } from '../audio/score';
 import { bassDuration, secondBackingStep } from './bassline';
-import { CHORDS, type ChordId } from './chords';
+import { CHORDS, chordAt, type ChordId } from './chords';
 import type { barGrid } from './meter';
-import { enabled } from './orchestra';
-import { inMajor, relativeMajor, type Key } from './pitches';
+import { enabled, type AnswerNote } from './orchestra';
+import { inMajor, relativeMajor, shiftPitch, type Key } from './pitches';
 import { melodyDuration, type Part } from './song';
 import { energyAt } from './texture';
 
@@ -109,7 +109,13 @@ function third(midi: number, id: ChordId | null, key: Key) {
   );
 }
 
-function answer(part: Part, step: number, grid: Grid, id: ChordId | null, key: Key, play: Play) {
+function answer(
+  part: Part,
+  step: number,
+  grid: Grid,
+  id: ChordId | null,
+  key: Key,
+): AnswerNote | undefined {
   const tick = step % grid.steps;
   const beat = beatOf(grid, tick);
   const width = grid.beats[beat];
@@ -136,7 +142,18 @@ function answer(part: Part, step: number, grid: Grid, id: ChordId | null, key: K
     : rest >= width
       ? source
       : third(source, null, key);
-  play(note, length, rest >= width ? 0.43 : 0.59);
+  return { at: tick, midi: shiftPitch(note, 0), length, strength: rest >= width ? 43 : 59 };
+}
+
+export function automaticAnswerNotes(part: Part, bar: number, grid: Grid, key: Key = {}) {
+  const notes: AnswerNote[] = [];
+  const start = bar * grid.steps;
+  for (let at = 0; at < grid.steps; at++) {
+    const id = chordAt(part.harmony, bar, at >= secondBackingStep(grid));
+    const note = answer(part, start + at, grid, id, key);
+    if (note) notes.push(note);
+  }
+  return notes;
 }
 
 function sub(part: Part, step: number, bar: number, grid: Grid, id: ChordId | null, play: Play) {
@@ -170,7 +187,10 @@ export function orchestraNotes(
   if (!part.orchestra?.length || step < 0 || step >= stop) return events;
   const bar = Math.floor(step / grid.steps);
   const boundary = (bar + 1) * grid.steps;
-  const id = part.harmony.chords[bar];
+  const tick = step % grid.steps;
+  const second = secondBackingStep(grid);
+  const split = part.harmony.secondChords?.[bar] ? second : grid.steps;
+  const id = chordAt(part.harmony, bar, tick >= second);
   for (const [index, voice] of part.orchestra.entries()) {
     if (!enabled(part, voice, bar)) continue;
     const { style, instrument } = voice;
@@ -191,15 +211,28 @@ export function orchestraNotes(
       const pitch =
         style === 'octave'
           ? octave(part, melodyAttack, grid.steps, midi)
-          : third(midi, part.harmony.chords[attackBar], key);
+          : third(midi, chordAt(part.harmony, attackBar, melodyAttack % grid.steps >= second), key);
       play(
         pitch,
         melodyAttack + melodyDuration(part, melodyAttack) - step,
         (0.68 * part.strengths[melodyAttack]) / 100,
       );
     } else if (style === 'sub') sub(part, step, bar, grid, id, play);
-    else if (style === 'answer') answer(part, step, grid, id, key, play);
-    else if (id) harmony(id, style, grid, step % grid.steps, level, play);
+    else if (style === 'answer') {
+      const fixed = voice.answers?.[bar];
+      const at = step % grid.steps;
+      const index = fixed?.findIndex((note) => note.at === at) ?? -1;
+      const note = fixed ? fixed[index] : answer(part, step, grid, id, key);
+      if (note) {
+        const next = fixed?.[index + 1]?.at ?? grid.steps;
+        play(note.midi, Math.min(note.length, next - at), note.strength / 100);
+      }
+    } else if (id) {
+      const held = style === 'pad' || style === 'strings';
+      harmony(id, style, grid, held && tick === split ? 0 : tick, level, (midi, duration, gain) => {
+        play(midi, Math.min(duration, (tick < split ? split : grid.steps) - tick), gain);
+      });
+    }
   }
   return events;
 }

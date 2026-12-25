@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, Flag, Play, Square, FlaskConical } from 'lucide-react';
 import type { Editor } from '../compose/Composer';
-import { type Study, describeChange } from '../../music/journey';
+import { type Study, describeChange, listeningCheck, windowFocus } from '../../music/journey';
 import { planFor, type Scene } from '../../content/journeys';
 import { barGrid, isDefaultMeter, type Meter } from '../../music/meter';
 import {
@@ -14,9 +14,11 @@ import {
   songBars,
   songLength,
   barNotes,
+  barPosition,
   type Song,
 } from '../../music/song';
 import { hasAudibleMaterial } from '../../music/arrangement';
+import { audibleRange } from '../../music/sounding';
 import { Examples } from './Journeys';
 const SceneLab = lazy(() => import('./SceneLab'));
 
@@ -56,6 +58,9 @@ export default function Studio({
   const { task, hint } = lessonInstructions(step, song.meter);
   const last = study.step === plan.steps.length - 1;
   const review = !!study.reviewOf && !last;
+  const independent = !!study.reviewOf || study.course === 'solo';
+  const advanced = study.course === 'window' || study.course === 'solo';
+  const focus = study.exercise && !themesOnly ? windowFocus(song, step.topic) : undefined;
   const end = songLength(song);
   const size = barGrid(song.meter).steps;
   const sections = numberThemes(song.parts);
@@ -63,7 +68,7 @@ export default function Studio({
     !themesOnly || isTheme(section) ? [{ section, i }] : [],
   );
   const marker = study.marker;
-  const canMark = playing === 'all' && transport.step >= 0;
+  const canMark = playing === 'all' && transport.step >= 0 && transport.step < end;
   const hasBoundary =
     ['contrast', 'vary', 'space', 'ending'].includes(step.topic) && song.parts.length > 1;
   const boundary =
@@ -78,7 +83,14 @@ export default function Studio({
     }
     let targetPart = idx;
     let targetBar = bar;
-    if (targetStep.topic === 'answer') targetBar = 1;
+    if (targetStep.topic === 'answer' && study.course === 'call') targetBar = 1;
+    if (study.exercise && !themesOnly) {
+      const position = barPosition(song, windowFocus(song, targetStep.topic) ?? -1);
+      if (position) {
+        targetPart = position.idx;
+        targetBar = position.bar;
+      }
+    }
     if (targetStep.topic === 'space') {
       targetPart = Math.min(idx, Math.max(0, song.parts.length - 2));
       targetBar = partBars(song.parts[targetPart]) - 1;
@@ -114,16 +126,50 @@ export default function Studio({
           <div className="mc-panel jr-editor">
             <header className="jr-instruction">
               <h2 id="jr-step-title">{review ? '혼자 해 보기' : step.title}</h2>
+              {study.intention && (
+                <b>
+                  {study.intention.scene} · {study.intention.bars}마디 · {study.intention.lead} 중심
+                </b>
+              )}
               <p className="jr-task">{review ? (study.independentTask ?? plan.review) : task}</p>
+              {focus !== undefined && (
+                <div className="mc-line jr-focus">
+                  <button
+                    className="mc-btn"
+                    onClick={() => {
+                      transport.stop();
+                      editMeasure(focus);
+                    }}
+                  >
+                    {step.topic === 'answer' ? '13~15마디 응답' : focus + 1 + '마디'} 편집
+                  </button>
+                  <Listen
+                    editor={editor}
+                    id="compare-window"
+                    label={step.topic === 'contrast' ? '15~18마디 듣기' : '앞뒤 듣기'}
+                    from={(focus - 1) * size}
+                    to={(focus + (step.topic === 'answer' ? 4 : 3)) * size}
+                  />
+                  {(step.topic === 'vary' || step.topic === 'contrast') && (
+                    <Listen
+                      editor={editor}
+                      id="compare-motif"
+                      label="5~6마디 주제 듣기"
+                      from={4 * size}
+                      to={6 * size}
+                    />
+                  )}
+                </div>
+              )}
               <div className="jr-instruction-meta">
                 <details
                   key={step.topic}
                   className="jr-theory"
                   onToggle={(e) => {
-                    if (review && e.currentTarget.open) markHelp();
+                    if (independent && e.currentTarget.open) markHelp();
                   }}
                 >
-                  <summary>{step.term}</summary>
+                  <summary>{independent ? '도움이 필요할 때 열기' : step.term}</summary>
                   <p>{step.theory}</p>
                   <p>{hint}</p>
                 </details>
@@ -138,6 +184,15 @@ export default function Studio({
               </div>
             </header>
             {tabs}
+            {advanced && (
+              <p className="jr-scope">
+                {themesOnly
+                  ? '주제 보관함을 편집해요. 이미 곡에 배치한 사본은 그대로예요.'
+                  : '곡 안의 ' +
+                    partRange(song, idx) +
+                    ' 구간을 골랐어요. 음을 바꿔도 보관함 원본은 그대로예요.'}
+              </p>
+            )}
             {song.parts.length > 1 && stage === 3 && (
               <div className="mc-chips jr-section-picker" role="group" aria-label="편집할 구간">
                 {sections.map((section, i) => (
@@ -235,7 +290,7 @@ export default function Studio({
               </button>
             ))}
           </div>
-          {hasBoundary && !themesOnly && (
+          {hasBoundary && !themesOnly && focus === undefined && (
             <div className="jr-listen-row">
               <Listen
                 editor={editor}
@@ -246,8 +301,9 @@ export default function Studio({
               />
             </div>
           )}
-          {last && (
+          {!themesOnly && (last || advanced) && (
             <div className="jr-listen-row">
+              <Listen editor={editor} id="all" label="전체 듣기" from={0} to={end} />
               <button
                 className="mc-btn"
                 disabled={!canMark}
@@ -285,14 +341,22 @@ export default function Studio({
               )}
             </div>
           )}
+          {!themesOnly && (last || advanced) && (
+            <ListeningNotes
+              study={study}
+              editor={editor}
+              last={last}
+              save={(patch) => saveStudy({ ...study, ...patch }, idx, stage, true)}
+            />
+          )}
           {visibleSections.length > 0 && (
-            <Compare key={step.topic} editor={editor} scope={listenScope} />
+            <Compare key={step.topic + themesOnly} editor={editor} scope={listenScope} />
           )}
           <button
             className="mc-btn jr-lab"
             onClick={() => {
               transport.stop();
-              if (review) markHelp();
+              if (independent) markHelp();
               openExperiment(true);
             }}
           >
@@ -308,13 +372,13 @@ export default function Studio({
             className="jr-more"
             key={'examples-' + step.topic}
             onToggle={(e) => {
-              if (review && e.currentTarget.open) markHelp();
+              if (independent && e.currentTarget.open) markHelp();
             }}
           >
             <summary>예시 들어보기</summary>
             <Examples step={step} transport={transport} />
           </details>
-          {!review && (
+          {!independent && (
             <details className="jr-more">
               <summary>한 번 더 바꿔 보기</summary>
               <p>{step.challenge}</p>
@@ -322,6 +386,117 @@ export default function Studio({
           )}
         </aside>
       </div>
+    </div>
+  );
+}
+
+function ListeningNotes({
+  study,
+  editor,
+  last,
+  save,
+}: {
+  study: Study;
+  editor: Editor;
+  last: boolean;
+  save: (patch: Partial<Study>) => void;
+}) {
+  const { song } = editor;
+  const { draft, marker, exercise, intention } = study;
+  const size = barGrid(song.meter).steps;
+  const draftSize = barGrid(draft?.meter).steps;
+  const end = songLength(song);
+  const draftEnd = draft ? songLength(draft) : 0;
+  const detail = marker !== undefined && marker * size < end && marker * draftSize < draftEnd;
+  const first = detail ? Math.max(0, marker - 1) : 0;
+  const stop = detail ? Math.min(marker + 2, songBars(song), songBars(draft!)) : undefined;
+  const notes = useMemo(
+    () => (last ? listeningCheck(song, { exercise, intention }) : []),
+    [last, song, exercise, intention],
+  );
+  const audible = useMemo(() => audibleRange(song, 0, end), [song, end]);
+  return (
+    <div className="jr-more jr-notes">
+      {draft ? (
+        <>
+          <h3>{stop ? first + 1 + '~' + stop + '마디 비교' : '전체 곡 비교'}</h3>
+          <div className="jr-examples">
+            <Listen
+              editor={editor}
+              song={draft}
+              id="compare-draft"
+              label="초안"
+              from={first * draftSize}
+              to={stop ? stop * draftSize : draftEnd}
+            />
+            <Listen
+              editor={editor}
+              id="compare-current"
+              label="지금 곡"
+              from={first * size}
+              to={stop ? stop * size : end}
+            />
+          </div>
+          {marker !== undefined && (
+            <button className="mc-link" onClick={() => save({ marker: undefined })}>
+              표시 지우기
+            </button>
+          )}
+          <button
+            className="mc-link"
+            onClick={() => {
+              editor.transport.stop();
+              editor.change({ ...structuredClone(draft), id: song.id, name: song.name }, 0, 0);
+              editor.notify('초안으로 돌아왔어요. 되돌리기로 이전 편집을 복구할 수 있어요.');
+            }}
+          >
+            초안으로 돌아가기
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            className="mc-btn"
+            disabled={!audible}
+            onClick={() => save({ draft: structuredClone(song) })}
+          >
+            비교할 초안 보관
+          </button>
+          <p>
+            초안을 보관한 뒤 한 곳을 고쳐 보세요. 전체 재생 중 표시한 곳의 앞뒤도 비교할 수 있어요.
+          </p>
+        </>
+      )}
+      {last && (
+        <>
+          <h3>완성 전 들어볼 곳</h3>
+          {notes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+          <p>설명하기 전에 “어디가 기억나나요?”라고 물어보세요. 처음 선택을 유지해도 좋아요.</p>
+          <label>
+            들은 사람의 말
+            <textarea
+              rows={2}
+              maxLength={240}
+              value={study.listener ?? ''}
+              onChange={(e) => save({ listener: e.target.value })}
+              placeholder="기억난 소리와 마디"
+            />
+          </label>
+          <label>
+            내가 남긴 변화와 이유
+            <textarea
+              rows={3}
+              maxLength={240}
+              value={study.reflection ?? ''}
+              onChange={(e) => save({ reflection: e.target.value })}
+              placeholder="어떤 의견을 받아들였거나 그대로 두었나요?"
+            />
+          </label>
+          <small>초안과 메모는 이 기기의 수업에 저장돼요.</small>
+        </>
+      )}
     </div>
   );
 }

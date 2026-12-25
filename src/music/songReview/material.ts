@@ -102,6 +102,7 @@ export function material({ bars, grid, sections }: Review, findings: Finding[]) 
       severity: '제안',
       target: 'notes',
       title: '같은 한 마디 선율이 이어져요',
+      repeat: true,
       detail:
         range(a, b) +
         '에서 음높이와 시작 위치, 길이가 같은 ' +
@@ -150,6 +151,7 @@ export function material({ bars, grid, sections }: Review, findings: Finding[]) 
       severity: '제안',
       target: 'notes',
       title: '같은 드럼 패턴이 이어져요',
+      repeat: true,
       detail:
         range(a, b) +
         '에서 마디마다 같은 악기가 같은 위치에 ' +

@@ -18,6 +18,9 @@ export function isCourseWork({ course, study, song }: Work): boolean {
         partBars(p) === 4 &&
         !p.bassline &&
         !p.harmony.patterns &&
+        !p.harmony.secondChords &&
+        !p.harmony.connected &&
+        !p.dynamics &&
         !p.orchestra &&
         !p.texture &&
         !p.dropout &&

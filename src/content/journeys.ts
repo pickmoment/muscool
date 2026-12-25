@@ -1,4 +1,4 @@
-export type Course = 'call' | 'walk' | 'scene';
+export type Course = 'call' | 'walk' | 'scene' | 'window' | 'solo';
 export type Topic =
   | 'pulse'
   | 'motif'
@@ -70,7 +70,7 @@ const finish: Scene = {
   challenge: '다른 악기로도 내 가락을 바로 알아볼 수 있나요?',
   stage: 3,
 };
-export const plans: Plan[] = [
+const foundations: Plan[] = [
   {
     id: 'call',
     title: '내 이름을 부르는 가락',
@@ -292,7 +292,88 @@ export const plans: Plan[] = [
     ],
   },
 ];
-export const planFor = (id: Course) => plans.find((p) => p.id === id)!;
+const plansForTopic = (topic: Topic) => concepts.find((s) => s.topic === topic)!;
 export const concepts = Array.from(
-  new Map(plans.flatMap((p) => p.steps.map((s) => [s.topic, s] as const))).values(),
+  new Map(foundations.flatMap((p) => p.steps.map((s) => [s.topic, s] as const))).values(),
 );
+export const soloPlan: Plan = {
+  id: 'solo',
+  title: '독립 작곡',
+  brief: '표현할 장면과 곡 길이, 중심 파트를 정하고 빈 곡을 직접 채워요.',
+  bars: '원하는 길이',
+  cover: -1,
+  focus: '내 의도와 청자의 경험',
+  review:
+    '다른 장면과 새 소재를 고르세요. 완성한 곡에서 썼던 방법 하나로 원하는 순간을 들려주세요.',
+  steps: [
+    {
+      ...plansForTopic('motif'),
+      label: '초안',
+      title: '어떤 소리를 기억하게 할까요?',
+      task: '내가 정한 장면을 처음부터 끝까지 직접 만들어 보세요.',
+    },
+    {
+      ...plansForTopic('balance'),
+      label: '수정',
+      title: '초안을 듣고 한 곳을 고르세요',
+      task: '초안을 보관한 뒤 원하는 변화가 들리는지 확인하세요. 처음 듣는 사람에게도 물어보세요.',
+      stage: 2,
+    },
+    {
+      ...finish,
+      task: '초안과 지금 곡을 들어 보세요. 어느 쪽을 남기고 싶은지, 그 이유도 적어 보세요.',
+    },
+  ],
+};
+export const plans: Plan[] = [
+  ...foundations,
+  {
+    id: 'window',
+    title: '창가 자리',
+    brief: '터널을 지나 바다가 보이는 순간을 만들고 처음 가락으로 돌아와요.',
+    bars: '32마디',
+    cover: 3,
+    focus: '주제 · 발전 · 귀환',
+    review:
+      '첫눈이 내리는 순간을 새 가락으로 표현하세요. 그 순간이 지나간 뒤 처음 가락이 다시 들리게 해 보세요.',
+    steps: [
+      {
+        ...plansForTopic('motif'),
+        stage: 2,
+        label: '주제',
+        title: '다시 알아볼 두 음을 고르세요',
+        task: '주제의 시작을 들어 보세요. 두 음이나 리듬을 기억해 두고, 뒤에서 어느 소리를 다시 들려줄지 정하세요.',
+        hint: '‘창가 자리’ 5마디의 미–파가 17마디에서 더 높이 들려요. 곡 구성에서 ‘음 바꾸기’를 누르면 이 구간의 사본만 달라져요.',
+      },
+      {
+        ...plansForTopic('answer'),
+        stage: 2,
+        label: '응답',
+        title: '내 가락으로 한 구간을 채워 보세요',
+        task: '주제에 대답하는 가락을 직접 만드세요. 어떤 단서를 남길지는 스스로 정해 보세요.',
+        hint: '응답의 첫 두 음만 주제에서 가져온 다음 끝을 다른 방향으로 이어 보세요.',
+      },
+      {
+        ...plansForTopic('contrast'),
+        stage: 2,
+        label: '후렴',
+        title: '바다가 언제 보이나요?',
+        task: '후렴 첫 마디를 그대로 두고 그 직전까지 드럼이 이어지게 해 보세요. 다른 소리로 후렴의 시작을 또렷하게 만들 수 있나요?',
+        hint: '후렴 직전의 마지막 음을 일찍 끝내고 그 자리에 생긴 쉼을 들어 보세요.',
+      },
+      {
+        ...plansForTopic('vary'),
+        stage: 2,
+        label: '귀환',
+        title: '처음의 가락이 어떻게 돌아오나요?',
+        task: '마지막 구간에서 주제가 돌아오는 마디를 찾거나 만드세요. 처음과 무엇이 같고 무엇이 달라졌나요?',
+        hint: '처음 두 음을 남기고 뒷부분의 음 하나를 생략하거나 길이를 늘려 보세요.',
+      },
+      {
+        ...finish,
+        task: '전체를 들으며 다시 확인할 곳을 표시하세요. 장면을 설명하기 전에 다른 사람에게 어느 마디에서 변화가 들렸는지 물어보세요.',
+      },
+    ],
+  },
+];
+export const planFor = (id: Course) => (id === 'solo' ? soloPlan : plans.find((p) => p.id === id)!);

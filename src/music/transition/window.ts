@@ -25,7 +25,10 @@ export function boundaryWindow(song: Song, before: number, inserted: boolean) {
     const idx = absolute === startBar ? before : isLast ? after : before + 1;
     const part = song.parts[idx];
     const bar = absolute - partStartBar(song, idx);
-    const chord = part.harmony.chords[bar];
+    const later = part.harmony.secondChords?.[bar];
+    const chord = later
+      ? (part.harmony.chords[bar] ?? '쉼') + ' → ' + later
+      : part.harmony.chords[bar];
     const hits: Hit[] = [];
     for (let step = 0; step < size; step++) {
       const tick = absolute * size + step;

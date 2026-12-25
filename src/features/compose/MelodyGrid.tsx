@@ -4,6 +4,7 @@ import { barGrid, quartersPerStep } from '../../music/meter';
 import { NOTE_NAMES, NOTE_ROWS } from '../../music/model';
 import { pitchName, pitchRows } from '../../music/pitches';
 import { keyName, toneRole } from '../../music/tonality';
+import { secondBackingStep } from '../../music/bassline';
 import './piano-roll.css';
 import {
   barNotes,
@@ -57,7 +58,10 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
   const [scaleOnly, setScaleOnly] = useState(false);
   const base = (octave + 1) * 12;
   const chord = part.harmony.chords[bar];
-  const role = (midi: number) => toneRole(midi, song, chord);
+  const later = part.harmony.secondChords?.[bar];
+  const split = secondBackingStep(grid);
+  const role = (midi: number) =>
+    later && toneRole(midi, song, later) === 'chord' ? 'chord' : toneRole(midi, song, chord);
   // Keep the row geometry fixed until the pointer is released.
   const placed = new Set(barNotes(part, bar).map((n) => n.midi));
   const rows = pitchRows.filter(
@@ -303,7 +307,12 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
           </div>
           <div className="roll-legend">
             <span data-tone="scale">{keyName(song)}</span>
-            {chord && <span data-tone="chord">{chord} 구성음</span>}
+            {(chord || later) && (
+              <span data-tone="chord">
+                {chord ?? '쉼'}
+                {later && ' → ' + later} 구성음
+              </span>
+            )}
           </div>
           <label>
             <input
@@ -340,6 +349,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
                 return (
                   <button
                     key={k}
+                    data-tone={toneRole(midi, song, later && k >= split ? later : chord)}
                     style={{ gridRow: r + 3, gridColumn: k + 2 }}
                     className={'mc-cell' + (hit ? ' filled' : '') + (k === active ? ' now' : '')}
                     aria-pressed={!!hit}

@@ -1,0 +1,76 @@
+.mc-practice .mc-chips {
+  margin: 16px 0;
+}
+.mc-practice h3 {
+  font-size: 17px;
+  line-height: 1.55;
+}
+.mp-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.mp-options > div {
+  padding: 14px;
+  background: #f1f5ea;
+  border-radius: 15px;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.mp-options .mc-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: white;
+}
+.mp-options .mc-btn[aria-pressed='true'] {
+  background: #d5eba1;
+}
+.mc-practice summary,
+.mc-fold > summary {
+  color: #3a624c;
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px 0;
+}
+.mc-step-tip {
+  padding: 14px 16px;
+  background: #f1f6e8;
+  border-radius: 14px;
+  margin: 0 0 12px;
+}
+.mc-panel .mc-step-tip p {
+  margin: 0 0 10px;
+  color: #354e3a;
+  word-break: keep-all;
+}
+.mc-step-tip .mc-line {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.mc-measure-actions {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-block: 8px;
+}
+@media (max-width: 540px) {
+  .mp-options > div {
+    padding: 10px 8px;
+  }
+  .mp-options button,
+  .mc-step-tip .mc-line button {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+}

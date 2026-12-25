@@ -68,8 +68,8 @@
 }
 .jr-cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
 }
 .jr-cards article,
 .jr-other > * {
@@ -216,12 +216,59 @@
   font-size: 13px;
   font-weight: 600;
 }
-.jr-start select {
+.jr-start select,
+.jr-start input,
+.jr-notes textarea {
   padding: 10px;
   max-width: 100%;
   background: white;
   border-radius: 10px;
   border: 1px solid #dfe5d9;
+}
+.jr-choice,
+.jr-record,
+.jr-notes label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.jr-choice .mc-btn {
+  white-space: normal;
+}
+.jr-record p {
+  margin: 0;
+  font-size: 14px;
+}
+.jr-solo {
+  margin-top: 16px;
+  text-align: left;
+  width: 100%;
+  padding: 16px 20px;
+}
+.jr-solo small {
+  font-weight: 500;
+}
+.jr-focus {
+  padding: 4px 0 12px;
+}
+.jr-notes label {
+  font-size: 13px;
+  margin-block: 12px;
+  font-weight: 600;
+}
+.jr-notes textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-weight: 400;
+}
+.jr-editor .jr-scope {
+  margin: 8px 0 12px;
+  font-size: 13px;
+}
+.jr-instruction b {
+  overflow-wrap: anywhere;
 }
 .jr-terms,
 .jr-shelf {
@@ -451,6 +498,7 @@
 @media (max-width: 930px) {
   .jr-cards {
     gap: 11px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .jr-copy {
     padding: 12px 4px 4px;

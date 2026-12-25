@@ -18,6 +18,7 @@ export function BassEditor({ editor }: { editor: Editor }) {
   const active = transport.step - offset - start;
   const hasBass = notes.some(Boolean);
   const key = part.harmony.chords[bar];
+  const later = part.harmony.secondChords?.[bar];
   const octaveBase = Math.min(48, 12 * Math.floor(pitch / 12));
   const selected = playing === 'bass-solo';
   const choose = (n: number) => {
@@ -57,7 +58,11 @@ export function BassEditor({ editor }: { editor: Editor }) {
             ))}
           </select>
         </label>
-        <small>초록색 건반은 {key ? key + ' 코드' : '현재 음계'}에 들어가는 음이에요.</small>
+        <small>
+          초록색 건반은{' '}
+          {later ? (key ?? '쉼') + ' → ' + later + ' 코드' : key ? key + ' 코드' : '현재 음계'}에
+          들어가는 음이에요.
+        </small>
       </div>
       <div className="bass-keys" role="group" aria-label="베이스 건반">
         {Array.from({ length: 13 }, (_, i) => i + octaveBase).map((n) => {
@@ -66,7 +71,11 @@ export function BassEditor({ editor }: { editor: Editor }) {
             <button
               key={n}
               aria-pressed={n === pitch}
-              data-tone={key ? role === 'chord' : role !== 'outside'}
+              data-tone={
+                key || later
+                  ? role === 'chord' || toneRole(n, song, later ?? null) === 'chord'
+                  : role !== 'outside'
+              }
               onClick={() => choose(n)}
             >
               {bassName(n)}

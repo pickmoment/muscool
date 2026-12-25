@@ -1,0 +1,61 @@
+.dy-options,
+.dy-options label,
+.dy-presets,
+.dy-fine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.dy-options {
+  justify-content: space-between;
+}
+.dy-options label {
+  margin: 0;
+}
+.dy-options select {
+  width: auto;
+}
+.dy-options button,
+.dy-presets button {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.dy-presets button {
+  flex: 1 0 auto;
+}
+.dy-fine {
+  font-variant-numeric: tabular-nums;
+}
+.dy-fine input {
+  flex: 1;
+  min-width: 70px;
+  accent-color: #365f48;
+}
+.dy-modal .ec-plot {
+  height: clamp(90px, 19vh, 155px);
+}
+.dy-modal .rg-actions button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 520px) {
+  .dy-options label {
+    flex: 1;
+    gap: 4px;
+  }
+  .dy-options button,
+  .dy-presets button,
+  .dy-fine {
+    font-size: 12px;
+  }
+  .dy-options select {
+    max-width: 100%;
+  }
+}

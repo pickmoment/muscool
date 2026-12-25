@@ -1,0 +1,32 @@
+.mc-coach-intent {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.mc-coach-change {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffdf6;
+  color: #533e20;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.mc-coach-change p {
+  margin: 4px 0;
+}
+.mc-coach-change small {
+  color: #6c5537;
+}
+.mc-coach-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.mc-coach-link {
+  background: transparent;
+  text-decoration: underline;
+  color: #684a23;
+  padding: 4px 6px;
+}

@@ -12,6 +12,7 @@ export type Work = {
   versions: Song[];
   stage: number;
   editorTab?: MeasureElement | '베이스';
+  editorBar?: number;
   part: number;
   free: boolean;
 };

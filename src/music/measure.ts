@@ -1,4 +1,4 @@
-import { CHORDS, setBackingPattern, type ChordId } from './chords';
+import { CHORDS, setBackingPattern, setSecondChord, type ChordId } from './chords';
 import { barGrid } from './meter';
 import { autoBassline } from './bassline';
 import { chordPalette, keyName, triads, type Key } from './tonality';
@@ -35,9 +35,11 @@ export function measureContents(part: Part, bar: number) {
   const end = start + size;
   return {
     melody: part.melody.slice(start, end).some((n) => n !== null),
+    ...(part.orchestra?.some((voice) => voice.answers?.[bar]?.length) && { answer: true }),
     ...(part.bassline && { bass: part.bassline.slice(start, end).some(Boolean) }),
     rhythm: drumOrder.some((id) => part.drums[id].slice(start, end).some(Boolean)),
     chord: part.harmony.chords[bar],
+    secondChord: part.harmony.secondChords?.[bar],
   };
 }
 
@@ -65,7 +67,26 @@ export function copyMeasure(
     );
   }
   target.harmony.chords[to] = source.harmony.chords[from];
+  setSecondChord(target.harmony, to, source.harmony.secondChords?.[from] ?? null);
+  if (source.dynamics || target.dynamics) {
+    target.dynamics ??= target.harmony.chords.map(() => null);
+    target.dynamics[to] = source.dynamics?.[from] ?? null;
+  }
   setBackingPattern(target.harmony, to, structuredClone(source.harmony.patterns?.[from] ?? null));
+  for (const [i, voice] of (target.orchestra ?? []).entries()) {
+    const original = source.orchestra?.[i];
+    if (
+      voice.style !== 'answer' ||
+      original?.style !== 'answer' ||
+      voice.instrument !== original.instrument
+    )
+      continue;
+    const answer = original.answers?.[from] ?? null;
+    if (answer || voice.answers) {
+      voice.answers ??= voice.bars.map(() => null);
+      voice.answers[to] = structuredClone(answer);
+    }
+  }
 }
 
 export function applyMeasureCandidate(

@@ -3,8 +3,8 @@ import { sounds } from '../audio/score';
 import { CHORDS } from './chords';
 import { barGrid, divisions, signatures, type Signature } from './meter';
 import type { Style, Voice } from './orchestra';
-import { orchestraNotes } from './orchestraNotes';
-import { changeMeter, newSong, type Part } from './song';
+import { automaticAnswerNotes, orchestraNotes } from './orchestraNotes';
+import { changeMeter, newSong, parseSong, type Part } from './song';
 
 const grid = barGrid();
 const backing: Style[] = ['pad', 'strings', 'strum', 'arp'];
@@ -118,6 +118,32 @@ describe('추가 악기 편곡', () => {
     expect(CHORDS.G.notes.some((t) => t % 12 === n[0].midi % 12)).toBe(true);
   });
 
+  it('파생 응답을 같은 소리로 고정한 뒤 원본 선율과 별도로 바꾸거나 비워 둘 수 있다', () => {
+    const song = newSong(-1, 1);
+    const p = song.parts[0];
+    p.melody[0] = 60;
+    p.harmony.chords[0] = 'C';
+    const [v] = voices(p, ['answer']);
+    const original = render(p);
+    expect(original.length).toBeGreaterThan(0);
+    v.answers = [automaticAnswerNotes(p, 0, grid, song)];
+    expect(render(p)).toEqual(original);
+    p.melody[0] = null;
+    p.harmony.chords[0] = 'F';
+    expect(render(p)).toEqual(original);
+    v.answers[0]![0].midi = 72;
+    expect(render(p)[0].midi).toBe(72);
+    expect(render(parseSong(song).parts[0])).toEqual(render(p));
+    v.bars[0] = false;
+    expect(render(p)).toEqual([]);
+    v.bars[0] = true;
+    v.answers[0] = [];
+    p.melody[0] = 60;
+    expect(render(p)).toEqual([]);
+    v.answers[0] = null;
+    expect(render(p).length).toBeGreaterThan(0);
+  });
+
   it('서브는 기본·패턴·직접 입력한 베이스를 한 옥타브 아래서 따라간다', () => {
     const p = newSong(-1, 1).parts[0];
     p.harmony = { chords: ['C'], bass: true };
@@ -202,6 +228,11 @@ describe('추가 악기 편곡', () => {
             ended.set(key, n.step + n.duration);
           }
         }
+        const [fixed] = voices(p, ['answer']);
+        fixed.answers = [[], [{ at: 0, midi: 72, length: g.beats[0], strength: 59 }]];
+        expect(render(p, g).map((note) => [note.step, note.midi])).toEqual(
+          end > g.steps ? [[g.steps, 72]] : [],
+        );
       }
     }
   });

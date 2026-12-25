@@ -13,6 +13,8 @@ export type Finding = {
   detail: string;
   advice: string;
   target: 'structure' | 'notes' | 'texture' | 'transition' | 'orchestra' | 'mix';
+  repeat?: true;
+  drumRestBar?: number;
 };
 
 export type Hit = Sound & { at: number; carry: boolean };
@@ -42,6 +44,7 @@ export function scan(song: Song, levels: PlaybackLevels) {
           ...part,
           energy: 100,
           texture: undefined,
+          dynamics: undefined,
           dropout: false,
           volumes: { melody: 1, bass: 1, chords: 1, drums: 1 },
           orchestra: part.orchestra?.map((v) => ({
@@ -91,7 +94,7 @@ export function scan(song: Song, levels: PlaybackLevels) {
         for (let at = 0; at < grid.steps; at++) {
           const raw = sounds(dry, base + at, false, undefined, at === 0);
           if (!raw.length) continue;
-          bar.silence = 'gate';
+          bar.silence = part.dynamics?.[i] === 0 ? 'mix' : 'gate';
           if (
             raw.some((e) => {
               if (e.drum) return !levels[e.drum] || !part.volumes.drums;

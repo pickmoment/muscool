@@ -57,11 +57,13 @@ export function preview(song: Song, idx: number, scope: Scope, bar = 0) {
       energy: 100,
       dropout: false,
       volumes: { ...part.volumes, chords: 0.5, melody: 0.65 },
-      harmony: { chords: part.harmony.chords, bass: false },
+      harmony: { ...part.harmony, patterns: undefined, bass: false },
     };
     return {
       score: { ...song, parts },
-      audible: melody ? part.melody.some((n) => n !== null) : part.harmony.chords.some(Boolean),
+      audible: melody
+        ? part.melody.some((n) => n !== null)
+        : part.harmony.chords.some(Boolean) || !!part.harmony.secondChords?.some(Boolean),
       range: {
         start,
         end: start + part.melody.length,

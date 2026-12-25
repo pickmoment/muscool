@@ -86,6 +86,23 @@ describe('다중 악기 편곡과 편집기 연동', () => {
       expect(preview(draft, 0, scope).score.parts[0].orchestra).toBeUndefined();
     }
   });
+  it('고정한 응답은 선택 마디에서 들리고, 전체 편성 복사에서는 원본 구간에만 남는다', () => {
+    const song = newSong(-1, 2);
+    song.parts.push(newSong(-1, 1).parts[0]);
+    const voice = createVoice('answer', 2);
+    voice.answers = [null, [{ at: 3, midi: 72, length: 2, strength: 59 }]];
+    const { draft, count } = arrange(song, 0, [voice], true);
+    expect(count).toBe(2);
+    expect(draft.parts[0].orchestra![0].answers).toEqual(voice.answers);
+    expect(draft.parts[1].orchestra![0].answers).toBeUndefined();
+    const source = preview(song, 0, '선택 마디', 1);
+    const candidate = preview(draft, 0, '선택 마디', 1);
+    expect(source.range).toEqual(candidate.range);
+    expect(source.audible).toBe(false);
+    expect(candidate.audible).toBe(true);
+    expect(sounds(candidate.score, 19)).toMatchObject([{ channel: 3, midi: 72, duration: 2 }]);
+    expect(arrange(draft, 0, [voice], true).draft).toBe(draft);
+  });
   it('소재에 따라 악기를 제안하고 빈 구간에는 없는 음을 만들지 않는다', () => {
     const song = newSong(-1, 1);
     const p = song.parts[0];

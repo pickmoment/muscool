@@ -1,10 +1,108 @@
 import { barGrid, defaultMeter, type Meter } from './meter';
 import { NOTE_NAMES } from './model';
+import { isPitch } from './pitches';
 import { lastNote, partBars, resizePart, type Part } from './song';
 
 export type HummedNote = { step: number; midi: number; length: number };
 export type HummedTake = { bars: number; notes: HummedNote[] };
+/** Zero-based bar indices with an exclusive end. */
+export type HummedRange = { from: number; to: number };
+export type HummedEdit = 'up' | 'down' | 'merge' | 'split' | 'earlier' | 'later';
 export const hummingCountInBeats = 3;
+
+/** Place a free take's first note before the next downbeat without changing its rhythm. */
+export function alignHummedTake(take: HummedTake, size: number, firstStep: number): HummedTake {
+  const last = take.notes.at(-1);
+  if (!last || firstStep < 0 || firstStep >= size || !Number.isInteger(firstStep)) return take;
+  const shift = firstStep - take.notes[0].step;
+  return {
+    bars: Math.ceil((last.step + last.length + shift) / size),
+    notes: take.notes.map((note) => ({ ...note, step: note.step + shift })),
+  };
+}
+
+export function editHummedNote(
+  take: HummedTake,
+  index: number,
+  edit: HummedEdit,
+): HummedTake | null {
+  const note = take.notes[index];
+  if (!note) return null;
+  const notes = take.notes.slice();
+  const previous = notes[index - 1];
+  const next = notes[index + 1];
+  switch (edit) {
+    case 'up':
+    case 'down': {
+      const midi = note.midi + (edit === 'up' ? 1 : -1);
+      if (!isPitch(midi)) return null;
+      notes[index] = { ...note, midi };
+      break;
+    }
+    case 'merge':
+      if (!next) return null;
+      notes.splice(index, 2, { ...note, length: next.step + next.length - note.step });
+      break;
+    case 'split': {
+      if (note.length < 2) return null;
+      const length = Math.floor(note.length / 2);
+      notes.splice(
+        index,
+        1,
+        { ...note, length },
+        { ...note, step: note.step + length, length: note.length - length },
+      );
+      break;
+    }
+    case 'earlier':
+    case 'later': {
+      const delta = edit === 'later' ? 1 : -1;
+      if (note.length <= delta || note.step + delta < 0) return null;
+      if (previous && previous.step + previous.length > note.step + delta) {
+        if (previous.length === 1) return null;
+        notes[index - 1] = { ...previous, length: previous.length - 1 };
+      }
+      notes[index] = { ...note, step: note.step + delta, length: note.length - delta };
+    }
+  }
+  return { ...take, notes };
+}
+
+export function hummedPhrases(take: HummedTake, size: number): HummedRange[] {
+  if (take.bars < 8) return [];
+  // Prefer four-bar groups. A breath or a repeated opening figure can
+  // move a boundary by a bar in either direction.
+  const bars = Array.from({ length: take.bars }, () => [] as HummedNote[]);
+  for (const note of take.notes) bars[Math.floor(note.step / size)].push(note);
+  const phrases: HummedRange[] = [];
+  let from = 0;
+  while (take.bars - from > 5) {
+    let best = -Infinity;
+    let to = from + 4;
+    for (let i = from + 3; i <= Math.min(from + 5, take.bars - 2); i++) {
+      const before = bars[i - 1].at(-1);
+      const after = bars[i][0];
+      if (!after) continue;
+      const rest = before ? Math.min(size, i * size - before.step - before.length) : size;
+      const repeated =
+        bars[from].length >= 2 &&
+        bars[from]
+          .slice(0, 2)
+          .every(
+            (note, j) =>
+              note.midi === bars[i][j]?.midi && note.step % size === bars[i][j].step % size,
+          );
+      const score = rest / size + (repeated ? 0.5 : 0) - Math.abs(i - from - 4) * 0.2;
+      if (score > best) {
+        best = score;
+        to = i;
+      }
+    }
+    phrases.push({ from, to });
+    from = to;
+  }
+  return [...phrases, { from, to: take.bars }];
+}
 
 export function hummingCountIn(elapsedMs: number, beatMs: number) {
   return Math.max(0, Math.min(hummingCountInBeats, Math.ceil(-elapsedMs / beatMs)));
@@ -61,14 +159,19 @@ export function insertHummedBars(
   return next;
 }
 
-export function hummedBarNotes(take: HummedTake, size: number, bar: number) {
-  const start = bar * size;
-  const stop = start + size;
-  return take.notes.flatMap((note) => {
+export function sliceHummedTake(take: HummedTake, size: number, range: HummedRange): HummedTake {
+  const start = range.from * size;
+  const stop = range.to * size;
+  const notes = take.notes.flatMap((note) => {
     const from = Math.max(note.step, start);
     const to = Math.min(note.step + note.length, stop);
     return to > from ? [{ midi: note.midi, step: from - start, length: to - from }] : [];
   });
+  return { bars: range.to - range.from, notes };
+}
+
+export function hummedBarNotes(take: HummedTake, size: number, bar: number) {
+  return sliceHummedTake(take, size, { from: bar, to: bar + 1 }).notes;
 }
 
 export function describeHummedBar(notes: readonly HummedNote[], grid: ReturnType<typeof barGrid>) {

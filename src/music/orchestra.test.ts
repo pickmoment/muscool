@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { develop, rekey } from './development';
+import { copyMeasure } from './measure';
 import { enabled, maxVoices, type Voice } from './orchestra';
 import {
   changeMeter,
@@ -130,5 +131,54 @@ describe('구간별 추가 악기 편성', () => {
     expect(changed.parts[0].orchestra![0].bars[0]).toBeNull();
     expect(changed.themes![0].orchestra![0].bars[0]).toBeNull();
     expect(parseSong(changed)).toEqual(changed);
+  });
+
+  it('고정 응답을 저장하고 마디 복제·길이·박자·조성 변경에서 독립적으로 보존한다', () => {
+    const song = newSong(-1, 3);
+    const p = song.parts[0];
+    const first = { at: 4, midi: 69, length: 3, strength: 59 };
+    p.orchestra = [{ ...voice(), style: 'answer', answers: [[first], [], null] }];
+    const saved = parseSong(JSON.parse(JSON.stringify(song)));
+    expect(saved).toEqual(song);
+    const answer = (part: typeof p) => part.orchestra![0].answers!;
+    const copy = structuredClone(p);
+    copyMeasure(p, 0, copy, 2);
+    expect(answer(copy)).toEqual([[first], [], [first]]);
+    answer(copy)[2]![0].midi = 68;
+    expect(answer(p)[0]![0].midi).toBe(69);
+    expect(answer(resizePart(p, 2, 4))).toEqual([[first], []]);
+    expect(answer(emptyPart(p, 4, 4, true))).toEqual([[first], [], null, [first]]);
+    expect(answer(develop(p, 'reverse'))).toEqual([null, [], [first]]);
+    expect(answer(develop(p, 'expand'))).toEqual([[first], [first], [], [], null, null]);
+    const changed = changeMeter(rekey(saved, 2, false), { signature: '6/8', division: 2 })!;
+    expect(answer(changed.parts[0])).toEqual([
+      [{ ...first, at: 3, midi: 71, length: 2 }],
+      [],
+      null,
+    ]);
+    expect(parseSong(changed)).toEqual(changed);
+    const dense = structuredClone(song);
+    answer(dense.parts[0])[0] = Array.from({ length: 16 }, (_, at) => ({
+      ...first,
+      at,
+      length: 1,
+    }));
+    expect(changeMeter(dense, { signature: '2/4', division: 1 })).toBeNull();
+  });
+
+  it('끝 칸을 넘는 응답과 중복 칸을 거르고 응답 방식에만 고정음을 허용한다', () => {
+    const song = newSong(-1, 3);
+    const note = { at: 4, midi: 69, length: 3, strength: 59 };
+    const bad = [
+      { ...voice(), answers: [[note], [], null] },
+      { ...voice(), style: 'answer', answers: [[note], []] },
+      { ...voice(), style: 'answer', answers: [[note, note], [], null] },
+      { ...voice(), style: 'answer', answers: [[{ ...note, at: 15 }], [], null] },
+      { ...voice(), style: 'answer', answers: [[{ ...note, strength: 0 }], [], null] },
+    ];
+    for (const layer of bad)
+      expect(() =>
+        parseSong({ ...song, parts: [{ ...song.parts[0], orchestra: [layer] }] }),
+      ).toThrow(/편성/);
   });
 });

@@ -121,9 +121,21 @@ export function shiftChord(id: ChordId, delta: number): ChordId {
 }
 export type Harmony = {
   chords: (ChordId | null)[];
+  // An empty second slot keeps the first chord through the end of the bar.
+  secondChords?: (ChordId | null)[];
+  connected?: boolean;
   bass: boolean;
   patterns?: (BackingPattern | null)[];
 };
+export function chordAt(harmony: Harmony, bar: number, later: boolean) {
+  return (later && harmony.secondChords?.[bar]) || harmony.chords[bar];
+}
+export function setSecondChord(harmony: Harmony, bar: number, id: ChordId | null) {
+  if (id) harmony.secondChords ??= harmony.chords.map(() => null);
+  if (!harmony.secondChords) return;
+  harmony.secondChords[bar] = id;
+  if (!harmony.secondChords.some(Boolean)) delete harmony.secondChords;
+}
 export type ChordPreview = 'single' | 'chord' | 'with-bass';
 export function isChordId(value: unknown): value is ChordId {
   return typeof value === 'string' && Object.hasOwn(CHORDS, value);

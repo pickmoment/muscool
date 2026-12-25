@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, CircleCheck, Lightbulb, Play, Square } from 'lucide-react';
+import { ArrowRight, Check, CircleCheck, Lightbulb, Play, Square } from 'lucide-react';
 import { barGrid } from '../../music/meter';
 import {
   barPosition,
@@ -10,7 +10,7 @@ import {
   songDuration,
   type Song,
 } from '../../music/song';
-import { review, type Finding } from '../../music/songReview';
+import { review, reviewDraft, type Finding } from '../../music/songReview';
 import type { Editor } from '../compose/Composer';
 import { useLivePreview } from '../compose/useLivePreview';
 import './song-review.css';
@@ -29,6 +29,10 @@ function barsLabel(start: number, end: number) {
   return (start === end ? start + 1 : start + 1 + '–' + (end + 1)) + '마디';
 }
 
+function findingKey(item: Finding) {
+  return JSON.stringify([item.category, item.target, item.start, item.end, item.title]);
+}
+
 function location(song: Song, item: Finding) {
   const from = barPosition(song, item.start)!.idx;
   const to = barPosition(song, item.end)!.idx;
@@ -45,31 +49,36 @@ export default function SongReview({
   close: () => void;
   go: (item: Finding) => void;
 }) {
-  const { song, transport, playing } = editor;
+  const { song, transport, playing, change, notify } = editor;
   const { stop, levels } = transport;
   const findings = useMemo(() => review(song, levels), [song, levels]);
   const [filter, setFilter] = useState<(typeof filters)[number]>('전체');
-  const [index, setIndex] = useState(0);
-  const [around, setAround] = useState(false);
+  const [selectedKey, setSelectedKey] = useState('');
+  const [folded, setFolded] = useState<string[]>([]);
+  const [around, setAround] = useState<boolean | null>(null);
   const [loop, setLoop] = useState(false);
   const list = useRef<HTMLDivElement>(null);
-  const visible =
-    filter === '전체' ? findings : findings.filter((item) => item.category === filter);
-  const selected = visible[index];
+  const open = findings.filter((item) => !folded.includes(findingKey(item)));
+  const visible = filter === '전체' ? open : open.filter((item) => item.category === filter);
+  const selected = visible.find((item) => findingKey(item) === selectedKey) ?? visible[0];
+  const draft = useMemo(() => (selected ? reviewDraft(song, selected) : null), [song, selected]);
   const checks = findings.filter((item) => item.severity === '확인').length;
+  const foldedCount = findings.length - open.length;
   const bars = songBars(song);
   const { steps } = barGrid(song.meter);
-  const start = Math.max(0, (selected?.start ?? 0) - Number(around));
-  const end = Math.min(bars - 1, (selected?.end ?? bars - 1) + Number(around));
-  const listening = playing === 'review-range';
+  const context = around ?? !!draft;
+  const start = Math.max(0, (selected?.start ?? 0) - Number(context));
+  const end = Math.min(bars - 1, (selected?.end ?? bars - 1) + Number(context));
+  const original = playing === 'review-range';
+  const candidate = playing === 'review-candidate';
+  const listening = original || candidate;
   const current = listening && transport.step >= 0 ? Math.floor(transport.step / steps) : -1;
   useEffect(() => () => stop(), [stop]);
 
+  const range = { start: start * steps, end: (end + 1) * steps, loop, audition: true };
   const listen = useLivePreview(transport, {
-    'review-range': {
-      score: song,
-      range: { start: start * steps, end: (end + 1) * steps, loop, audition: true },
-    },
+    'review-range': { score: song, range },
+    'review-candidate': draft ? { score: draft, range } : null,
   });
 
   return (
@@ -84,21 +93,23 @@ export default function SongReview({
       <p className="sr-intro">
         곡을 바꾸기 전에 직접 들어 보세요. 의도한 반복이나 쉼은 그대로 두어도 좋아요.
       </p>
-      {findings.length > 0 && (
+      {(open.length > 0 || foldedCount > 0) && (
         <div className="sr-filters" role="group" aria-label="점검 분야">
           {filters.map((category) => {
             const count =
               category === '전체'
-                ? findings.length
-                : findings.filter((item) => item.category === category).length;
+                ? open.length
+                : open.filter((item) => item.category === category).length;
             return (
               <button
                 key={category}
                 aria-pressed={filter === category}
                 disabled={!count}
                 onClick={() => {
+                  if (listening) stop();
                   setFilter(category);
-                  setIndex(0);
+                  setSelectedKey('');
+                  setAround(null);
                   if (list.current) list.current.scrollTop = 0;
                 }}
               >
@@ -106,13 +117,24 @@ export default function SongReview({
               </button>
             );
           })}
+          {foldedCount > 0 && (
+            <button onClick={() => setFolded([])}>접은 제안 {foldedCount}개 펼치기</button>
+          )}
         </div>
       )}
       {selected ? (
         <div className="sr-results">
           <div className="sr-list" ref={list} role="group" aria-label="점검 목록">
-            {visible.map((item, i) => (
-              <button key={i} aria-pressed={i === index} onClick={() => setIndex(i)}>
+            {visible.map((item) => (
+              <button
+                key={findingKey(item)}
+                aria-pressed={item === selected}
+                onClick={() => {
+                  if (listening) stop();
+                  setSelectedKey(findingKey(item));
+                  setAround(null);
+                }}
+              >
                 <span>
                   <strong data-check={item.severity === '확인'}>{item.severity}</strong>
                   {item.category} · {barsLabel(item.start, item.end)}
@@ -133,21 +155,56 @@ export default function SongReview({
                 <p>{selected.advice}</p>
               </div>
             </div>
-            <button
-              className="secondary-button"
-              onClick={() => {
-                stop();
-                go(selected);
-              }}
-            >
-              {destinations[selected.target]} <ArrowRight size={15} />
-            </button>
+            <div className="sr-actions">
+              {draft && (
+                <button
+                  className="primary-button"
+                  onClick={() => {
+                    stop();
+                    const position = barPosition(song, selected.drumRestBar!)!;
+                    change(draft, position.idx, position.bar);
+                    notify(
+                      `${selected.drumRestBar! + 1}마디의 드럼만 쉬도록 적용했어요. 되돌리기로 원본을 다시 불러올 수 있어요.`,
+                    );
+                  }}
+                >
+                  <Check size={15} />
+                  {selected.drumRestBar! + 1}마디 드럼만 쉬기 적용
+                </button>
+              )}
+              <button
+                className="secondary-button"
+                onClick={() => {
+                  stop();
+                  go(selected);
+                }}
+              >
+                {destinations[selected.target]} <ArrowRight size={15} />
+              </button>
+              {selected.severity === '제안' && (
+                <button
+                  className="secondary-button"
+                  onClick={() => {
+                    if (listening) stop();
+                    setFolded([...folded, findingKey(selected)]);
+                    setSelectedKey('');
+                    setAround(null);
+                    if (visible.length === 1) setFilter('전체');
+                    if (selected.repeat) notify('이 반복을 유지했어요.');
+                  }}
+                >
+                  {selected.repeat ? '이 반복은 유지' : '제안 접기'}
+                </button>
+              )}
+            </div>
           </article>
         </div>
       ) : (
         <div className="sr-empty">
           <CircleCheck size={22} />
-          현재 점검 기준에서 따로 확인할 항목이 없어요.
+          {foldedCount
+            ? '남은 점검 항목이 없어요.'
+            : '현재 점검 기준에서 따로 확인할 항목이 없어요.'}
         </div>
       )}
       <div className="sr-player">
@@ -173,20 +230,34 @@ export default function SongReview({
           <button
             className="primary-button"
             onClick={() => listen('review-range')}
-            aria-pressed={listening}
+            aria-pressed={original}
           >
-            {listening ? <Square size={14} /> : <Play size={14} />}
-            {listening
-              ? current >= 0
-                ? current + 1 + '마디 · 정지'
-                : '정지'
-              : barsLabel(start, end) + ' 듣기'}
+            {original ? <Square size={14} /> : <Play size={14} />}
+            {draft
+              ? original
+                ? '원본 정지'
+                : '원본 듣기'
+              : original
+                ? current >= 0
+                  ? current + 1 + '마디 · 정지'
+                  : '정지'
+                : barsLabel(start, end) + ' 듣기'}
           </button>
+          {draft && (
+            <button
+              className="secondary-button sr-candidate"
+              onClick={() => listen('review-candidate')}
+              aria-pressed={candidate}
+            >
+              {candidate ? <Square size={14} /> : <Play size={14} />}
+              {candidate ? '수정안 정지' : '수정안 듣기'}
+            </button>
+          )}
           {selected && (selected.start > 0 || selected.end < bars - 1) && (
             <label>
               <input
                 type="checkbox"
-                checked={around}
+                checked={context}
                 onChange={(e) => setAround(e.target.checked)}
               />
               앞뒤 한 마디 포함
@@ -196,7 +267,7 @@ export default function SongReview({
             <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
             반복 듣기
           </label>
-          <button className="secondary-button" onClick={close}>
+          <button className="secondary-button sr-close" onClick={close}>
             점검 마치기
           </button>
         </div>

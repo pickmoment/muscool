@@ -150,8 +150,14 @@
   margin-top: 3px;
   color: #638044;
 }
-.sr-detail button {
+.sr-detail .secondary-button {
   color: #224936;
+}
+.sr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   margin-top: auto;
 }
 .sr-empty {
@@ -198,8 +204,12 @@
 .sr-controls .primary-button {
   min-width: 134px;
 }
-.sr-controls .secondary-button {
+.sr-controls .sr-close {
   margin-left: auto;
+}
+.sr-candidate[aria-pressed='true'] {
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
 }
 .sr-controls label {
   gap: 6px;
@@ -255,8 +265,8 @@
   .sr-controls .primary-button {
     min-width: 0;
   }
-  .sr-controls .secondary-button {
-    grid-area: 1 / 2;
+  .sr-controls .sr-close {
+    grid-column: 2;
     width: 100%;
   }
 }

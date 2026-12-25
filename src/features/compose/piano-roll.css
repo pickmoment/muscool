@@ -64,16 +64,16 @@
   background: #f9d995;
   color: #573b11;
 }
-.mc-grid.fine.roll-free [data-tone='outside'] .mc-cell:not(.filled) {
+.mc-grid.fine.roll-free .mc-cell[data-tone='outside']:not(.filled) {
   background: #ececea;
 }
-.mc-grid.fine.roll-free [data-tone='outside'] .mc-cell::after {
+.mc-grid.fine.roll-free .mc-cell[data-tone='outside']::after {
   content: none;
 }
-.mc-grid.fine.roll-free [data-tone='chord'] .mc-cell:not(.filled) {
+.mc-grid.fine.roll-free .mc-cell[data-tone='chord']:not(.filled) {
   background: #fbf3df;
 }
-.mc-grid.fine.roll-free [data-tone='chord'] .mc-cell::after {
+.mc-grid.fine.roll-free .mc-cell[data-tone='chord']::after {
   background: #daba77;
 }
 @media (max-width: 640px) {

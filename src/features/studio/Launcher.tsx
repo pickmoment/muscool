@@ -3,6 +3,7 @@ import {
   ArrowRight,
   AudioLines,
   ChartSpline,
+  ChevronDown,
   Dices,
   Drum,
   FileMusic,
@@ -45,10 +46,12 @@ const methods = {
   template: ['템플릿', Shapes, '예시 주제에 장르와 형식을 조합해 보세요.'],
 } as const;
 type Method = keyof typeof methods;
+const quick: Method[] = ['melody', 'hum', 'rhythm', 'template'];
 const groups: { title: string; ids: Method[] }[] = [
-  { title: '음과 리듬', ids: ['melody', 'hum', 'motif', 'chords', 'rhythm', 'bass'] },
+  { title: '어떤 아이디어가 있나요?', ids: quick },
+  { title: '음과 리듬', ids: ['motif', 'chords', 'bass'] },
   { title: '구성과 소리', ids: ['form', 'energy', 'ensemble'] },
-  { title: '다른 시작', ids: ['free', 'random', 'template'] },
+  { title: '다른 시작', ids: ['free', 'random'] },
 ];
 const Panel = memo(
   function Panel({ id, transport, start }: StartProps & { id: Method; active: boolean }) {
@@ -84,10 +87,12 @@ type Props = {
 };
 export default function Launcher({ transport, create, active }: Props) {
   const [method, setMethod] = useState<Method>('melody');
+  const [expanded, setExpanded] = useState(false);
+  const [help, setHelp] = useState(true);
   const [visited, setVisited] = useState<Method[]>(['melody']);
   const [title, , hint] = methods[method];
   const start: StartProps['start'] = (song, tab) =>
-    create({ ...song, updatedAt: Date.now() }, true, tab);
+    create({ ...song, updatedAt: Date.now() }, !help || !quick.includes(method), tab);
   return (
     <div className="sk-home">
       <div className="sk-title">
@@ -101,7 +106,7 @@ export default function Launcher({ transport, create, active }: Props) {
       </div>
       <div className="seed-layout">
         <div className="seed-menu" role="group" aria-label="곡의 출발점">
-          {groups.map((group) => (
+          {groups.slice(0, expanded ? groups.length : 1).map((group) => (
             <section key={group.title}>
               <h2>{group.title}</h2>
               <div>
@@ -126,6 +131,20 @@ export default function Launcher({ transport, create, active }: Props) {
               </div>
             </section>
           ))}
+          <button
+            className="seed-more"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? '간단히 보기' : '다른 시작 방법 8가지'}
+            <ChevronDown size={16} />
+          </button>
+          {quick.includes(method) && (
+            <label className="seed-guide">
+              <input type="checkbox" checked={help} onChange={(e) => setHelp(e.target.checked)} />
+              다음 마디를 만드는 방법 안내
+            </label>
+          )}
         </div>
         <section className="seed-board" aria-label={title + ' 시작'}>
           <header>

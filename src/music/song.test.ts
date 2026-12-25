@@ -7,6 +7,8 @@ import {
   barNotes,
   changeMeter,
   changePitch,
+  coachChoice,
+  coachProfile,
   coachTips,
   endingPitch,
   fromLesson,
@@ -43,6 +45,7 @@ import { hasAudibleMaterial } from './arrangement';
 import { lessons } from '../content/lessons';
 import { lessonExample } from '../content/examples';
 import { sounds } from '../audio/score';
+import { barGrid } from './meter';
 
 describe('한 곡 만들기', () => {
   it('곡 구성 사본을 바꾸거나 전부 빼도 원본 주제로 다시 배치할 수 있다', () => {
@@ -438,6 +441,56 @@ describe('한 곡 만들기', () => {
       expect(parseSong(next)).toEqual(next);
     },
   );
+  it.each(['4/4', '7/8 (2+2+3)'] as const)(
+    '%s의 같은 가락은 복제 길이와 밀도를 분리해요',
+    (signature) => {
+      for (const dense of [false, true]) {
+        const profiles = [2, 4, 8, 16].map((bars) => {
+          const song = changeMeter(newSong(-1, bars), { signature, division: 4 })!;
+          const part = song.parts[0];
+          const grid = barGrid(song.meter);
+          part.harmony.chords.fill('C');
+          for (let bar = 0; bar < bars; bar++) {
+            for (const [i, beat] of grid.starts.entries()) {
+              const start = bar * grid.steps + beat;
+              part.melody[start] = 64;
+              if (dense) {
+                const half = grid.beats[i] / 2;
+                part.melody[start + half] = 65;
+                part.lengths[start] = part.lengths[start + half] = half;
+              }
+            }
+          }
+          return [coachChoice(part, song), coachProfile(part, song).perBeat];
+        });
+        expect(profiles).toEqual(Array(4).fill(dense ? [1, 2] : [0, 1]));
+      }
+    },
+  );
+  it('선택 마디의 호흡과 강약, 화음을 각각 바꾸며 조성과 가락을 살려요', () => {
+    const song = changeMeter(newSong(-1, 2), { signature: '6/8', division: 3 })!;
+    song.tonic = 2;
+    song.minor = true;
+    const part = song.parts[0];
+    const { steps } = barGrid(song.meter);
+    part.melody[0] = 69;
+    part.melody[steps + 3] = 65;
+    part.lengths[3 + steps] = 9;
+    const accent = suggestion(song, 0, 4, 1).parts[0];
+    expect(accent.melody).toEqual(part.melody);
+    expect(accent.strengths[steps + 3]).toBeGreaterThan(part.strengths[steps + 3]);
+    expect(accent.strengths[0]).toBe(part.strengths[0]);
+    const breath = suggestion(song, 0, 1, 1).parts[0];
+    expect(breath.melody).toEqual(part.melody);
+    expect(breath.lengths[steps + 3]).toBeLessThan(part.lengths[steps + 3]);
+    const chord = suggestion(song, 0, 2, 1).parts[0];
+    expect(chord.melody).toEqual(part.melody);
+    expect(chord.harmony.chords).toEqual([null, 'Dm']);
+    const finish = suggestion(song, 0, 3, 0);
+    expect(finish.parts[0].melody[steps + 3]! % 12).toBe(2);
+    expect(finish.parts[0].harmony.chords).toEqual([null, 'Dm']);
+    expect(parseSong(finish)).toEqual(finish);
+  });
   it('응답으로 최대 마디 한도를 넘지 않는다', () => {
     const s = newSong(2);
     s.parts = Array(maxSongBars / 4).fill(s.parts[0]);

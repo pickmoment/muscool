@@ -1,0 +1,93 @@
+.modal.hum-dialog {
+  --paper: #fffefa;
+  --sage: #e6efdb;
+  --ink: #203f33;
+  --soft: #617064;
+  --accent: #24543f;
+  max-width: 590px;
+  color: var(--ink);
+  word-break: keep-all;
+}
+.hum-review,
+.hum-range {
+  display: grid;
+  gap: 10px;
+  margin-block: 12px;
+}
+.hum-range {
+  padding: 12px;
+  margin: 0;
+  background: #eef3e8;
+  border-radius: 10px;
+}
+.hum-actions,
+.hum-actions label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.hum-actions label,
+.hum-dialog small {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #47604f;
+}
+.hum-actions select {
+  min-height: 40px;
+  padding: 6px;
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #bdceb2;
+  border-radius: 8px;
+}
+.hum-dialog .mc-chips {
+  margin: 0;
+  gap: 6px;
+}
+.hum-dialog .mc-chips > button {
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.hum-dialog .hum-bars {
+  margin-block: 12px;
+  max-height: min(46dvh, 400px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.hum-dialog .hum-notes {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+}
+.hum-dialog .hum-notes button {
+  gap: 4px;
+}
+.hum-dialog .hum-notes small {
+  font-size: 11px;
+}
+.hum-dialog .modal-actions {
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+@media (max-width: 520px) {
+  .modal.hum-dialog {
+    padding: 16px;
+  }
+  .hum-dialog .hum-length button,
+  .hum-dialog .secondary-button,
+  .hum-dialog .primary-button {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .hum-dialog .hum-bar > small {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .hum-dialog .hum-bar > button {
+    grid-row: 1;
+  }
+  .hum-dialog .hum-actions {
+    gap: 6px;
+  }
+}

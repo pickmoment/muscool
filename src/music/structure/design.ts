@@ -101,9 +101,14 @@ function repeatTo(part: Part, bars: number, division: number) {
   if (part.bassline) part.bassline = cycle(part.bassline, steps);
   for (const id of drumOrder) part.drums[id] = cycle(part.drums[id], steps);
   part.harmony.chords = cycle(part.harmony.chords, bars);
+  if (part.harmony.secondChords) part.harmony.secondChords = cycle(part.harmony.secondChords, bars);
+  if (part.dynamics) part.dynamics = cycle(part.dynamics, bars);
   if (part.harmony.patterns) part.harmony.patterns = cycle(part.harmony.patterns, bars);
   if (part.texture) part.texture = cycle(part.texture, bars);
-  for (const voice of part.orchestra ?? []) voice.bars = cycle(voice.bars, bars);
+  for (const voice of part.orchestra ?? []) {
+    voice.bars = cycle(voice.bars, bars);
+    if (voice.answers) voice.answers = cycle(voice.answers, bars);
+  }
   return part;
 }
 export function assemble(song: Song, rows: Placement[]): Song | null {

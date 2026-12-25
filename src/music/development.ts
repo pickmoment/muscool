@@ -58,9 +58,14 @@ export function develop(part: Part, kind: Transformation, tonic = 0) {
   }
   if (kind === 'reverse') {
     p.harmony.chords.reverse();
+    p.harmony.secondChords?.reverse();
+    p.dynamics?.reverse();
     p.harmony.patterns?.reverse();
     p.texture?.reverse();
-    for (const voice of p.orchestra ?? []) voice.bars.reverse();
+    for (const voice of p.orchestra ?? []) {
+      voice.bars.reverse();
+      voice.answers?.reverse();
+    }
     // Keep the pulse within each backing bar aligned with its chord.
     if (part.bassline)
       p.bassline = part.bassline.map(
@@ -79,6 +84,9 @@ export function develop(part: Part, kind: Transformation, tonic = 0) {
       const delta = 2 * (1 + (bar % 4));
       const chord = part.harmony.chords[chordBar];
       p.harmony.chords[bar] = chord ? shiftChord(chord, delta) : null;
+      const second = part.harmony.secondChords?.[chordBar];
+      if (p.harmony.secondChords)
+        p.harmony.secondChords[bar] = second ? shiftChord(second, delta) : null;
       for (let step = 0; step < size; step++) {
         const i = start + step,
           target = bar * size + step,
@@ -96,6 +104,10 @@ export function develop(part: Part, kind: Transformation, tonic = 0) {
   }
   if (kind === 'minor') {
     p.harmony.chords = p.harmony.chords.map((c) => (c ? parallelChord(c, tonic, true) : null));
+    if (p.harmony.secondChords)
+      p.harmony.secondChords = p.harmony.secondChords.map((c) =>
+        c ? parallelChord(c, tonic, true) : null,
+      );
     if (p.bassline)
       p.bassline = p.bassline.map((n) =>
         n !== null && [4, 9, 11].includes((n - tonic) % 12) ? shiftBass(n, -1) : n,
@@ -119,13 +131,21 @@ function expand(part: Part) {
       p.strengths[i * 2 + j] = part.strengths[i];
     }
   });
-  p.harmony.chords = part.harmony.chords.flatMap((c) => [c, c]);
+  p.harmony.chords = part.harmony.chords.flatMap((c, i) => [
+    c,
+    part.harmony.secondChords?.[i] ?? c,
+  ]);
+  delete p.harmony.secondChords;
+  if (part.dynamics) p.dynamics = part.dynamics.flatMap((d) => [d, d]);
   if (part.texture)
     p.texture = part.texture.flatMap((entry) => [structuredClone(entry), structuredClone(entry)]);
   if (part.orchestra)
     p.orchestra = part.orchestra.map((voice) => ({
       ...voice,
       bars: voice.bars.flatMap((state) => [state, state]),
+      ...(voice.answers && {
+        answers: voice.answers.flatMap((notes) => [structuredClone(notes), structuredClone(notes)]),
+      }),
     }));
   if (part.bassline) p.bassline = part.bassline.flatMap((n) => [n, null]);
   if (part.harmony.patterns)
@@ -187,10 +207,16 @@ export function rekey(song: Song, tonic: number, minor: boolean): Song {
       return shift(n, delta + adjust);
     };
     p.melody = p.melody.map((n) => move(n, shiftPitch));
+    for (const voice of p.orchestra ?? []) {
+      for (const notes of voice.answers ?? []) {
+        for (const note of notes ?? []) note.midi = move(note.midi, shiftPitch)!;
+      }
+    }
     if (p.bassline) p.bassline = p.bassline.map((n) => move(n, shiftBass));
-    p.harmony.chords = p.harmony.chords.map((c) =>
-      c ? shiftChord(modeChange ? parallelChord(c, old, minor) : c, delta) : null,
-    );
+    const transpose = (c: ChordId | null) =>
+      c ? shiftChord(modeChange ? parallelChord(c, old, minor) : c, delta) : null;
+    p.harmony.chords = p.harmony.chords.map(transpose);
+    if (p.harmony.secondChords) p.harmony.secondChords = p.harmony.secondChords.map(transpose);
   }
   return { ...next, tonic, minor };
 }

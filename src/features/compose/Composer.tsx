@@ -64,6 +64,7 @@ import Cover from './Cover';
 import EnsemblePicker from '../studio/EnsemblePicker';
 import MeasureEditor from './MeasureEditor';
 import Coach from './Coach';
+import Dynamics from './Dynamics';
 import { RecentComparison, SongTimeline } from './CompositionListening';
 import ThemeActions from './ThemeActions';
 import SectionTransition from './SectionTransition';
@@ -140,12 +141,16 @@ export default function Composer({
   );
   const totalBars = songBars(song);
   const study = studying ? work.study : undefined;
+  const advanced = study?.course === 'solo' || study?.course === 'window';
+  const lead = study?.intention?.lead;
+  const firstTab =
+    lead === '드럼' ? '리듬' : lead === '베이스' || lead === '화음' ? lead : '멜로디';
   const initialPart = Math.min(work.part, song.parts.length - 1);
   const [past, setPast] = useState(emptyHistory),
     [future, setFuture] = useState(emptyHistory);
   const [selectedBar, setSelectedBar] = useState(
       partStartBar(song, initialPart) +
-        Math.min(study?.bar ?? 0, partBars(song.parts[initialPart]) - 1),
+        Math.min(study?.bar ?? work.editorBar ?? 0, partBars(song.parts[initialPart]) - 1),
     ),
     [loop, setLoop] = useState(false);
   const [dialog, show] = useState<'name' | 'finish' | 'history' | null>(null),
@@ -254,6 +259,7 @@ export default function Composer({
       ...work,
       ...patch,
       part: nextPart,
+      editorBar: barInPart,
       study: study && nextStudy ? { ...nextStudy, bar: barInPart } : nextStudy,
       song: nextSong,
     });
@@ -347,6 +353,7 @@ export default function Composer({
     else {
       setPinned(true);
       setSelectedBar(absoluteBar);
+      save({ ...work, part: idx, editorBar: position.bar });
     }
   };
   const selectBar = (n: number) => selectMeasure(sectionStart + n);
@@ -497,9 +504,32 @@ export default function Composer({
       }}
     />
   );
+  const themePicker = themesOnly && (
+    <div className="mc-theme-picker">
+      <div className="mc-chips" role="group" aria-label="편집할 주제">
+        {visibleParts.map(({ part: item, i }) => (
+          <button key={i} aria-pressed={idx === i} onClick={() => update({ part: i }, 0)}>
+            {partLabel(item)} · {partRange(song, i)}
+          </button>
+        ))}
+      </div>
+      <ThemeActions {...editor} />
+    </div>
+  );
+  const compact = !study && !free && (themesOnly || sectionEditor);
   const tools = (
     <>
-      {meterSettings}
+      {compact ? (
+        <details className="mc-fold">
+          <summary>
+            {themesOnly ? partLabel(namedParts[idx]) + ' · 주제 관리와 박자' : '박자 설정'}
+          </summary>
+          {meterSettings}
+          {themePicker}
+        </details>
+      ) : (
+        meterSettings
+      )}
       {!study && song.parts.length > 1 && stage === 3 && (
         <div className="mc-chips part-switch" aria-label="편집 구간">
           {namedParts.map((p, i) => (
@@ -511,34 +541,33 @@ export default function Composer({
       )}
       {themesOnly ? (
         <>
-          <div className="mc-theme-picker">
-            <div className="mc-chips" role="group" aria-label="편집할 주제">
-              {visibleParts.map(({ part: item, i }) => (
-                <button key={i} aria-pressed={idx === i} onClick={() => update({ part: i }, 0)}>
-                  {partLabel(item)} · {partRange(song, i)}
-                </button>
-              ))}
-            </div>
-            <ThemeActions {...editor} />
-          </div>
+          {!compact && themePicker}
+          {storedSong.themes && !study && (
+            <small>원본 주제만 편집해요. 곡에 배치한 사본은 곡 구성에서 따로 바꿀 수 있어요.</small>
+          )}
           {themeIndexes.length > 0 ? (
             <MeasureEditor
               key={topic ?? 'free'}
               pinMeasure={pinMeasure}
               editor={editor}
               initial={
-                !study
-                  ? (work.editorTab ?? '멜로디')
+                !study || advanced
+                  ? (work.editorTab ?? firstTab)
                   : stage === 0
                     ? '멜로디'
                     : topic === 'chord' || topic === 'bass'
                       ? '화음'
                       : '리듬'
               }
-              onTab={study ? undefined : (editorTab) => save({ ...work, part: idx, editorTab })}
+              onTab={
+                study && !advanced
+                  ? undefined
+                  : (editorTab) => save({ ...work, part: idx, editorBar: bar, editorTab })
+              }
               selectMeasure={selectMeasure}
-              guided={!!study}
-              genre={!study}
+              guided={!!study && !advanced}
+              genre={!study || advanced}
+              independent={advanced}
             />
           ) : (
             <p>‘새 주제’로 가락을 시작할 자리를 만드세요.</p>
@@ -558,11 +587,22 @@ export default function Composer({
             crossSections
             pinMeasure={pinMeasure}
             editor={editor}
-            initial={study ? (topic === 'space' ? '리듬' : '멜로디') : (work.editorTab ?? '멜로디')}
-            onTab={study ? undefined : (editorTab) => save({ ...work, part: idx, editorTab })}
+            initial={
+              study && !advanced
+                ? topic === 'space'
+                  ? '리듬'
+                  : '멜로디'
+                : (work.editorTab ?? firstTab)
+            }
+            onTab={
+              study && !advanced
+                ? undefined
+                : (editorTab) => save({ ...work, part: idx, editorBar: bar, editorTab })
+            }
             selectMeasure={selectMeasure}
-            guided={!!study}
-            genre={!study}
+            guided={!!study && !advanced}
+            genre={!study || advanced}
+            independent={advanced}
           />
         </>
       ) : stage === 2 ? (
@@ -639,7 +679,7 @@ export default function Composer({
             <a className="mc-mode" href={'#edit/' + song.id}>
               자유 편집
             </a>
-          ) : stage === 2 ? null : (
+          ) : stage === 2 && !sectionEditor ? null : (
             <button className="mc-mode" onClick={() => update({ free: !free })}>
               {free ? '가이드 켜기' : '자유 편집'}
             </button>
@@ -1093,6 +1133,7 @@ function Finish(
       <h3>
         {idx + 1} · {part.role} 소리 다듬기
       </h3>
+      <Dynamics editor={editor} />
       <EnsemblePicker
         song={song}
         bar={editor.bar}

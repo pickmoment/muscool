@@ -6,7 +6,7 @@ import {
 import { voices } from '../instruments';
 import { enabled } from '../orchestra';
 import { pitchName } from '../pitches';
-import type { Song } from '../song';
+import { barPosition, drumOrder, partBars, type Song } from '../song';
 import { material } from './material';
 import { range, runs, scan, span, type Bar, type Finding, type Review } from './scan';
 export type { Finding } from './scan';
@@ -57,7 +57,7 @@ function silence({ bars }: Review, findings: Finding[]) {
           ? '음표 하나나 드럼 한 박으로 시작해 보세요.'
           : '의도한 쉼인지 앞뒤와 함께 들어 보세요. 빈 마디를 채우려면 주제의 일부를 옮겨 보세요.'
         : muted
-          ? '소리 설정과 구간 음량, 추가 악기의 음소거를 확인하세요.'
+          ? '소리 설정과 구간 음량, 강약 곡선, 추가 악기의 음소거를 확인하세요.'
           : '마디별 합류와 쉼, 에너지, 마지막 한 박 쉼을 확인하세요.',
     });
   }
@@ -75,7 +75,9 @@ function orchestra({ sections, song }: Review, findings: Finding[]) {
         v.style === 'sub'
           ? '베이스'
           : v.style === 'answer'
-            ? '선율 뒤 여백'
+            ? v.answers?.some((notes) => notes !== null)
+              ? '응답 선율의 음'
+              : '선율 뒤 여백'
             : v.style === 'octave' || v.style === 'third'
               ? '멜로디'
               : '코드';
@@ -120,6 +122,7 @@ function form({ sections, bars, grid, song }: Review, findings: Finding[]) {
       severity: '제안',
       target: 'structure',
       title: '같은 구간이 연속으로 들려요',
+      repeat: true,
       detail:
         range(a, b) +
         '에서 ' +
@@ -186,12 +189,14 @@ function form({ sections, bars, grid, song }: Review, findings: Finding[]) {
       leap <= 12
     ) {
       contrast = true;
+      const drums = a.hits.some((hit) => hit.drum);
       findings.push({
         ...span(a, b),
         category: '구조',
         severity: '제안',
         target: 'texture',
         title: '후렴도 같은 편성으로 시작해요',
+        ...(drums && { drumRestBar: a.index }),
         detail:
           range(a, b) +
           '에서 에너지 ' +
@@ -199,8 +204,9 @@ function form({ sections, bars, grid, song }: Review, findings: Finding[]) {
           '%와 연주 파트 ' +
           b.parts.size +
           '개가 그대로 이어져요.',
-        advice:
-          '후렴 시작을 강조하려면 앞 구간 마지막 한 박을 쉬거나 한 파트를 잠시 빼고 비교해 보세요.',
+        advice: drums
+          ? `${a.index + 1}마디의 드럼을 쉬면 후렴 첫 박이 더 또렷하게 들리는지 비교해 보세요.`
+          : '후렴 시작을 강조하려면 앞 구간에서 연주하는 악기 하나를 잠시 쉬게 해 보세요.',
       });
     }
   }
@@ -234,6 +240,24 @@ function form({ sections, bars, grid, song }: Review, findings: Finding[]) {
   }
 }
 
+export function reviewDraft(song: Song, item: Finding): Song | null {
+  if (item.drumRestBar === undefined) return null;
+  const position = barPosition(song, item.drumRestBar);
+  if (!position) return null;
+  const { idx, bar } = position;
+  const part = song.parts[idx];
+  const texture = part.texture ? [...part.texture] : Array<null>(partBars(part)).fill(null);
+  const previous = texture[bar];
+  if (drumOrder.every((drum) => previous?.layers?.[drum] === false)) return null;
+  texture[bar] = {
+    ...previous,
+    layers: { ...previous?.layers, kick: false, snare: false, hat: false },
+  };
+  const parts = [...song.parts];
+  parts[idx] = { ...part, texture };
+  return { ...song, parts };
+}
+
 export function review(song: Song, levels: PlaybackLevels = defaultPlaybackLevels): Finding[] {
   const data = scan(song, levels);
   const findings: Finding[] = [];
@@ -242,6 +266,9 @@ export function review(song: Song, levels: PlaybackLevels = defaultPlaybackLevel
   form(data, findings);
   material(data, findings);
   return findings.sort(
-    (a, b) => Number(b.severity === '확인') - Number(a.severity === '확인') || a.start - b.start,
+    (a, b) =>
+      Number(b.severity === '확인') - Number(a.severity === '확인') ||
+      Number(b.drumRestBar !== undefined) - Number(a.drumRestBar !== undefined) ||
+      a.start - b.start,
   );
 }

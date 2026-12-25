@@ -6,13 +6,15 @@
 
 수업의 두 예시는 `src/content/examples.ts`, 심화 설명과 도구 안내는 `src/content/insights.ts`, 실험실의 변수와 악보 생성은 `src/music/soundLab.ts`에 있습니다. 미션은 `src/content/missions.ts`에 정의합니다. `src/music/missionFeedback.ts`가 연습곡의 수정 전후를 비교해 피드백을 만들고 `src/music/course.ts`가 실습과 청취 여부를 확인합니다. `src/music/remix.ts`는 예시의 여덟 마디에서 파트별 소리를 마디 단위로 켜고 끕니다. 4/4박자 16칸의 네 마디 구간 한두 개로 구성된 연습곡은 내 음악에서 열어도 실습으로 돌아갑니다. 다른 형식으로 편집된 이전 곡은 일반 편집기에서 엽니다. 일반 편집기로 옮길 때는 `studioCopy`로 새 ID를 발급하고 `#edit/<사본 ID>/<수업 ID>`에서 해당 도구 안내를 표시합니다.
 
-세 작품의 단계와 이론은 `src/content/journeys.ts`, 비교 음원에 쓸 악보와 복습 과제는 `src/music/journey.ts`에서 만듭니다. 예시 악보 두 개는 `docs/examples`의 JSON을 빌드할 때 불러옵니다. 예시 실습은 임시 사본에서 수행하며 내 곡에 자동으로 반영하지 않습니다. 수정 전후 비교의 기준은 현재 단계를 열었을 때의 악보입니다. 다시 열어도 비교할 버전은 버전 보관함에 저장합니다.
+네 작품과 독립 작곡의 단계는 `src/content/journeys.ts`, 예시와 복습 과제는 `src/music/journey.ts`에 있습니다. 예시 악보는 `docs/examples`의 JSON을 빌드할 때 불러옵니다. 실습은 임시 사본에서 수행합니다. 독립 작곡의 초안과 청취 기록은 `Work.study`에 보관하며 일반 작업 파일에는 포함하지 않습니다.
 
 편집기와 저장소는 `src/music/song.ts`의 Song을 사용합니다. 각 Part는 가변 길이의 구간으로 마디별 코드, 음표의 위치·길이·세기, 드럼, 반주 패턴, 음색, 선택적인 에너지와 마지막 박 쉼, 변주 이력을 보관합니다. 원본은 Song.themes, 배치된 독립 사본은 Song.parts에 있습니다. 외부 파일은 parseSong이 검증하며 이전 작품을 가져오는 경로는 없습니다.
 
 - `Part.texture`는 마디별 에너지와 기본 파트의 수동 설정을 저장합니다. `Part.orchestra`에는 최대 네 개의 추가 악기를 저장합니다. 악기마다 연주 방식, 음색, 음량, 음소거, 합류 기준과 마디별 자동·합류·쉼 설정이 있습니다. 추가 악기의 음표는 `orchestraNotes.ts`에서 현재 멜로디와 코드, 베이스에 맞춰 계산합니다.
 - `Part.bassline`이 없으면 코드와 반주 패턴으로 베이스를 연주합니다. 직접 편집하면 `src/music/bassline.ts`의 `autoBassline`으로 구간 전체를 복사한 뒤 수정합니다. 각 칸에는 MIDI 24~60 또는 쉼을 뜻하는 `null`이 들어갑니다. 모든 칸이 쉼이어도 자동 베이스는 꺼져 있습니다.
 - `Part.instrument`, `Part.chordInstrument`, `Part.bassInstrument`는 각각 멜로디·화음·베이스의 악기입니다. 화음이나 베이스의 악기가 생략된 작품은 기존 합성음으로 재생합니다.
+- `Part.harmony.secondChords`의 null은 첫 화음 유지입니다. 변경 시점은 박자별 `secondBackingStep`으로 정합니다. `connected`를 켜면 기본 화음 파트는 `voiceLeading.ts`에서 앞 화음에 가까운 자리로 배치됩니다.
+- `Part.dynamics`는 마디별 0~100%의 음량입니다. 생략하거나 null이면 100%이며 재생 이벤트가 시작될 때 모든 파트에 적용합니다. 추가 악기의 `answers`에는 마디별로 자동 응답(null), 고정한 쉼(빈 배열), 직접 편집한 음 목록을 저장합니다.
 
 ## 화면과 저장
 

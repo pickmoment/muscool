@@ -1,6 +1,6 @@
 import type { HummedTake } from '../music/humming';
 import type { HummingFrame } from './hummingAnalysis';
-import { quantize } from './pitch';
+import { quantize, type PitchCorrection } from './pitch';
 
 type Voice = { from: number; last: number; center: number; pitches: number[] };
 
@@ -10,6 +10,7 @@ export function detectHummedTake(
   stepsPerBar: number,
   bars?: number,
   simple = false,
+  correction: PitchCorrection = 'preserve',
 ): HummedTake {
   const voices: Voice[] = [];
   const intervals = frames
@@ -26,7 +27,8 @@ export function detectHummedTake(
   for (const [index, frame] of frames.entries()) {
     const { at, midi } = frame;
     if (midi === null) continue;
-    if (current && at - current.last < restGap && Math.abs(midi - current.center) < 1) {
+    // Sub-semitone drift between frames must not hide a sustained half-step.
+    if (current && at - current.last < restGap && Math.abs(midi - current.center) < 0.7) {
       current.last = at;
       current.center += (midi - current.center) * 0.15;
       current.pitches.push(midi);
@@ -37,7 +39,8 @@ export function detectHummedTake(
         !next ||
         next.midi === null ||
         next.at - at > interval * 2 ||
-        Math.abs(next.midi - midi) > 0.8
+        Math.abs(next.midi - midi) > 0.8 ||
+        (current && at - current.last < restGap && Math.abs(next.midi - current.center) < 0.5)
       ) {
         continue;
       }
@@ -49,6 +52,7 @@ export function detectHummedTake(
   const pitches = quantize(
     voices.map((voice) => voice.pitches),
     simple,
+    correction,
   );
   const notes: HummedTake['notes'] = [];
   if (!pitches) return { bars: bars ?? 1, notes };
@@ -56,12 +60,17 @@ export function detectHummedTake(
   const start =
     bars === undefined ? voices[pitches.findIndex((midi) => midi !== null)].from - halfFrame : 0;
   const totalSteps = bars === undefined ? Infinity : stepsPerBar * bars;
+  // The simple editor exposes only four beat onsets in a default 4/4 bar.
+  const stride = simple && stepsPerBar === 16 ? 4 : 1;
   for (const [i, voice] of voices.entries()) {
     const midi = pitches[i];
     if (midi === null) continue;
     const step = Math.max(
       0,
-      Math.min(totalSteps - 1, Math.round((voice.from - halfFrame - start) / millisecondsPerStep)),
+      Math.min(
+        totalSteps - stride,
+        Math.round((voice.from - halfFrame - start) / millisecondsPerStep / stride) * stride,
+      ),
     );
     const stop = Math.min(
       totalSteps,

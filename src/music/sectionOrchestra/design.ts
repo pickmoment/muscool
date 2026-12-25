@@ -125,7 +125,8 @@ function same(a: Voice, b: Voice) {
     a.volume === b.volume &&
     a.threshold === b.threshold &&
     a.muted === b.muted &&
-    a.bars.every((n, i) => n === b.bars[i])
+    a.bars.every((n, i) => n === b.bars[i]) &&
+    JSON.stringify(a.answers) === JSON.stringify(b.answers)
   );
 }
 // A section-specific entry has no fixed equivalent in sections of other lengths.
@@ -136,9 +137,10 @@ export function arrange(song: Song, idx: number, list: Voice[], all: boolean) {
   let count = 0;
   const parts = song.parts.map((part, i) => {
     if (!all && i !== idx) return part;
-    const orchestra = list.map((v) => ({
+    const orchestra = list.map(({ bars, answers, ...v }) => ({
       ...v,
-      bars: i === idx ? [...v.bars] : Array(partBars(part)).fill(null),
+      bars: i === idx ? [...bars] : Array(partBars(part)).fill(null),
+      ...(i === idx && answers && { answers: structuredClone(answers) }),
     }));
     const original = part.orchestra ?? [];
     if (original.length === list.length && original.every((v, j) => same(v, orchestra[j])))

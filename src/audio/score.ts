@@ -2,7 +2,8 @@ import { texture } from '../music/texture';
 import { orchestraNotes } from '../music/orchestraNotes';
 import { bassDuration, matchesAutoBassBar, secondBackingStep } from '../music/bassline';
 import { playbackFrame, playbackLength } from '../music/arrangement';
-import { CHORDS, backingNotes, type ChordId } from '../music/chords';
+import { CHORDS, backingNotes, chordAt, type ChordId } from '../music/chords';
+import { connectedVoicing } from '../music/voiceLeading';
 import { backingStyles, type BackingPattern } from '../music/backing';
 import type { DrumId, Project, Instrument, MusicSection } from '../music/model';
 import { barPosition, lastNote, melodyDuration, melodySpace, songLength } from '../music/song';
@@ -35,6 +36,8 @@ function styledBacking(
   size: number,
   volumes: MusicSection['volumes'],
   autoBass: boolean,
+  notes: readonly number[],
+  split: number,
   part?: Part,
 ) {
   const style = backingStyles[pattern.style];
@@ -46,11 +49,18 @@ function styledBacking(
       : backingStyles[pattern.bassStyle ?? pattern.style].bassSustain;
   const chord = CHORDS[id];
   const events: Sound[] = [];
-  const nextChord = pattern.chords.find((hit) => hit > step) ?? size;
-  const chordStart = pattern.chords.reduce((last, hit) => (hit <= step ? hit : last), -1);
+  // A written change rearticulates sustained harmony without turning on a muted pattern.
+  const nextChord = Math.min(
+    pattern.chords.find((hit) => hit > step) ?? size,
+    step < split ? split : size,
+  );
+  const chordStart = pattern.chords.reduce(
+    (last, hit) => (hit <= step ? Math.max(last, hit) : last),
+    step >= split && pattern.chords.length ? split : -1,
+  );
   if (chordStart >= 0) {
     const pitches =
-      voicing === 'power' ? [chord.root + 12, chord.root + 19, chord.root + 24] : chord.notes;
+      voicing === 'power' ? [chord.root + 12, chord.root + 19, chord.root + 24] : notes;
     const chordSpan = nextChord - chordStart;
     // Use the actual grid for attacks so live, WAV and MIDI have the same timing.
     const order =
@@ -66,7 +76,7 @@ function styledBacking(
       if (step === chordStart + spread) {
         const midi =
           voicing === 'alberti'
-            ? order[(pattern.chords.indexOf(chordStart) * count + voice) % 4]
+            ? order[(pattern.chords.filter((hit) => hit < chordStart).length * count + voice) % 4]
             : order[voice];
         events.push({
           channel: 1,
@@ -124,16 +134,26 @@ export function sounds(
   }
   const second = secondBackingStep(grid);
   const bar = Math.floor(i / grid.steps);
-  const id = p.harmony.chords[bar];
+  const later = withinBar >= second;
+  const id = chordAt(p.harmony, bar, later);
+  const split = p.harmony.secondChords?.[bar] ? second : grid.steps;
+  const notes =
+    part && id && p.harmony.connected
+      ? connectedVoicing(part, bar, later)
+      : id
+        ? CHORDS[id].notes
+        : [];
   const pattern = p.harmony.patterns?.[bar];
   const autoBass = !p.bassline || (p.bassline[i] != null && matchesAutoBassBar(p, bar, grid));
   if (pattern && id)
-    events.push(...styledBacking(pattern, id, withinBar, grid.steps, volumes, autoBass, part));
+    events.push(
+      ...styledBacking(pattern, id, withinBar, grid.steps, volumes, autoBass, notes, split, part),
+    );
   const harmony = pattern
     ? null
     : part
       ? id && (withinBar === 0 || withinBar === second)
-        ? { chord: CHORDS[id].notes, bass: p.harmony.bass ? CHORDS[id].root : null }
+        ? { chord: notes, bass: p.harmony.bass ? CHORDS[id].root : null }
         : null
       : backingNotes(p.harmony, i);
   const span = withinBar === 0 ? second : grid.steps - second;
@@ -188,5 +208,7 @@ export function sounds(
   // pass through the six base-layer gates, even when a source part is muted.
   if (part?.orchestra?.length && 'parts' in score)
     base.push(...orchestraNotes(part, i, grid, noteIndex, score));
+  const dynamics = part?.dynamics?.[bar] ?? 100;
+  if (dynamics !== 100) for (const event of base) event.volume *= dynamics / 100;
   return base.filter((e) => e.volume > 0);
 }

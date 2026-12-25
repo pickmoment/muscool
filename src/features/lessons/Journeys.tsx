@@ -14,8 +14,15 @@ import {
 } from 'lucide-react';
 import type { Transport } from '../../audio/useTransport';
 import { barGrid } from '../../music/meter';
-import { partBars, partStartBar, songBars, songLength, newSong } from '../../music/song';
-import { plans, planFor, concepts, type Plan, type Scene } from '../../content/journeys';
+import {
+  partBars,
+  partStartBar,
+  songBars,
+  songLength,
+  newSong,
+  maxSongBars,
+} from '../../music/song';
+import { plans, planFor, concepts, soloPlan, type Plan, type Scene } from '../../content/journeys';
 import {
   examplePair,
   previewSong,
@@ -23,6 +30,10 @@ import {
   reviewDue,
   reviewWork,
   reviewPrompt,
+  independentWork,
+  windowChoices,
+  windowSong,
+  windowWork,
 } from '../../music/journey';
 import type { Work } from '../../storage/database';
 import Cover from '../compose/Cover';
@@ -127,8 +138,10 @@ export function Theory({ transport }: { transport: Transport }) {
 type Props = { works: Work[]; transport: Transport; save: (work: Work) => void };
 export default function Journeys({ works, transport, save }: Props) {
   const [choose, setChoose] = useState<Plan>();
+  const [soloReview, setSoloReview] = useState<Work>();
   const [selected, setSelected] = useState('');
   const [bar, setBar] = useState(-1);
+  const [previewLength, setPreviewLength] = useState(1);
   const source = works.find((w) => w.song.id === selected)?.song;
   const studies = works.filter((w) => w.study).sort((a, b) => b.song.updatedAt - a.song.updatedAt);
   const recent = studies.find((w) => !w.song.finished);
@@ -142,6 +155,11 @@ export default function Journeys({ works, transport, save }: Props) {
     transport.stop();
     save(work);
     location.hash = 'lessons/' + work.song.id;
+  };
+  const startReview = (original: Work, practice: Work) => {
+    const study = original.study!;
+    save({ ...original, study: { ...study, review: (study.review ?? 0) + 1 } });
+    start(practice);
   };
   const chooseSource = (plan: Plan) => {
     transport.stop();
@@ -189,8 +207,10 @@ export default function Journeys({ works, transport, save }: Props) {
           className="jr-review"
           onClick={() => {
             const study = due.study!;
-            save({ ...due, study: { ...study, review: (study.review ?? 0) + 1 } });
-            start(reviewWork(study, due.song.id));
+            if (study.course === 'solo') {
+              setSoloReview(due);
+              chooseSource(soloPlan);
+            } else startReview(due, reviewWork(study, due.song.id));
           }}
         >
           <RotateCcw size={17} />
@@ -217,6 +237,7 @@ export default function Journeys({ works, transport, save }: Props) {
                   }
 
                   const s = previewSong(plan.id);
+                  setPreviewLength(songLength(s));
                   void transport.start(
                     s,
                     { start: 0, end: songLength(s), loop: false },
@@ -239,7 +260,7 @@ export default function Journeys({ works, transport, save }: Props) {
                 {on && (
                   <em
                     style={{
-                      width: (Math.max(0, transport.step + 1) * 100) / [64, 128, 256][i] + '%',
+                      width: (Math.max(0, transport.step + 1) * 100) / previewLength + '%',
                     }}
                   />
                 )}
@@ -255,21 +276,59 @@ export default function Journeys({ works, transport, save }: Props) {
                       <ArrowRight size={16} />
                     </a>
                   ) : (
-                    <button className="mc-primary" onClick={() => start(studyWork(plan.id))}>
-                      시작하기
+                    <button
+                      className="mc-primary"
+                      onClick={() =>
+                        plan.id === 'window' ? chooseSource(plan) : start(studyWork(plan.id))
+                      }
+                    >
+                      {plan.id === 'window' ? '비교하고 시작' : '시작하기'}
                       <ArrowRight size={16} />
                     </button>
                   )}
-                  <button className="mc-link" onClick={() => chooseSource(plan)}>
-                    {work ? <Plus size={15} /> : <LibraryBig size={15} />}
-                    {work ? '새로 시작' : '곡 가져오기'}
-                  </button>
+                  {(work || plan.id !== 'window') && (
+                    <button className="mc-link" onClick={() => chooseSource(plan)}>
+                      {work ? <Plus size={15} /> : <LibraryBig size={15} />}
+                      {work ? '새로 시작' : '곡 가져오기'}
+                    </button>
+                  )}
                 </div>
               </div>
             </article>
           );
         })}
       </div>
+      <button className="jr-resume jr-solo" onClick={() => chooseSource(soloPlan)}>
+        <Music2 size={22} />
+        <div>
+          <b>독립 작곡</b>
+          <small>{soloPlan.brief}</small>
+        </div>
+        <span>
+          새 작품 <ArrowRight size={16} />
+        </span>
+      </button>
+      {studies.some((w) => w.song.finished) && (
+        <details className="jr-shelf">
+          <summary>작품별 성장 기록</summary>
+          {studies
+            .filter((w) => w.song.finished)
+            .map(({ song, study }) => (
+              <a key={song.id} className="jr-record" href={'#lessons/' + song.id}>
+                <b>{song.name}</b>
+                <small>
+                  {study!.reviewOf ? '혼자 해 보기' : planFor(study!.course).title} ·{' '}
+                  {songBars(song)}마디
+                  {(study!.reviewOf || study!.course === 'solo') &&
+                    (study!.helped.length
+                      ? ' · 참고한 도움 ' + study!.helped.length + '단계'
+                      : ' · 수업 도움 없이 완성')}
+                </small>
+                {study!.reflection && <p>{study!.reflection}</p>}
+              </a>
+            ))}
+        </details>
+      )}
       <div className="jr-other">
         <a href="#daily">
           <Drum size={20} />
@@ -305,83 +364,235 @@ export default function Journeys({ works, transport, save }: Props) {
       {choose && (
         <Modal
           title={choose.title}
+          focusFirstButton={choose.id === 'window'}
           onClose={() => {
             setChoose(undefined);
+            setSoloReview(undefined);
             transport.stop();
           }}
         >
-          <p>{choose.brief} 원본은 내 음악에 그대로 남아요.</p>
-          <div className="jr-start">
-            <button className="primary-button" onClick={() => start(studyWork(choose.id))}>
-              {choose.id === 'walk' ? '출발 가락으로 시작' : '빈 곡으로 시작'}
-            </button>
-            <button
-              className="secondary-button"
-              onClick={() => start(studyWork(choose.id, previewSong(choose.id)))}
-            >
-              예시곡 사본으로 시작
-            </button>
-            {source && (
-              <>
-                <label>
-                  내 음악에서 고르기
-                  <select
-                    value={selected}
-                    onChange={(e) => {
-                      setSelected(e.target.value);
-                      setBar(-1);
-                      transport.stop();
-                    }}
-                  >
-                    {works.map((w) => (
-                      <option key={w.song.id} value={w.song.id}>
-                        {w.song.name} · {songBars(w.song)}마디
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  가져올 범위
-                  <select
-                    value={bar}
-                    onChange={(e) => {
-                      setBar(+e.target.value);
-                      transport.stop();
-                    }}
-                  >
-                    <option value={-1}>전체 곡 사본</option>
-                    {source.parts.flatMap((p, i) =>
-                      Array.from({ length: partBars(p) }, (_, j) => (
-                        <option
-                          key={partStartBar(source, i) + j}
-                          value={partStartBar(source, i) + j}
-                          disabled={
-                            !p.melody
-                              .slice(
-                                j * barGrid(source.meter).steps,
-                                (j + 1) * barGrid(source.meter).steps,
-                              )
-                              .some(Boolean)
-                          }
-                        >
-                          {partStartBar(source, i) + j + 1}마디 멜로디
-                          {choose.id === 'walk' ? ' · 네 번 반복' : ''}
-                        </option>
-                      )),
-                    )}
-                  </select>
-                </label>
-                <button
-                  className="secondary-button"
-                  onClick={() => start(studyWork(choose.id, source, bar < 0 ? undefined : bar))}
-                >
-                  선택한 음악으로 시작
-                </button>
-              </>
-            )}
-          </div>
+          {choose.id === 'solo' ? (
+            <>
+              {soloReview && <p>{reviewPrompt(soloReview.study!)}</p>}
+              <SoloStart
+                start={(work) => {
+                  if (soloReview) {
+                    work.study!.reviewOf = soloReview.song.id;
+                    work.study!.independentTask = reviewPrompt(soloReview.study!);
+                    startReview(soloReview, work);
+                  } else start(work);
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <p>{choose.brief} 원본은 내 음악에 그대로 남아요.</p>
+              <div className="jr-start">
+                {choose.id === 'window' ? (
+                  <WindowStart start={start} transport={transport} />
+                ) : (
+                  <>
+                    <button className="primary-button" onClick={() => start(studyWork(choose.id))}>
+                      {choose.id === 'walk' ? '출발 가락으로 시작' : '빈 곡으로 시작'}
+                    </button>
+                    <button
+                      className="secondary-button"
+                      onClick={() => start(studyWork(choose.id, previewSong(choose.id)))}
+                    >
+                      예시곡 사본으로 시작
+                    </button>
+                  </>
+                )}
+                {source && (
+                  <>
+                    <label>
+                      내 음악에서 고르기
+                      <select
+                        value={selected}
+                        onChange={(e) => {
+                          setSelected(e.target.value);
+                          setBar(-1);
+                          transport.stop();
+                        }}
+                      >
+                        {works.map((w) => (
+                          <option key={w.song.id} value={w.song.id}>
+                            {w.song.name} · {songBars(w.song)}마디
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      가져올 범위
+                      <select
+                        value={bar}
+                        onChange={(e) => {
+                          setBar(+e.target.value);
+                          transport.stop();
+                        }}
+                      >
+                        <option value={-1}>전체 곡 사본</option>
+                        {source.parts.flatMap((p, i) =>
+                          Array.from({ length: partBars(p) }, (_, j) => (
+                            <option
+                              key={partStartBar(source, i) + j}
+                              value={partStartBar(source, i) + j}
+                              disabled={
+                                !p.melody
+                                  .slice(
+                                    j * barGrid(source.meter).steps,
+                                    (j + 1) * barGrid(source.meter).steps,
+                                  )
+                                  .some(Boolean)
+                              }
+                            >
+                              {partStartBar(source, i) + j + 1}마디 멜로디
+                              {choose.id === 'walk' ? ' · 네 번 반복' : ''}
+                            </option>
+                          )),
+                        )}
+                      </select>
+                    </label>
+                    <button
+                      className="secondary-button"
+                      onClick={() => start(studyWork(choose.id, source, bar < 0 ? undefined : bar))}
+                    >
+                      선택한 음악으로 시작
+                    </button>
+                  </>
+                )}
+              </div>
+            </>
+          )}
         </Modal>
       )}
     </div>
+  );
+}
+
+function SoloStart({ start }: { start: (w: Work) => void }) {
+  const [scene, setScene] = useState('');
+  const [bars, setBars] = useState('8');
+  const [lead, setLead] = useState('멜로디');
+  return (
+    <form
+      className="jr-start"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (scene.trim()) start(independentWork({ scene: scene.trim(), bars: Number(bars), lead }));
+      }}
+    >
+      <label>
+        들려주고 싶은 장면
+        <input
+          required
+          maxLength={60}
+          value={scene}
+          onChange={(e) => setScene(e.target.value)}
+          placeholder="예를 들면 비가 그친 아침"
+        />
+      </label>
+      <label>
+        곡 길이 (1~{maxSongBars}마디)
+        <input
+          type="number"
+          required
+          min={1}
+          max={maxSongBars}
+          value={bars}
+          onChange={(e) => setBars(e.target.value)}
+        />
+      </label>
+      <label>
+        중심 파트
+        <select value={lead} onChange={(e) => setLead(e.target.value)}>
+          {['멜로디', '드럼', '화음', '베이스'].map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
+      </label>
+      <button className="primary-button" disabled={!scene.trim()}>
+        빈 곡으로 시작
+      </button>
+    </form>
+  );
+}
+
+function WindowStart({ start, transport }: { start: (w: Work) => void; transport: Transport }) {
+  const [choices, setChoices] = useState(() => windowChoices.map(() => false));
+  return (
+    <>
+      <p>같은 구간을 두 번 들어 보세요. ‘선택’을 눌러야 내 버전이 바뀌어요.</p>
+      {windowChoices.map(({ label, from, to, options }, i) => (
+        <div key={label}>
+          <b>
+            {from}~{to}마디 · {label}
+          </b>
+          <div className="jr-examples">
+            {options.map((option, j) => {
+              const id = 'window-' + i + '-' + j;
+              const active = transport.playingId === id;
+              const selected = choices[i] === !!j;
+              const next = choices.map((v, k) => (k === i ? !!j : v));
+              return (
+                <div className="jr-choice" key={option}>
+                  <button
+                    className="mc-btn"
+                    aria-pressed={active}
+                    onClick={() => {
+                      if (active) transport.stop();
+                      else
+                        void transport.start(
+                          windowSong(next),
+                          { start: (from - 1) * 16, end: to * 16, loop: false },
+                          undefined,
+                          id,
+                        );
+                    }}
+                  >
+                    {active ? <Square size={14} /> : <Play size={14} />}
+                    {option}
+                  </button>
+                  <button
+                    className="mc-btn"
+                    aria-label={option + ' 선택'}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      transport.stop();
+                      setChoices(next);
+                    }}
+                  >
+                    {j ? 'B' : 'A'} {selected ? '선택됨' : '선택'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      <button
+        className="secondary-button"
+        onClick={() => {
+          const s = windowSong(choices);
+          if (transport.playingId === 'window-full') transport.stop();
+          else
+            void transport.start(
+              s,
+              { start: 0, end: songLength(s), loop: false },
+              undefined,
+              'window-full',
+            );
+        }}
+      >
+        {transport.playingId === 'window-full' ? '멈추기' : '내 선택으로 전체 듣기'} ·{' '}
+        {choices.map((c) => (c ? 'B' : 'A')).join('')}
+      </button>
+      <button className="primary-button" onClick={() => start(windowWork(choices))}>
+        13~15마디 가락 비우고 시작
+      </button>
+      <button className="secondary-button" onClick={() => start(windowWork(choices, false))}>
+        선택한 예시 그대로 시작
+      </button>
+    </>
   );
 }

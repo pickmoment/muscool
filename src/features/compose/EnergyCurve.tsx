@@ -4,6 +4,7 @@ import { drawSegment, type Stroke } from '../../music/sectionTexture/design';
 import './energy-curve.css';
 
 type Props = {
+  label?: string;
   levels: number[];
   editLevels?: number[];
   locked: number[];
@@ -20,6 +21,7 @@ type Drag = Stroke & {
 const clamp = (value: number, max = 100) => Math.min(max, Math.max(0, Math.round(value)));
 
 export default function EnergyCurve({
+  label = '에너지',
   levels,
   editLevels = levels,
   locked,
@@ -124,9 +126,9 @@ export default function EnergyCurve({
     if (level !== levels[i]) change(editLevels.map((n, b) => (b === i ? level : n)));
   }
   return (
-    <section className="ec-curve" aria-label="마디별 에너지 곡선">
+    <section className="ec-curve" aria-label={'마디별 ' + label + ' 곡선'}>
       <div className="ec-title">
-        <b>에너지 곡선</b>
+        <b>{label} 곡선</b>
         <span id={id + '-hint'}>드래그로 그리기 · ←→ 이동 · ↑↓ 조절</span>
       </div>
       <div className="ec-scroll" ref={viewport}>
@@ -185,7 +187,7 @@ export default function EnergyCurve({
                     type="button"
                     role="slider"
                     aria-orientation="vertical"
-                    aria-label={first + i + '마디 에너지'}
+                    aria-label={first + i + '마디 ' + label}
                     aria-describedby={id + '-hint'}
                     aria-valuemin={0}
                     aria-valuemax={100}

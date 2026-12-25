@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>창가 자리 · Muscool 작곡 실험</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        font:
+          16px/1.6 system-ui,
+          sans-serif;
+        color: #192f34;
+        background: #f6f4ec;
+        word-break: keep-all;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 940px;
+        padding: 4vh 5vw;
+      }
+      header,
+      footer,
+      .controls,
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header {
+        border-bottom: 1px solid #bec9c5;
+        padding-bottom: 14px;
+      }
+      small,
+      footer,
+      p {
+        color: #435d60;
+      }
+      h1 {
+        font-size: clamp(34px, 5vw, 52px);
+        letter-spacing: -0.06em;
+        margin: 16px 0 0;
+      }
+      h2 {
+        margin: 12px 0 4px;
+        font-size: clamp(19px, 3vw, 25px);
+      }
+      p {
+        margin: 4px 0 16px;
+      }
+      button {
+        font: inherit;
+        font-weight: 650;
+        background: white;
+        border: 1px solid #ccd4cd;
+        color: inherit;
+        border-radius: 12px;
+        padding: 10px 15px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: #17645f;
+      }
+      button:focus-visible {
+        outline: 3px solid #bd5600;
+        outline-offset: 2px;
+      }
+      button[aria-pressed='true'],
+      .dark {
+        background: #174a47;
+        border-color: #174a47;
+        color: white;
+      }
+      .track {
+        display: flex;
+        gap: 3px;
+        margin: 22px 0 6px;
+      }
+      .track button {
+        padding: 8px 0;
+        min-width: 0;
+        flex: 1;
+        font-size: 14px;
+        border: none;
+        background: #e0e4d4;
+        border-radius: 6px;
+      }
+      .track button:nth-child(even) {
+        background: #c8e2dd;
+      }
+      .track button.current {
+        background: #ffc779;
+        color: #39240c;
+      }
+      #roll {
+        display: block;
+        width: 100%;
+        background: #20393c;
+        border-radius: 10px;
+      }
+      .controls {
+        margin: 12px 0 24px;
+        justify-content: flex-start;
+      }
+      #status {
+        font-size: 14px;
+        margin-left: auto;
+        font-variant-numeric: tabular-nums;
+      }
+      article {
+        padding: clamp(15px, 3vw, 28px);
+        border: 1px solid #d8ddd3;
+        border-radius: 20px;
+        background: #fffefa;
+      }
+      nav,
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+      nav button {
+        font-size: 15px;
+        padding: 9px 0;
+      }
+      .grid {
+        grid-template-columns: 1fr 1fr;
+        margin-bottom: 16px;
+        gap: 12px;
+      }
+      .grid div {
+        background: #f1f4ed;
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .grid strong {
+        flex: 1;
+      }
+      .grid button {
+        font-size: 15px;
+        padding: 9px 4px;
+      }
+      .grid button.active {
+        box-shadow: inset 0 0 0 2px #bb5600;
+      }
+      .row {
+        margin-top: 16px;
+      }
+      summary {
+        cursor: pointer;
+        color: #17645f;
+        font-weight: bold;
+      }
+      footer {
+        font-size: 14px;
+        margin: 20px 0;
+      }
+      footer span {
+        flex: 1 1 250px;
+      }
+      @media (max-width: 520px) {
+        body {
+          padding: 16px 12px;
+        }
+        .grid div {
+          padding: 8px;
+          font-size: 14px;
+        }
+        .grid {
+          gap: 6px;
+        }
+        nav button {
+          font-size: 14px;
+        }
+        .controls {
+          gap: 6px;
+        }
+        .controls button {
+          padding: 9px;
+        }
+        #status {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header><b>MUSCOOL　/　작곡 실험</b><small>4/4 · 96 BPM · 32마디 · 1분 20초</small></header>
+    <main>
+      <h1>창가 자리</h1>
+      <p>
+        기차가 터널을 빠져나가자 바다가 보입니다. 네 군데를 바꿔 들으며 그 순간을 만들어 보세요.
+      </p>
+      <div class="track" aria-label="구간별 듣기"></div>
+      <svg
+        id="roll"
+        viewBox="0 0 768 98"
+        role="img"
+        aria-label="32마디 선율의 높낮이와 재생 위치"
+      ></svg>
+      <div class="controls">
+        <button class="dark" id="full">▶ 전체 듣기</button>
+        <button id="stop">■ 정지</button>
+        <span id="status" role="status">위의 구간 이름을 눌러 따로 들어보세요.</span>
+      </div>
+      <article>
+        <nav aria-label="비교할 부분"></nav>
+        <h2 id="question"></h2>
+        <p id="cue"></p>
+        <div class="grid">
+          <div>
+            <strong></strong><button class="hear">▶ A 듣기</button><button class="keep"></button>
+          </div>
+          <div>
+            <strong></strong><button class="hear">▶ B 듣기</button><button class="keep"></button>
+          </div>
+        </div>
+        <details>
+          <summary>무엇이 달라졌나요?</summary>
+          <p id="why"></p>
+        </details>
+        <div class="row"><small id="summary"></small><button id="next">다음 비교 →</button></div>
+      </article>
+    </main>
+    <footer>
+      <span
+        >선택은 이 창에서만 유지됩니다. 저장한 파일은 Muscool의 ‘내 음악 → 가져오기’에서 편집할 수
+        있어요. 여기서는 간단한 합성음으로 들려드려요.</span
+      >
+      <button id="save">내 버전 저장 ↓</button>
+    </footer>
+    <script>
+      const $ = (selector) => document.querySelector(selector);
+      const all = (selector) => Array.from(document.querySelectorAll(selector));
+      const sections = [
+        ['도입', 1, 4],
+        ['주제', 5, 12],
+        ['응답', 13, 16],
+        ['후렴', 17, 24],
+        ['마무리', 25, 32],
+      ];
+      const cases = [
+        [
+          '가락',
+          5,
+          6,
+          '어느 쪽이 내가 부른 굴곡에 가깝나요?',
+          '5마디의 두 번째 음을 따라 불러 보세요.',
+          '미–파–미–레',
+          '솔–솔–솔–미',
+          'A는 입력 음정, B는 같은 네 음을 현재 일반 허밍 방식으로 따로 변환한 예예요. 음의 차이를 듣도록 리듬과 세기를 같게 두었어요. 실제 목소리 녹음은 사용하지 않았어요.',
+        ],
+        [
+          '화음',
+          9,
+          11,
+          '가락을 그대로 두고 풍경을 바꿔 볼까요?',
+          '10마디의 첫 음 아래에서 낮은 소리가 어디로 가는지 들어보세요.',
+          '도에서 받치기 · C',
+          '라에서 받치기 · Am',
+          '10마디의 미와 도는 두 화음에 모두 있어요. 화음을 바꾸면서 자동 베이스도 도에서 라로 옮겨요. 어떤 색이 다음 마디로 잘 이어지나요?',
+        ],
+        [
+          '대비',
+          15,
+          18,
+          '바다가 보이는 순간을 어디서 느끼나요?',
+          '17마디부터 후렴입니다. 그 직전까지 발로 박을 짚어 보세요.',
+          '드럼 이어 가기',
+          '한 마디 드럼 쉬기',
+          '16마디의 드럼만 바꿨어요. 같은 후렴도 앞에 빈자리가 있으면 더 크게 느껴질 수 있어요. 움직임이 끊기지 않는 쪽을 골라도 좋아요.',
+        ],
+        [
+          '끝음',
+          30,
+          32,
+          '도착했나요, 더 가고 싶나요?',
+          '마지막 긴 음이 사라진 뒤 다음 한 음을 마음속으로 불러 보세요.',
+          '레를 길게',
+          '도를 길게',
+          '마지막 도 화음 위에서 레를 남기면 화음에 새로운 색이 더해지고 도는 베이스와 같은 음이름으로 만나요. 다른 곡에서도 둘의 느낌이 같을지 시험해 보세요.',
+        ],
+      ];
+      const choices = [0, 0, 0, 0];
+      const names = ['A', 'B'];
+      let current = 0;
+      // Each entry is a MIDI pitch and its onset in sixteenths. A third value fixes its length.
+      const motif = [
+        [64, 0],
+        [65, 4],
+        [64, 8],
+        [62, 12],
+      ];
+      const melody = [
+        [
+          [64, 8],
+          [65, 12],
+        ],
+        [
+          [64, 0, 6],
+          [62, 8, 5],
+        ],
+        [
+          [60, 4],
+          [62, 6],
+          [65, 8, 6],
+        ],
+        [
+          [62, 0, 8],
+          [59, 12],
+        ],
+        motif,
+        [
+          [60, 0, 6],
+          [64, 8],
+          [67, 10, 5],
+        ],
+        [
+          [69, 0, 5],
+          [67, 6],
+          [65, 8],
+          [64, 12],
+        ],
+        [
+          [62, 0, 8],
+          [59, 10],
+          [62, 14],
+        ],
+        [
+          [64, 0],
+          [65, 3],
+          [64, 6, 5],
+          [62, 12],
+        ],
+        [
+          [64, 0, 6],
+          [60, 8],
+          [64, 12],
+        ],
+        [
+          [65, 0],
+          [69, 6],
+          [67, 8],
+          [65, 12],
+        ],
+        [
+          [62, 0, 9],
+          [67, 12],
+        ],
+        [
+          [65, 0],
+          [69, 4],
+          [72, 8, 6],
+        ],
+        [
+          [71, 0, 5],
+          [67, 6],
+          [64, 10],
+        ],
+        [
+          [65, 0],
+          [67, 4],
+          [69, 8],
+          [72, 12],
+        ],
+        [
+          [71, 0, 6],
+          [67, 8, 4],
+        ],
+        [
+          [76, 0, 5],
+          [77, 6],
+          [76, 8],
+          [74, 12],
+        ],
+        [
+          [72, 0, 7],
+          [69, 8],
+          [72, 14],
+        ],
+        [
+          [74, 0, 5],
+          [72, 6],
+          [69, 8],
+          [65, 12],
+        ],
+        [
+          [67, 0, 8],
+          [71, 10],
+          [74, 14],
+        ],
+        [
+          [76, 0, 5],
+          [77, 6],
+          [76, 8],
+          [74, 12],
+        ],
+        [
+          [72, 0, 6],
+          [76, 8],
+          [72, 12],
+        ],
+        [
+          [69, 0],
+          [67, 4],
+          [65, 8],
+          [64, 12],
+        ],
+        [
+          [62, 0, 8],
+          [67, 12],
+        ],
+        motif,
+        [
+          [60, 0, 6],
+          [64, 8],
+          [67, 10, 5],
+        ],
+        [
+          [69, 0, 5],
+          [67, 6],
+          [65, 8],
+          [64, 12],
+        ],
+        [[62, 0, 10]],
+        [
+          [60, 0],
+          [62, 6],
+          [64, 8, 6],
+        ],
+        [
+          [65, 0, 5],
+          [64, 6],
+          [60, 8, 6],
+        ],
+        [
+          [59, 0],
+          [62, 4],
+          [67, 8],
+          [64, 12],
+        ],
+        [[62, 0, 14]],
+      ];
+      const progression =
+        'C Am F G C Am F G C C F G Dm7 Em7 F G C Am F G C Am F G C Am F G Am F G C'.split(' ');
+      const chords = {
+        C: [36, 48, 52, 55],
+        Am: [33, 48, 52, 57],
+        F: [41, 48, 53, 57],
+        G: [43, 47, 50, 55],
+        Dm7: [38, 50, 53, 57, 60],
+        Em7: [40, 52, 55, 59, 62],
+      };
+      function score(options) {
+        return melody.map((line, i) => {
+          const bar = i + 1;
+          const notes = line.map(([pitch, at, length], j) => {
+            if (bar === 5 && options[0]) pitch = [67, 67, 67, 64][j];
+            if (bar === 32 && options[3]) pitch = 60;
+            return [
+              pitch,
+              at,
+              length ?? Math.min(4, (line[j + 1]?.[1] ?? 16) - at),
+              [94, 70, 82, 74][j],
+            ];
+          });
+          const drums = { kick: [], snare: [], hat: [] };
+          if (bar >= 5 && bar <= 28 && !(bar === 16 && options[2])) {
+            drums.kick = bar >= 17 && bar <= 24 ? [0, 6, 8, 14] : [0, 8];
+            if (bar > 8) drums.snare = [4, 12];
+            drums.hat = bar >= 13 && bar <= 24 ? [0, 2, 4, 6, 8, 10, 12, 14] : [2, 6, 10, 14];
+          }
+          return {
+            notes,
+            drums,
+            chord: bar === 10 && options[1] ? 'Am' : progression[i],
+            bass: bar > 4,
+          };
+        });
+      }
+      function project(options) {
+        const bars = score(options);
+        const parts = sections.map(([role, start, end]) => {
+          const range = bars.slice(start - 1, end),
+            blank = (v) => Array(range.length * 16).fill(v);
+          const part = {
+            role,
+            instrument: 'electric',
+            chordInstrument: 'soft',
+            volumes: { melody: 0.8, chords: 0.3, bass: 0.42, drums: 0.38 },
+            harmony: { chords: range.map((b) => b.chord), bass: range[0].bass },
+            drums: { kick: blank(false), snare: blank(false), hat: blank(false) },
+            melody: blank(null),
+            lengths: blank(1),
+            strengths: blank(80),
+          };
+          range.forEach((b, i) => {
+            for (const [midi, at, length, strength] of b.notes) {
+              const t = 16 * i + at;
+              part.melody[t] = midi;
+              part.lengths[t] = length;
+              part.strengths[t] = strength;
+            }
+            for (const [voice, hits] of Object.entries(b.drums))
+              for (const t of hits) part.drums[voice][16 * i + t] = true;
+          });
+          return part;
+        });
+        return {
+          format: 'muscool-song',
+          id: 'window-seat-' + Date.now(),
+          name: '창가 자리 · ' + options.map((i) => names[i]).join(''),
+          bpm: 96,
+          mood: -1,
+          updatedAt: Date.now(),
+          finished: false,
+          parts,
+          themes: [parts[1]],
+        };
+      }
+      $('#save').onclick = () => {
+        const song = project(choices);
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify(song)], { type: 'application/json' }),
+        );
+        link.download = song.name + '.muscool.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 3000);
+      };
+      function draw(options) {
+        const bars = score(options);
+        const [, start, end] = cases[current];
+        $('#roll').innerHTML =
+          '<rect fill="#50615b" x="' +
+          (start - 1) * 24 +
+          '" width="' +
+          (end - start + 1) * 24 +
+          '" height="98"/>' +
+          bars
+            .map(
+              ({ notes }, i) =>
+                '<path stroke="#ffffff24" d="M' +
+                i * 24 +
+                ' 0v98"/>' +
+                notes
+                  .map(
+                    ([n, t, l]) =>
+                      '<rect rx="1.8" x="' +
+                      (i * 24 + t * 1.5) +
+                      '" y="' +
+                      (84 - (n - 59) * 4) +
+                      '" width="' +
+                      (l * 1.5 - 0.5) +
+                      '" height="4" fill="' +
+                      (i >= start - 1 && i < end ? '#ffce86' : '#97dace') +
+                      '"/>',
+                  )
+                  .join(''),
+            )
+            .join('') +
+          '<rect id="cursor" x="-3" width="2" height="98" fill="white"/>';
+      }
+      let audio,
+        bus,
+        frame,
+        generation = 0;
+      function stop() {
+        generation++;
+        cancelAnimationFrame(frame);
+        if (bus) {
+          bus.disconnect();
+          bus = null;
+        }
+        all('.active,.current').forEach((b) => b.classList.remove('active', 'current'));
+        $('#status').textContent = '선택한 버전 · ' + choices.map((i) => names[i]).join(' ');
+        draw(choices);
+      }
+      const step = 60 / 96 / 4;
+      function tone(midi, when, duration, level, type = 'sine', kick = false) {
+        const osc = audio.createOscillator(),
+          amp = audio.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(440 * 2 ** ((midi - 69) / 12), when);
+        if (kick) osc.frequency.exponentialRampToValueAtTime(43, when + 0.09);
+        amp.gain.setValueAtTime(0, when);
+        amp.gain.linearRampToValueAtTime(level, when + 0.008);
+        amp.gain.exponentialRampToValueAtTime(level * 0.26, when + duration * 0.85);
+        amp.gain.exponentialRampToValueAtTime(0.0001, when + duration + 0.04);
+        osc.connect(amp).connect(bus);
+        osc.start(when);
+        osc.stop(when + duration + 0.05);
+      }
+      function schedule(b, when) {
+        for (const [n, t, l, v] of b.notes) {
+          tone(n, when + t * step, l * step, (0.18 * v) / 100, 'triangle');
+          tone(n + 12, when + t * step, 0.14, (0.035 * v) / 100);
+        }
+        const [root, ...rest] = chords[b.chord];
+        for (const t of [0, 8]) {
+          for (const n of rest) tone(n, when + t * step, 7 * step, 0.043);
+          if (b.bass) tone(root, when + t * step, 5 * step, 0.12, 'triangle');
+        }
+        for (const t of b.drums.kick) tone(50, when + t * step, 0.17, 0.22, 'sine', true);
+        for (const voice of ['hat', 'snare'])
+          for (const t of b.drums[voice]) {
+            const hat = voice === 'hat',
+              start = when + t * step;
+            const src = audio.createBufferSource(),
+              filter = audio.createBiquadFilter();
+            src.buffer = audio.createBuffer(
+              1,
+              Math.floor(audio.sampleRate * (hat ? 0.055 : 0.14)),
+              audio.sampleRate,
+            );
+            const data = src.buffer.getChannelData(0);
+            let seed = 1234;
+            for (let k = 0; k < data.length; k++) {
+              seed = (seed * 16807) % 2147483647;
+              data[k] =
+                (seed / 1073741824 - 1) * Math.exp((-5 * k) / data.length) * (hat ? 0.045 : 0.12);
+            }
+            filter.type = 'highpass';
+            filter.frequency.value = hat ? 6800 : 1000;
+            src.connect(filter).connect(bus);
+            src.start(start);
+          }
+      }
+      async function play(start, end, option) {
+        stop();
+        const token = generation;
+        try {
+          audio ??= new AudioContext();
+          await audio.resume();
+          if (token !== generation) return;
+          bus = audio.createGain();
+          bus.gain.value = 0.8;
+          bus.connect(audio.destination);
+          const options = choices.slice();
+          if (option !== undefined) {
+            options[current] = option;
+            all('.hear')[option].classList.add('active');
+          }
+          draw(options);
+          const bars = score(options),
+            zero = audio.currentTime + 0.08;
+          for (let i = start; i <= end; i++) schedule(bars[i - 1], zero + (i - start) * 16 * step);
+          let shown = 0;
+          function update() {
+            const position = Math.max(0, audio.currentTime - zero) / (16 * step) + start - 1;
+            if (position >= end + 0.03) {
+              stop();
+              return;
+            }
+            const number = Math.min(end, Math.floor(position) + 1);
+            if (number !== shown) {
+              shown = number;
+              $('#status').textContent =
+                (option === undefined ? '재생' : names[option] + ' 미리 듣기') +
+                ' · ' +
+                number +
+                '마디';
+              all('.track button').forEach((b, i) =>
+                b.classList.toggle('current', number >= sections[i][1] && number <= sections[i][2]),
+              );
+            }
+            $('#cursor').setAttribute('x', position * 24);
+            frame = requestAnimationFrame(update);
+          }
+          update();
+        } catch {
+          stop();
+          $('#status').textContent =
+            '오디오를 시작할 수 없어요. 브라우저의 소리 설정을 확인해 주세요.';
+        }
+      }
+      function show(i) {
+        current = i;
+        stop();
+        const [, start, end, question, cue, a, b, why] = cases[i];
+        $('h2').textContent = question;
+        $('#cue').textContent = start + '–' + end + '마디 · ' + cue;
+        $('details').open = false;
+        $('#why').textContent = why;
+        all('nav button').forEach((item, j) => item.setAttribute('aria-pressed', j === i));
+        all('.grid strong').forEach((item, j) => (item.textContent = [a, b][j]));
+        all('.hear').forEach((item, j) => (item.onclick = () => play(start, end, j)));
+        all('.keep').forEach((item, j) => {
+          item.setAttribute('aria-pressed', choices[i] === j);
+          item.textContent = names[j] + (choices[i] === j ? ' 선택됨' : ' 선택');
+          item.onclick = () => {
+            choices[i] = j;
+            show(i);
+          };
+        });
+        $('#summary').textContent =
+          '내 곡 · ' + cases.map(([label], j) => label + ' ' + names[choices[j]]).join(' / ');
+        $('#next').textContent = i === cases.length - 1 ? '내 곡 전체 듣기' : '다음 비교 →';
+      }
+      sections.forEach(([label, start, end]) => {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.style.flex = end - start + 1;
+        button.setAttribute('aria-label', label + ' ' + start + '~' + end + '마디 듣기');
+        button.onclick = () => play(start, end);
+        $('.track').append(button);
+      });
+      cases.forEach(([label], i) => {
+        const button = document.createElement('button');
+        button.textContent = i + 1 + ' ' + label;
+        button.onclick = () => show(i);
+        $('nav').append(button);
+      });
+      $('#next').onclick = () => (current === cases.length - 1 ? play(1, 32) : show(current + 1));
+      $('#stop').onclick = stop;
+      $('#full').onclick = () => play(1, 32);
+      window.addEventListener('pagehide', stop);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') stop();
+      });
+      show(0);
+    </script>
+  </body>
+</html>

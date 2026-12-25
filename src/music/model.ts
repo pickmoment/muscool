@@ -213,6 +213,22 @@ export function parseMusicSection(
   const harmony: Harmony = legacy
     ? emptyHarmony()
     : { chords: [...p.harmony.chords], bass: p.harmony.bass };
+  if (!legacy && chromatic) {
+    const { secondChords, connected } = p.harmony;
+    if (secondChords !== undefined) {
+      if (
+        !Array.isArray(secondChords) ||
+        secondChords.length !== bars ||
+        !Array.from(secondChords).every((id) => id === null || isChordId(id))
+      )
+        throw Error('마디 뒷부분의 화음을 확인해 주세요.');
+      harmony.secondChords = [...secondChords];
+    }
+    if (connected !== undefined) {
+      if (typeof connected !== 'boolean') throw Error('화음 연결 설정을 확인해 주세요.');
+      harmony.connected = connected;
+    }
+  }
   if (!legacy && p.harmony.patterns !== undefined) {
     harmony.patterns = parsePatterns(p.harmony.patterns, bars, steps / bars);
   }

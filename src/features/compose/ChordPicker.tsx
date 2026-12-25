@@ -14,9 +14,10 @@ type Props = {
   song: Key;
   chord: ChordId | null;
   guided: boolean;
+  emptyLabel?: string;
   onPick: (id: ChordId | null) => void;
 };
-export default function ChordPicker({ song, chord, guided, onPick }: Props) {
+export default function ChordPicker({ song, chord, guided, onPick, emptyLabel = '쉼' }: Props) {
   const scale = triads(song);
   const sevenths = all.filter(
     (id) => (id.endsWith('7') || id.endsWith('m7b5')) && chordInKey(id, song),
@@ -29,7 +30,7 @@ export default function ChordPicker({ song, chord, guided, onPick }: Props) {
       value={chord ?? ''}
       onChange={(event) => onPick((event.target.value || null) as ChordId | null)}
     >
-      <option value="">쉼</option>
+      <option value="">{emptyLabel}</option>
       {guided ? (
         options(lessonIds)
       ) : (

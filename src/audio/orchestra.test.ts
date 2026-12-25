@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { programs } from '../music/instruments';
 import type { Voice } from '../music/orchestra';
-import { changeMeter, newSong } from '../music/song';
+import { changeMeter, newSong, parseSong } from '../music/song';
 import { recordingRequests, renderWav } from './engine';
 import { renderMidi, renderMultitrackMidi } from './midi';
-import { sounds } from './score';
+import { sounds, stepSeconds } from './score';
 
 function voice(instrument: Voice['instrument'], style: Voice['style'] = 'pad'): Voice {
   return { instrument, style, bars: [null], threshold: 50, muted: false, volume: 70 };
@@ -167,48 +167,74 @@ describe('다중 악기 재생과 내보내기', () => {
     expect(tracks.slice(1).every((t) => !t.meta.has(81) && !t.meta.has(88))).toBe(true);
   });
 
-  it('WAV 렌더링에서 기본 파트 음량을 모두 내려도 추가 성부의 발음이 예약된다', async () => {
-    const song = newSong(-1, 1);
-    const p = song.parts[0];
-    p.volumes = { melody: 0, chords: 0, bass: 0, drums: 0 };
-    p.melody[0] = 60;
-    p.orchestra = [voice('soft', 'octave')];
-    const starts = vi.fn();
-    const param = () => ({
-      setValueAtTime: vi.fn(),
-      linearRampToValueAtTime: vi.fn(),
-      exponentialRampToValueAtTime: vi.fn(),
-    });
-    class Context {
-      createGain = () => ({ gain: param(), connect: vi.fn() });
-      createWaveShaper = () => ({ connect: vi.fn() });
-      createDynamicsCompressor = () => ({
-        threshold: {},
-        knee: {},
-        ratio: {},
-        attack: {},
-        release: {},
-        connect: vi.fn(),
-      });
-      createBiquadFilter = () => ({ frequency: {}, gain: {}, connect: vi.fn() });
-      createOscillator = () => ({ connect: vi.fn(), frequency: {}, start: starts, stop: vi.fn() });
-      startRendering = async () => ({
-        sampleRate: 44100,
-        numberOfChannels: 1,
-        length: 1,
-        getChannelData: () => new Float32Array(1),
-      });
-    }
-    vi.stubGlobal('OfflineAudioContext', Context);
-    try {
-      expect((await renderWav(song)).type).toBe('audio/wav');
-      expect(starts).toHaveBeenCalledWith(0);
-      starts.mockClear();
-      p.orchestra[0].muted = true;
-      await renderWav(song);
-      expect(starts).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+  it('고정 응답의 시작·길이·음높이가 변박 곡의 분리 MIDI에 기록된다', async () => {
+    const song = changeMeter(newSong(-1, 1), { signature: '7/8 (2+3+2)', division: 3 })!;
+    song.parts[0].orchestra = [
+      {
+        ...voice('soft', 'answer'),
+        answers: [[{ at: 5, midi: 73, length: 4, strength: 59 }]],
+      },
+    ];
+    const { tracks } = await decode(renderMultitrackMidi(parseSong(song)));
+    expect(tracks[4].events).toEqual([
+      [0, 195, programs.soft],
+      [400, 147, 73, 52],
+      [720, 131, 73, 0],
+    ]);
   });
+
+  it.each(['octave', 'answer'] as const)(
+    'WAV 렌더링에서 기본 파트가 쉬어도 %s 성부를 재생한다',
+    async (style) => {
+      const song = newSong(-1, 1);
+      const p = song.parts[0];
+      p.volumes = { melody: 0, chords: 0, bass: 0, drums: 0 };
+      p.melody[0] = 60;
+      p.orchestra = [voice('soft', style)];
+      if (style === 'answer')
+        p.orchestra[0].answers = [[{ at: 5, midi: 73, length: 4, strength: 59 }]];
+      const starts = vi.fn();
+      const param = () => ({
+        setValueAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+        exponentialRampToValueAtTime: vi.fn(),
+      });
+      class Context {
+        createGain = () => ({ gain: param(), connect: vi.fn() });
+        createWaveShaper = () => ({ connect: vi.fn() });
+        createDynamicsCompressor = () => ({
+          threshold: {},
+          knee: {},
+          ratio: {},
+          attack: {},
+          release: {},
+          connect: vi.fn(),
+        });
+        createBiquadFilter = () => ({ frequency: {}, gain: {}, connect: vi.fn() });
+        createOscillator = () => ({
+          connect: vi.fn(),
+          frequency: {},
+          start: starts,
+          stop: vi.fn(),
+        });
+        startRendering = async () => ({
+          sampleRate: 44100,
+          numberOfChannels: 1,
+          length: 1,
+          getChannelData: () => new Float32Array(1),
+        });
+      }
+      vi.stubGlobal('OfflineAudioContext', Context);
+      try {
+        expect((await renderWav(song)).type).toBe('audio/wav');
+        expect(starts).toHaveBeenCalledWith(style === 'answer' ? stepSeconds(song) * 5 : 0);
+        starts.mockClear();
+        p.orchestra[0].muted = true;
+        await renderWav(song);
+        expect(starts).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 });

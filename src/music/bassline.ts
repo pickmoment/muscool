@@ -1,4 +1,4 @@
-import { CHORDS } from './chords';
+import { CHORDS, chordAt } from './chords';
 import type { barGrid } from './meter';
 import type { MusicSection } from './model';
 export { pitchName as bassName } from './pitches';
@@ -27,10 +27,10 @@ export function autoBassline(section: MusicSection, grid?: ReturnType<typeof bar
   const size = melody.length / harmony.chords.length;
   const second = grid ? secondBackingStep(grid) : Math.ceil(size / 2);
   const row = Array<number | null>(melody.length).fill(null);
-  harmony.chords.forEach((chord, bar) => {
-    if (!chord) return;
+  harmony.chords.forEach((_, bar) => {
     for (const step of bassHits(section, bar, second)) {
-      if (step < size) row[bar * size + step] = CHORDS[chord].root;
+      const chord = chordAt(harmony, bar, step >= second);
+      if (chord && step < size) row[bar * size + step] = CHORDS[chord].root;
     }
   });
   return row;
@@ -44,16 +44,16 @@ export function matchesAutoBassBar(
   grid: ReturnType<typeof barGrid>,
 ) {
   const { bassline, harmony } = section;
-  const id = harmony.chords[bar];
-  if (!bassline || !id) return false;
-  const root = CHORDS[id].root;
-  const hits = bassHits(section, bar, secondBackingStep(grid));
+  if (!bassline) return false;
+  const second = secondBackingStep(grid);
+  const hits = bassHits(section, bar, second);
   const start = bar * grid.steps;
   let hit = 0;
   for (let step = 0; step < grid.steps; step++) {
-    const expected = hits[hit] === step ? root : null;
+    const id = chordAt(harmony, bar, step >= second);
+    const expected = hits[hit] === step && id ? CHORDS[id].root : null;
     if (bassline[start + step] !== expected) return false;
-    if (expected !== null) hit++;
+    if (hits[hit] === step) hit++;
   }
   return true;
 }

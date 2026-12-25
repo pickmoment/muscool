@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import type { Editor } from '../compose/Composer';
 import SectionTransition from '../compose/SectionTransition';
+import { CoachButton } from '../compose/Practice';
+import Dynamics from '../compose/Dynamics';
 import {
   partBars,
   partLabel,
@@ -113,6 +115,8 @@ export default function Workspace({
         />
         {meter}
         <ArrangeDialog editor={editor} />
+        <CoachButton editor={editor} />
+        <Dynamics editor={editor} />
         <button className="st-mix" onClick={mix}>
           믹스와 출력 <ArrowRight size={15} />
         </button>
@@ -167,6 +171,15 @@ export default function Workspace({
           <small>원본의 사본을 배치해요. 배치한 구간은 따로 편집할 수 있어요.</small>
         </aside>
         <div className="st-main">
+          {!editor.free && (
+            <div className="mc-step-tip">
+              <b>어디가 가장 기억에 남으면 좋을까요?</b>
+              <p>
+                구간을 골라 변주를 붙이거나, 작곡 도우미에서 응답을 더해 보세요. 이곳에서 바꾼
+                소리는 원본 주제에 영향을 주지 않아요.
+              </p>
+            </div>
+          )}
           <section className="st-arrange">
             <h3>
               <LayoutPanelTop size={18} />

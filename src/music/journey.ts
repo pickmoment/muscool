@@ -11,11 +11,37 @@ import {
   setBeat,
   lastNote,
   melodyDuration,
+  maxSongBars,
+  partStartBar,
+  songBars,
   type Song,
   type Part,
 } from './song';
 import lantern from '../../docs/examples/lantern.muscool.json';
 import accent from '../../docs/examples/accent.muscool.json';
+import windowSeat from '../../docs/examples/window-seat.muscool.json';
+import { audibleLayers } from './sounding';
+
+export const windowChoices = [
+  { label: '가락', from: 5, to: 6, options: ['미–파–미–레', '솔–솔–솔–미'] },
+  { label: '화음과 자동 베이스', from: 9, to: 11, options: ['C', 'Am'] },
+  { label: '후렴 직전', from: 15, to: 18, options: ['드럼 유지', '드럼 쉬기'] },
+  { label: '끝음', from: 30, to: 32, options: ['레', '도'] },
+];
+
+// Choices affect the arrangement only. The theme library keeps the source motif.
+export function windowSong(choices: readonly boolean[] = []) {
+  const s = parseSong(windowSeat);
+  const [, theme, reply, , ending] = s.parts;
+  if (choices[0]) melody(theme, [67, 67, 67, 64], [0, 4, 8, 12], 4);
+  if (choices[1]) theme.harmony.chords[5] = 'Am';
+  if (choices[2]) Object.values(reply.drums).forEach((row) => row.fill(false, 48));
+  if (choices[3]) ending.melody[112] = 60;
+  s.name = '창가 자리 · ' + windowChoices.map((_, i) => (choices[i] ? 'B' : 'A')).join('');
+  return s;
+}
+
+export type Intention = { scene: string; bars: number; lead: string };
 
 export type Study = {
   course: Course;
@@ -27,6 +53,11 @@ export type Study = {
   review?: number;
   reviewOf?: string;
   independentTask?: string;
+  intention?: Intention;
+  draft?: Song;
+  listener?: string;
+  reflection?: string;
+  exercise?: boolean;
 };
 function copyPhrase(src: Part, to: Part, from: number, dest: number, size: number) {
   to.melody.splice(dest, size, ...src.melody.slice(from, from + size));
@@ -40,6 +71,7 @@ function melody(p: Part, notes: number[], times: number[], length = 3) {
   });
 }
 export function previewSong(id: Course) {
+  if (id === 'window') return windowSong();
   const s = parseSong(lantern);
   if (id === 'scene') return s;
   s.parts = s.parts.slice(0, id === 'call' ? 1 : 2);
@@ -50,6 +82,7 @@ export function previewSong(id: Course) {
   return s;
 }
 export function studyWork(course: Course, source?: Song, bar?: number, reviewOf?: string): Work {
+  if (course === 'window' && !source && !reviewOf) return windowWork();
   const plan = planFor(course);
   const blank = newSong(-1);
   const s = source?.meter ? changeMeter(blank, source.meter)! : blank;
@@ -59,6 +92,8 @@ export function studyWork(course: Course, source?: Song, bar?: number, reviewOf?
   const p = s.parts[0];
   if (source) {
     s.bpm = source.bpm;
+    if (source.tonic !== undefined) s.tonic = source.tonic;
+    if (source.minor !== undefined) s.minor = source.minor;
     if (bar === undefined) {
       s.parts = structuredClone(source.parts);
       if (source.themes) s.themes = structuredClone(source.themes);
@@ -92,6 +127,87 @@ export function studyWork(course: Course, source?: Song, bar?: number, reviewOf?
     study: { course, step, bar: 0, helped: [], reviewOf },
   };
 }
+export function windowWork(choices: readonly boolean[] = [], leaveGap = true): Work {
+  const s = windowSong(choices);
+  if (leaveGap) {
+    const reply = s.parts[2];
+    reply.melody.fill(null, 0, 48);
+    reply.lengths.fill(1, 0, 48);
+    reply.strengths.fill(80, 0, 48);
+  }
+  const work = studyWork('window', s);
+  work.part = 1;
+  work.study!.exercise = true;
+  return work;
+}
+
+export function independentWork(intention: Intention): Work {
+  if (!Number.isInteger(intention.bars) || intention.bars < 1 || intention.bars > maxSongBars)
+    throw Error('곡 길이를 확인하세요.');
+  const work = studyWork('solo');
+  work.song = newSong(-1, intention.bars);
+  work.song.name = intention.scene.trim().slice(0, 60) || '독립 작곡';
+  work.study!.intention = { ...intention };
+  return work;
+}
+
+export function windowFocus(song: Song, topic: Topic) {
+  const n = songBars(song);
+  const targets: Partial<Record<Topic, number>> = { motif: 5, answer: 13, contrast: 16, vary: 25 };
+  const target = targets[topic];
+  return target &&
+    n === 32 &&
+    song.parts.length === 5 &&
+    [0, 4, 12, 16, 24].every(
+      (start, i) =>
+        partStartBar(song, i) === start && song.parts[i].role === windowSeat.parts[i].role,
+    )
+    ? target - 1
+    : undefined;
+}
+
+export function listeningCheck(song: Song, study: Pick<Study, 'exercise' | 'intention'>) {
+  const bars = song.parts.flatMap((_, i) => audibleLayers(song, i));
+  const quiet = bars.flatMap((layers, i) => (layers.size ? [] : [i + 1]));
+  const notes: string[] = [];
+  if (quiet.length)
+    notes.push(
+      '소리가 없는 마디가 있어요. ' +
+        quiet.slice(0, 5).join('·') +
+        '마디' +
+        (quiet.length > 5 ? ' 외 ' + (quiet.length - 5) + '곳' : '') +
+        '이 의도한 쉼인지 들어보세요.',
+    );
+  if (study.exercise && windowFocus(song, 'answer') !== undefined) {
+    if (bars.slice(12, 15).some((b) => b.has('melody')))
+      notes.push('13~15마디에 응답 가락이 있어요. 5마디와 같은 단서가 들리나요?');
+    else notes.push('13~15마디에 가락이 없어요. 직접 만든 응답을 넣거나 쉼을 남겨도 좋아요.');
+    const drums = ['kick', 'hat', 'snare'] as const;
+    notes.push(
+      drums.some((d) => bars[15].has(d))
+        ? '16마디에서 드럼이 이어져요. 17마디의 시작이 드러나나요?'
+        : '16마디의 드럼이 쉬어요. 이번에는 드럼을 두고도 대비를 만들 수 있나요?',
+    );
+  }
+  if (study.intention) {
+    const { bars: planned, lead } = study.intention;
+    if (planned !== bars.length)
+      notes.push('처음 정한 ' + planned + '마디에서 ' + bars.length + '마디가 됐어요.');
+    const count = bars.filter((layers) =>
+      lead === '드럼'
+        ? layers.has('kick') || layers.has('snare') || layers.has('hat')
+        : layers.has(lead === '멜로디' ? 'melody' : lead === '베이스' ? 'bass' : 'chords'),
+    ).length;
+    notes.push(
+      '중심 파트인 ' +
+        lead +
+        ' 소리가 ' +
+        count +
+        '마디에서 나요. 기억시키고 싶은 곳에서도 들리나요?',
+    );
+  }
+  return notes;
+}
 export function reviewDue(study: Study, now = Date.now()) {
   if (!study.completedAt || study.reviewOf || (study.review ?? 0) >= 2) return false;
   const days = study.review ? 7 : 1;
@@ -104,12 +220,25 @@ export function reviewPrompt(study: Study) {
     call: '같은 말을 두 가지 표정으로 불러 보세요. 음높이와 리듬을 그대로 두고 힘을 주는 자리만 바꿔요.',
     walk: '급하게 걷던 사람이 걸음을 늦춰요. 빠르기는 그대로 두고 두 구간의 차이를 만들어 보세요.',
     scene: '조용히 시작해 가장 밝은 순간을 지나 다시 처음 가락으로 돌아오는 곡을 만들어 보세요.',
+    window:
+      '다른 리듬으로 시작해 두 장면의 대비를 만들고 첫 리듬을 다시 들려주세요. 어디에서 돌아오는지 들어 보세요.',
+    solo: '지난 곡과 다른 파트를 중심으로 짧은 곡을 만들어 보세요. 의도한 변화가 들리는 곳을 다른 사람이 짚을 수 있나요?',
   }[study.course];
 }
 export function reviewWork(study: Study, id: string) {
   const result = studyWork(study.course, undefined, undefined, id);
   const next = result.study!;
   next.independentTask = reviewPrompt(study);
+  if (study.course === 'window') {
+    next.step = 1;
+    result.stage = 2;
+    const p = result.song.parts[0];
+    melody(p, study.review ? [67, 64, 62] : [60, 62, 65], study.review ? [0, 3, 8] : [0, 6, 10]);
+    result.song.parts.push(
+      { ...newSong(-1).parts[0], role: '응답' },
+      { ...newSong(-1).parts[0], role: '마무리' },
+    );
+  }
   if (study.review) {
     result.song.bpm = 108;
     if (study.course === 'call') {
