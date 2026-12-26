@@ -81,6 +81,9 @@ export default function MelodyStart({ transport, start }: StartProps) {
         {Array.from({ length: 16 }, (_, i) => (
           <span
             key={i}
+            data-boundary={
+              (i * steps) % 16 === 0 ? 'bar' : (i * steps) % 4 === 0 ? 'beat' : undefined
+            }
             className={
               i === playing ? 'now' : i === notes.length ? 'next' : i < notes.length ? 'filled' : ''
             }

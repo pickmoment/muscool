@@ -86,7 +86,7 @@
 }
 .sl-bars {
   display: grid;
-  gap: 6px;
+  gap: 6px 0;
 }
 .sl-count-2,
 .sl-count-4 {
@@ -96,8 +96,8 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .sl-bar {
-  border-radius: 8px;
-  padding: 7px;
+  padding: 7px 4px;
+  box-shadow: inset 2px 0 var(--bar-line);
   background: var(--paper);
 }
 .sl-bar[data-active='true'] {
@@ -106,7 +106,7 @@
 .sl-caption {
   font-size: 12px;
   gap: 3px 9px;
-  margin: 0 2px 5px;
+  margin: 0 4px 5px;
 }
 .sl-caption span {
   color: var(--soft);

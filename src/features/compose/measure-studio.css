@@ -34,18 +34,30 @@
 }
 .studio-measure .mc-bar-picker {
   padding: 3px 3px 8px;
-  gap: 4px;
+  gap: 0;
   scrollbar-width: thin;
 }
+/* Notes, beats and the playhead share the full width of each bar. */
 .studio-measure .mc-bar-picker > button {
   flex: 1 0 112px;
+  min-width: 0;
   display: block;
   position: relative;
-  padding: 4px 10px 0;
-  border: 1px solid var(--line);
+  padding: 5px 0 1px;
+  border: 0;
+  border-radius: 0;
   color: var(--soft);
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px var(--line);
   background: var(--paper);
+}
+.studio-measure .mc-bar-picker > button + button::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--bar-line);
+  pointer-events: none;
 }
 .studio-measure .mc-bar-picker > button:hover {
   background: var(--raised);
@@ -53,8 +65,7 @@
 .studio-measure .mc-bar-picker > button[aria-pressed='true'] {
   color: var(--accent);
   background: var(--sage);
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .studio-measure .mc-bar-picker > button[data-loop='true']::after {
   content: '';
@@ -62,10 +73,10 @@
   background: var(--teal);
   position: absolute;
   bottom: -6px;
-  left: -3px;
-  right: -3px;
+  inset-inline: 0;
 }
 .strip-caption {
+  padding-inline: 10px;
   height: 18px;
   gap: 12px;
   white-space: nowrap;
@@ -84,9 +95,17 @@
   position: relative;
   height: 30px;
 }
+.strip-beat {
+  position: absolute;
+  inset-block: 2px;
+  width: 1px;
+  background: var(--beat-line);
+  pointer-events: none;
+}
 .strip-melody .mc-preview-note {
   background: currentColor;
   height: 4px;
+  clip-path: inset(0 min(2px, 15%) round 2px);
 }
 .strip-playhead,
 .studio-measure .grid-playhead {
@@ -417,8 +436,8 @@
   min-width: calc(52px + var(--grid-steps) * 64px);
 }
 .measure-board .mc-grid.fine {
+  --step-gap: 2px;
   grid-template-columns: 46px repeat(var(--grid-steps), minmax(0, 1fr));
-  gap: 2px;
 }
 .measure-board .mc-grid.fine .mc-beat {
   background: var(--raised);
@@ -431,11 +450,6 @@
 }
 .measure-board .mc-grid.fine .mc-step-number[aria-current='step'] {
   color: var(--amber);
-}
-.measure-board .mc-grid.fine .mc-beat-divider {
-  background: var(--soft);
-  width: 1px;
-  inset-inline-start: -2px;
 }
 .measure-board .grid-playhead {
   left: -2px;
@@ -623,9 +637,9 @@
   }
   .studio-measure .mc-bar-picker > button {
     flex-basis: 78px;
-    padding: 4px 6px 0;
   }
   .strip-caption {
+    padding-inline: 7px;
     gap: 5px;
   }
   .measure-controls .mc-measure-elements {

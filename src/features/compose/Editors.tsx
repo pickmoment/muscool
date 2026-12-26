@@ -38,7 +38,7 @@ export function BarPicker({
   step?: number;
 } & Pick<Editor, 'bar' | 'selectBar'> &
   Partial<Pick<Editor, 'offset' | 'playingBar' | 'song' | 'part'>>) {
-  const size = barGrid(song?.meter).steps;
+  const { steps: size, starts } = barGrid(song?.meter);
   const count = part ? partBars(part) : 4;
   const versions = useMemo(
     () =>
@@ -136,6 +136,14 @@ export function BarPicker({
                   {version && <small>v{version}</small>}
                 </span>
                 <span className="strip-melody">
+                  {starts.slice(1).map((start) => (
+                    <span
+                      key={start}
+                      className="strip-beat"
+                      aria-hidden="true"
+                      style={{ left: (start * 100) / size + '%' }}
+                    />
+                  ))}
                   <MelodyBarNotes part={part} bar={i} />
                 </span>
                 {sounding && step !== undefined && step >= 0 && (

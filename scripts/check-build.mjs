@@ -5,6 +5,29 @@ const dist = new URL('../dist/', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('.vite/manifest.json', dist), 'utf8'));
 const chunks = Object.values(manifest);
 
+// GitHub Pages serves the app below a repository path.
+const html = readFileSync(new URL('index.html', dist), 'utf8');
+assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest"/);
+const app = JSON.parse(readFileSync(new URL('manifest.webmanifest', dist), 'utf8'));
+assert(app.name && app.short_name);
+assert.equal(app.display, 'standalone');
+assert.equal(app.start_url, './');
+assert.equal(app.scope, './');
+assert(statSync(new URL('sw.js', dist)).size > 0);
+for (const size of [192, 512]) {
+  const icon = app.icons.find(
+    (item) => item.sizes === `${size}x${size}` && (item.purpose ?? 'any') === 'any',
+  );
+  assert(icon && icon.type === 'image/png', '설치 아이콘 누락 ' + size);
+}
+for (const icon of app.icons) {
+  const file = new URL(icon.src, dist);
+  assert(file.href.startsWith(dist.href), '설치 경로 밖의 아이콘 ' + icon.src);
+  const png = readFileSync(file);
+  assert.equal(png.toString('ascii', 1, 4), 'PNG');
+  assert.equal(icon.sizes, `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
+}
+
 // Vite may assign opaque keys to entries shared by multiple routes. Follow the
 // actual emitted graph instead of inferring dependencies from filenames.
 function dependencies(key, found = new Set(), visiting = new Set()) {

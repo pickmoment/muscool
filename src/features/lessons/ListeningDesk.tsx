@@ -85,6 +85,14 @@ export function ListeningDesk({ transport }: { transport: Transport }) {
                   opacity={i === Math.floor(transport.step / 4) && playing ? 0.22 : 0.05}
                 />
               ))}
+              <line
+                x1="159"
+                x2="159"
+                y2="32"
+                stroke="var(--bar-line)"
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
+              />
               {events.map((group, t) =>
                 group
                   .filter((n) => n.channel === channels[index])
@@ -113,7 +121,7 @@ export function ListeningDesk({ transport }: { transport: Transport }) {
                   )),
               )}
               {playing && transport.step >= 0 && (
-                <rect x={transport.step * 10} width={2} height={32} fill="white" />
+                <rect x={transport.step * 10} width={2} height={32} fill="var(--ink)" />
               )}
             </svg>
           </button>

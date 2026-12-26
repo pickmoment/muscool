@@ -1,0 +1,21 @@
+{
+  "name": "muscool — 작곡 작업실",
+  "short_name": "muscool",
+  "description": "주제에서 변주와 편곡까지, 나만의 곡을 설계하는 작곡 작업실.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121617",
+  "theme_color": "#121617",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

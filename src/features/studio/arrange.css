@@ -169,7 +169,7 @@
   padding-inline: 16px;
 }
 .st-staff {
-  background-image: linear-gradient(to right, var(--edge) 1px, transparent 1px);
+  background-image: linear-gradient(to right, var(--bar-line) 1px, transparent 1px);
 }
 .st-now,
 .st-boundary {

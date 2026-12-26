@@ -2,7 +2,7 @@
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { newSong } from '../../music/song';
+import { changeMeter, newSong } from '../../music/song';
 import type { Work } from '../../storage/database';
 import type { Transport } from '../../audio/useTransport';
 import { defaultPlaybackLevels } from '../../audio/playbackLevels';
@@ -59,6 +59,25 @@ async function mountEditor(song = newSong(-1, 4)) {
   }
   return { start, stop, click, select, unmount, work: () => current };
 }
+
+it('변박의 박 경계를 마디 미리보기와 편집 격자에서 같은 비율로 나눈다', async () => {
+  const song = changeMeter(newSong(-1, 2), { signature: '7/8 (2+3+2)', division: 3 })!;
+  const { unmount } = await mountEditor(song);
+  try {
+    const beats = document.querySelectorAll<HTMLElement>(
+      '.mc-bar-picker button:first-child .strip-beat',
+    );
+    const lines = document.querySelectorAll<HTMLElement>('.drum .mc-beat-divider');
+    expect(document.querySelectorAll('.drum .mc-bar-divider')).toHaveLength(2);
+    expect(Array.from(lines, (line) => line.style.gridColumnStart)).toEqual(['8', '17']);
+    expect(Array.from(beats, (beat) => parseFloat(beat.style.left))).toEqual([
+      expect.closeTo(200 / 7),
+      expect.closeTo(500 / 7),
+    ]);
+  } finally {
+    await unmount();
+  }
+});
 
 it('빈 마디에서 반복을 시작한 뒤 이동·편집·되돌리기·범위 변경을 재시작 없이 반영한다', async () => {
   const { start, stop, click, select, unmount } = await mountEditor();

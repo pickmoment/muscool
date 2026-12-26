@@ -254,6 +254,7 @@ export function note(
   id: Instrument,
   duration = 0.35,
   velocity = 80,
+  accompaniment = false,
 ) {
   if (volume <= 0) return;
   const patch = patches[id];
@@ -299,7 +300,7 @@ export function note(
     second.setPeriodicWave(wave);
     second.frequency.value = frequency * 2 ** (patch.spread / 1200);
     const blend = ctx.createGain();
-    blend.gain.value = 0.24;
+    blend.gain.value = accompaniment ? 0.1 : 0.24;
     second.connect(blend);
     blend.connect(level);
     second.start(time);
@@ -311,7 +312,8 @@ export function note(
     const depth = ctx.createGain();
     depth.gain.value = 0;
     depth.gain.setValueAtTime(0, time + 0.16);
-    depth.gain.linearRampToValueAtTime(patch.vibrato, Math.min(end, time + 0.42));
+    const cents = accompaniment ? patch.vibrato * 0.4 : patch.vibrato;
+    depth.gain.linearRampToValueAtTime(cents, Math.min(end, time + 0.42));
     lfo.connect(depth);
     depth.connect(main.detune);
     lfo.start(time);

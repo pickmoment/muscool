@@ -24,11 +24,12 @@ export function BarGridHeader({ active, meter }: { active: number; meter?: Meter
       {starts.map((start) => (
         <span
           key={'divider-' + start}
-          className="mc-beat-divider"
+          className={start === 0 ? 'mc-bar-divider' : 'mc-beat-divider'}
           aria-hidden="true"
           style={{ gridColumnStart: start + 2 }}
         />
       ))}
+      <span className="mc-bar-divider end" aria-hidden="true" />
       {active >= 0 && active < steps && (
         <span
           className="grid-playhead"

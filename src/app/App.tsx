@@ -4,6 +4,7 @@ import {
   ChevronDown,
   CircleHelp,
   LibraryBig,
+  MonitorDown,
   Music2,
   SlidersHorizontal,
   X,
@@ -17,6 +18,7 @@ import { useTransport } from '../audio/useTransport';
 import { defaultPlaybackLevels, type PlaybackLevels } from '../audio/playbackLevels';
 import { Modal } from '../shared/Modal';
 import { ThemePicker } from './ThemePicker';
+import { useInstallPrompt } from './useInstallPrompt';
 import { dateKey } from '../shared/files';
 import '../features/compose/compose.css';
 
@@ -51,6 +53,7 @@ export default function App() {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setMessage(''), 4000);
   }, []);
+  const install = useInstallPrompt(notify);
   const [fallback] = useState(() => newSong(0));
   const work = works.find((w) => w.song.id === id);
   const transport = useTransport(work?.song ?? fallback, notify, levels);
@@ -148,6 +151,11 @@ export default function App() {
   );
   const actions = (
     <div className="mc-top-actions">
+      {install && (
+        <button className="mc-install" onClick={install} title="muscool 앱 설치">
+          <MonitorDown size={18} aria-hidden="true" />앱 설치
+        </button>
+      )}
       <ThemePicker />
       <button
         className="mc-settings"

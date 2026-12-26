@@ -16,10 +16,12 @@ import {
 } from './playbackLevels';
 
 const playbackVolume = 0.8;
-const accompanimentGain = 2.7;
-const bassGain = 1.35;
-const defaultKickGain = 4;
-const maxKickLevel = 1.8;
+// Leave headroom after Web Audio's automatic compressor makeup gain.
+const outputGain = 0.84;
+const accompanimentGain = 2.05;
+const bassGain = 1.15;
+const defaultKickGain = 3.2;
+const maxKickLevel = 1.45;
 export const isolatedKickGain = 4.7;
 
 export type { PlaybackRange } from './playbackCursor';
@@ -101,9 +103,13 @@ function noise(context: Context) {
     buffer = context.createBuffer(1, context.sampleRate * 0.3, context.sampleRate);
     const data = buffer.getChannelData(0);
     let seed = 12345;
+    let previous = 0;
     for (let i = 0; i < data.length; i++) {
       seed = (seed * 16807) % 2147483647;
-      data[i] = (seed / 2147483647) * 2 - 1;
+      // Round off the sharpest snare and hat transients once per buffer.
+      const sample = (seed / 2147483647) * 2 - 1;
+      data[i] = 0.75 * sample + 0.25 * previous;
+      previous = sample;
     }
     noises.set(context, buffer);
   }
@@ -158,14 +164,14 @@ export function drum(
   }
 }
 function limiterThreshold(levels: PlaybackLevels) {
-  return -1 - 4.5 * (Math.max(1, ...Object.values(levels)) - 1);
+  return -3 - 4.5 * (Math.max(1, ...Object.values(levels)) - 1);
 }
 
 function createOutput(context: Context, levels: PlaybackLevels, volume = playbackVolume) {
-  const output = connectGain(context, playbackOutput(context), 1);
+  const output = connectGain(context, playbackOutput(context), outputGain);
   const limiter = context.createDynamicsCompressor();
   limiter.threshold.value = limiterThreshold(levels);
-  limiter.knee.value = 0;
+  limiter.knee.value = 3;
   limiter.ratio.value = 20;
   limiter.attack.value = 0;
   limiter.release.value = 0.08;
@@ -174,12 +180,18 @@ function createOutput(context: Context, levels: PlaybackLevels, volume = playbac
 }
 
 function chordOutput(context: Context, destination: AudioNode) {
-  const filter = context.createBiquadFilter();
-  filter.type = 'lowshelf';
-  filter.frequency.value = 170;
-  filter.gain.value = -3;
-  filter.connect(destination);
-  return filter;
+  // Leave room for the bass and soften stacked overtones on sustained chords.
+  const low = context.createBiquadFilter();
+  low.type = 'lowshelf';
+  low.frequency.value = 180;
+  low.gain.value = -4;
+  const high = context.createBiquadFilter();
+  high.type = 'highshelf';
+  high.frequency.value = 850;
+  high.gain.value = -5;
+  low.connect(high);
+  high.connect(destination);
+  return low;
 }
 
 function createMix(
@@ -257,15 +269,17 @@ function adjustVolume(
 function duck(
   level: AudioParam,
   time: number,
+  span: number,
   normal: number,
   lowered: number,
   hold: number,
   recovery: number,
 ) {
+  // Finish before the next possible hit, even on a fast subdivided grid.
   level.setValueAtTime(normal, time);
   level.linearRampToValueAtTime(lowered, time + 0.004);
-  level.setValueAtTime(lowered, time + hold);
-  level.linearRampToValueAtTime(normal, time + recovery);
+  level.setValueAtTime(lowered, time + Math.min(hold, span / 2));
+  level.linearRampToValueAtTime(normal, time + Math.min(recovery, span));
 }
 
 function scheduleStep(
@@ -298,9 +312,10 @@ function scheduleStep(
       const requestedGain = kickGain * levels.kick;
       const kickLevel = Math.min(maxKickLevel, volume * requestedGain);
       if (kickLevel > 0) {
-        duck(backing.gain, time, 1, Math.max(0.1, 1 - kickLevel * 0.45), 0.024, 0.065);
-        const accompanimentLevel = accompanimentGain * Math.max(0.06, 1 - kickLevel * 0.53);
-        duck(accompaniment.gain, time, accompanimentGain, accompanimentLevel, 0.012, 0.048);
+        const span = stepSeconds(project);
+        duck(backing.gain, time, span, 1, 1 - kickLevel * 0.32, 0.024, 0.065);
+        const accompanimentLevel = accompanimentGain * (1 - kickLevel * 0.4);
+        duck(accompaniment.gain, time, span, accompanimentGain, accompanimentLevel, 0.012, 0.048);
       }
       if (!selected) continue;
       const gain = volume ? kickLevel / (volume * levels.kick) : kickGain;
@@ -318,6 +333,7 @@ function scheduleStep(
         sound.instrument,
         Math.min(sound.duration, (slice?.end ?? Infinity) - step) * stepSeconds(project),
         sound.velocity ?? (part === 'chords' ? 70 : 80),
+        part === 'chords' || part === 'bass',
       );
   }
 }
@@ -526,7 +542,7 @@ export class AudioEngine {
         const level = this.output.gain;
         holdGain(level, context.currentTime);
         level.setTargetAtTime(0.05, context.currentTime, 0.003);
-        level.setTargetAtTime(1, time + 0.024, 0.018);
+        level.setTargetAtTime(outputGain, time + 0.024, 0.018);
       }
       const out = connectGain(context, destination, playbackVolume);
       this.previewOutput = out;
@@ -557,6 +573,7 @@ export class AudioEngine {
         defaultChords,
         1.25,
         70,
+        true,
       ),
     );
     if (kind === 'with-bass')
@@ -568,6 +585,8 @@ export class AudioEngine {
         0.4 * this.levels.bass,
         defaultBass,
         1.1,
+        80,
+        true,
       );
   }
   dispose() {

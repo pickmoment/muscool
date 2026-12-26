@@ -6,6 +6,8 @@
   --surface: #2c3639;
   --line: #374246;
   --edge: #65767a;
+  --bar-line: #9cafb3;
+  --beat-line: #516165;
   --ink: #ecf1f1;
   --soft: #adbbbe;
   --accent: #d4f78b;
@@ -44,6 +46,8 @@
   --surface: #e3e9eb;
   --line: #cfd9dc;
   --edge: #79898e;
+  --bar-line: #526970;
+  --beat-line: #b6c5ca;
   --ink: #172729;
   --soft: #4b6066;
   --accent: #236443;

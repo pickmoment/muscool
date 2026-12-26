@@ -62,6 +62,27 @@ afterEach(() => {
 });
 
 describe('파트별 WAV', () => {
+  it('촘촘한 킥 사이에서 반주 음량을 복구하고 화음과 베이스에만 반주 음색을 쓴다', async () => {
+    const song = changeMeter(newSong(-1, 1), { signature: '6/8', division: 8 })!;
+    song.bpm = 220;
+    const part = song.parts[0];
+    part.harmony = { chords: ['C'], bass: true };
+    part.melody[0] = 72;
+    part.drums.kick[0] = part.drums.kick[1] = true;
+    await renderWav(song);
+    const step = stepSeconds(song);
+    expect(ramps).toHaveBeenCalledWith(1, step);
+    expect(ramps).toHaveBeenCalledWith(expect.any(Number), 2 * step);
+    const atStart = vi.mocked(note).mock.calls.filter((call) => call[3] === 0);
+    expect(atStart.map((call) => [call[2], call[8]])).toEqual([
+      [48, true],
+      [52, true],
+      [55, true],
+      [36, true],
+      [72, false],
+    ]);
+  });
+
   it('한 시점의 기본 파트 여섯 개와 추가 악기 네 개에 서로 다른 이름을 붙인다', () => {
     const song = newSong(-1, 1);
     const p = song.parts[0];
@@ -183,6 +204,7 @@ describe('파트별 WAV', () => {
       'violin',
       event.duration * stepSeconds(song),
       80,
+      false,
     );
     expect(song).toEqual(before);
   });
@@ -208,6 +230,7 @@ describe('파트별 WAV', () => {
         'piano',
         expect.any(Number),
         strength,
+        false,
       );
     }
   });

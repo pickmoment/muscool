@@ -130,7 +130,7 @@
     display: none;
   }
 }
-@media (max-width: 470px) {
+@media (max-width: 500px) {
   .mc-top .theme-picker {
     padding-inline: 4px;
     min-width: 30px;
@@ -147,6 +147,23 @@
 }
 .mc-top-actions button:last-child {
   padding-right: 0;
+}
+.mc-top-actions .mc-install {
+  white-space: nowrap;
+  color: var(--accent);
+  background: var(--sage);
+}
+@media (max-width: 1050px) {
+  .mc-top:has(.mc-install) .mc-top-actions span,
+  .mc-top .mc-install svg {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .mc-top:has(.mc-install) nav a {
+    padding-inline: clamp(2px, 10vw - 30px, 6px);
+    font-size: 12px;
+  }
 }
 .mc-top a:hover,
 .mc-top-actions button:hover,
@@ -839,9 +856,10 @@
   padding: 0;
 }
 .mc-grid.fine {
+  --step-gap: 4px;
   position: relative;
   grid-template-columns: 32px repeat(var(--grid-steps, 16), minmax(0, 1fr));
-  gap: 4px;
+  gap: var(--step-gap);
   min-width: max(100%, var(--grid-min, 590px));
 }
 .mc-grid.fine.mc-backing-grid {
@@ -854,16 +872,25 @@
   height: 36px;
   border-radius: 6px;
 }
-.mc-grid.fine .mc-beat-divider {
+.mc-grid.fine :is(.mc-bar-divider, .mc-beat-divider) {
   position: absolute;
   inset-block: 0;
-  inset-inline-start: -3px;
-  z-index: 1;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--active);
-  opacity: 0.65;
   pointer-events: none;
+}
+.mc-grid.fine .mc-beat-divider {
+  inset-inline-start: calc(var(--step-gap) / -2 - 0.5px);
+  width: 1px;
+  background: var(--beat-line);
+}
+.mc-grid.fine .mc-bar-divider {
+  width: 2px;
+  background: var(--bar-line);
+}
+.mc-grid.fine .mc-bar-divider:not(.end) {
+  inset-inline-start: calc(var(--step-gap) / -2 - 1px);
+}
+.mc-grid.fine .mc-bar-divider.end {
+  inset-inline-end: calc(var(--step-gap) / -2 - 1px);
 }
 .mc-move-warning {
   color: var(--danger);
@@ -1827,7 +1854,7 @@
     height: 100%;
   }
 
-  @media (max-width: 470px) {
+  @media (max-width: 500px) {
     .mc-top nav a {
       white-space: nowrap;
       padding-inline: 7px;

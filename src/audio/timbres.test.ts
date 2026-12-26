@@ -70,4 +70,24 @@ describe('합성 악기', () => {
     const [[, soft], [, loud]] = createPeriodicWave.mock.calls;
     expect(loud[4] / loud[1]).toBeGreaterThan(soft[4] / soft[1]);
   });
+
+  it('반주에서는 중심음을 유지하며 겹친 음과 비브라토의 흔들림을 줄인다', () => {
+    const play = (id: 'strings' | 'cello', backing: boolean) => {
+      const { ctx, createGain, createOscillator } = synth();
+      note(ctx, out, 60, 0, 0.5, id, 1, 80, backing);
+      const modulation = createGain.mock.results[1].value.gain;
+      return {
+        pitch: createOscillator.mock.results[0].value.frequency.value,
+        depth:
+          id === 'strings' ? modulation.value : modulation.linearRampToValueAtTime.mock.calls[0][0],
+      };
+    };
+    for (const id of ['strings', 'cello'] as const) {
+      const melody = play(id, false);
+      const backing = play(id, true);
+      expect(backing.pitch).toBe(melody.pitch);
+      expect(backing.depth).toBeGreaterThan(0);
+      expect(backing.depth).toBeLessThan(melody.depth);
+    }
+  });
 });
