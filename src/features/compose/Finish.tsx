@@ -13,6 +13,7 @@ import { renderMidi, renderMultitrackMidi } from '../../audio/midi';
 import OrchestraButton from './OrchestraButton';
 import { renderWav, renderMeditationWav } from '../../audio/engine';
 import { MeditationControls } from '../studio/MeditationControls';
+import { NatureLoadError } from '../../audio/nature';
 import { backup, download } from '../../shared/files';
 import { Modal } from '../../shared/Modal';
 import Cover from './Cover';
@@ -75,8 +76,12 @@ export default function Finish(
           song.name + '-' + minutes + '분.wav',
         );
       } else download(await renderWav(song, false, transport.levels), song.name + '.wav');
-    } catch {
-      notify('WAV를 만들지 못했어요. 브라우저 메모리를 확인해 주세요.');
+    } catch (error) {
+      notify(
+        error instanceof NatureLoadError
+          ? '자연음을 불러오지 못해 WAV를 저장하지 않았어요. 연결을 확인하고 다시 시도해 주세요.'
+          : 'WAV를 만들지 못했어요. 브라우저 메모리를 확인해 주세요.',
+      );
     } finally {
       setExporting(null);
     }
@@ -133,6 +138,8 @@ export default function Finish(
         />
         {song.meditation && (
           <MeditationControls
+            song={song}
+            transport={transport}
             mix={song.meditation}
             change={(meditation) => change({ ...song, meditation })}
           />

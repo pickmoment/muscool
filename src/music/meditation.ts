@@ -12,7 +12,7 @@ export const scenes = [
     minor: false,
     chords: ['Cadd9', 'Am7', 'Fmaj7', 'Gsus4'],
     density: 1,
-    mix: { nature: 'rain', level: 35, reverb: 48 },
+    mix: { nature: 'rain', level: 35, reverb: 48, layer: { nature: 'birds', level: 14 } },
   },
   {
     name: '깊은 잠',
@@ -42,7 +42,7 @@ export const scenes = [
     minor: false,
     chords: ['Gmaj7', 'Em7', 'Cmaj7', 'Dsus4'],
     density: 2,
-    mix: { nature: 'none', level: 30, reverb: 36 },
+    mix: { nature: 'stream', level: 28, reverb: 36, layer: { nature: 'forest', level: 18 } },
   },
 ] as const;
 

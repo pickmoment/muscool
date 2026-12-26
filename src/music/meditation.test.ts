@@ -3,6 +3,7 @@ import { sounds } from '../audio/score';
 import { meditationSong, scenes } from './meditation';
 import { parseSong, songBars } from './song';
 import { CHORDS } from './chords';
+import { natureNames, parseMeditationMix } from './nature';
 
 it.each(scenes)(
   '$name 명상 음악은 드럼 없이 코드에 맞춰 연주하고 작업 파일에 보관된다',
@@ -33,4 +34,29 @@ it('작업 파일에서 잘못된 배경음과 음량을 거부한다', () => {
   for (const invalid of [{ nature: 'storm' }, { level: 101 }, { reverb: -1 }, { level: null }]) {
     expect(() => parseSong({ ...song, meditation: { ...scene.mix, ...invalid } })).toThrow(/명상/);
   }
+});
+
+it('기존 명상 음악의 설정을 유지하고 새 음색과 두 번째 자연음을 복원한다', () => {
+  const legacy = { nature: 'rain' as const, level: 35, reverb: 48 };
+  expect(parseMeditationMix(legacy)).toEqual(legacy);
+  const scene = scenes[0];
+  const song = meditationSong({ ...scene, scene, bars: 8, variation: 0 });
+  for (const nature of Object.keys(natureNames)) {
+    const meditation = {
+      ...legacy,
+      nature,
+      layer: { nature: nature === 'fire' ? 'night' : 'fire', level: 20 },
+      tone: { bass: -12, treble: 9, speed: 65 },
+    };
+    expect(parseSong({ ...song, meditation }).meditation).toEqual(meditation);
+  }
+  for (const patch of [
+    { layer: { nature: 'rain', level: 50 } },
+    { layer: { nature: 'invalid', level: 1 } },
+    { layer: { nature: 'waves', level: -1 } },
+    { tone: { bass: 0, treble: 0, speed: 0 } },
+    { tone: { bass: 10, treble: 0, speed: 90 } },
+    { tone: { bass: 0, treble: null, speed: 100 } },
+  ])
+    expect(() => parseSong({ ...song, meditation: { ...legacy, ...patch } })).toThrow(/명상/);
 });

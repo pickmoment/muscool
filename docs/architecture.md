@@ -20,7 +20,7 @@
 
 - `src/app/App.tsx`가 해시, 작품 목록, 학습 기록, 공통 재생기를 관리합니다.
 - `src/features/studio/Launcher.tsx`에서 12가지 출발점과 템플릿을 선택합니다. 각 화면은 같은 Song 형식의 초안을 편집기로 넘깁니다. `src/music/starts.ts`는 음표, 화음, 리듬, 베이스, 형식, 에너지, 편성을 초안에 반영합니다.
-- `src/music/meditation.ts`에서 명상 음악을 일반 악보로 생성합니다. `Song.meditation`은 곡 전체의 자연음 종류와 음량, 잔향을 보관합니다. `src/audio/meditation.ts`가 합성한 배경음과 잔향은 전체 믹스에 적용합니다. 명상용 WAV는 한 회차와 다음 회차 첫 1초를 렌더링하고 경계를 겹쳐 연결한 PCM을 재사용합니다.
+- `src/music/meditation.ts`에서 명상 음악을 일반 악보로 생성합니다. `Song.meditation`은 두 자연음의 종류와 음량, 공통 음색과 속도, 악기 잔향을 보관합니다. `src/audio/nature.ts`가 선택한 [현장 녹음](nature-sounds.md)을 불러오고 `src/audio/meditation.ts`에서 악기와 별도로 음색을 조절합니다. 명상용 WAV는 한 회차와 다음 회차 첫 1초를 렌더링하고 경계를 겹쳐 연결한 PCM을 재사용합니다.
 - `src/features/compose/`에서 편집, 작곡 제안, 마이크 입력, 작품 목록을 담당합니다.
 - `src/storage/database.ts`는 곡과 보관한 버전, 현재 단계, 선택 구간, 편집 탭(`Work.editorTab`), 가이드 여부를 한 레코드로 기록합니다. 쓰기 중에는 이탈 경고를 요청합니다. 브라우저 종료나 저장 공간 부족 시 기록이 실패할 수 있습니다.
 - 작업 파일은 2MB 이하 JSON입니다. 곡과 주제 보관함은 각각 128마디까지 지원합니다. 음 길이는 최대 한 마디, 세기는 1~127, 빠르기는 50~220 BPM입니다.

@@ -92,13 +92,16 @@ it('명상 음악은 재생 중에 바꾼 가락과 배경음으로 편집을 �
   if (typeof current !== 'function') throw Error('미리 듣기 악보가 없어요.');
   await click('바다 호흡');
   const original = current() as Work['song'];
+  await click('포근하게');
+  await click('자연음만 듣기');
+  expect(transport.start.mock.calls[1][1]).toMatchObject({ natureOnly: true, loop: true });
   await click('다른 가락');
   expect((current() as Work['song']).parts[0].melody).not.toEqual(original.parts[0].melody);
   await click('이 곡으로 시작');
   expect(create.mock.calls[0][0]).toMatchObject({
     name: '바다 호흡',
     bpm: 56,
-    meditation: { nature: 'waves' },
+    meditation: { nature: 'waves', tone: { bass: 4, treble: -7, speed: 90 } },
     parts: (current() as Work['song']).parts,
   });
 });

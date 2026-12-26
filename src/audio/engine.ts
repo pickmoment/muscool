@@ -412,6 +412,7 @@ export class AudioEngine {
     onStep: (step: number) => void,
     range?: PlaybackRange,
     onEnded?: (completed: boolean) => void,
+    onNatureError?: () => void,
   ) {
     this.stop();
     const generation = this.generation;
@@ -455,10 +456,11 @@ export class AudioEngine {
         const bar = Math.floor(step / bounds.size);
         const changed = previousScore !== project;
         if (changed || bar !== previousBar || bounds.solo !== mix.solo || repeat) {
-          ambience?.update(
-            !bounds.solo && 'parts' in project ? project.meditation : undefined,
-            time,
-          );
+          ambience
+            ?.update(!bounds.solo && 'parts' in project ? project.meditation : undefined, time)
+            ?.catch(() => {
+              if (generation === this.generation) onNatureError?.();
+            });
           mix.solo = bounds.solo;
           if (range?.liveMix) {
             // Let the last hit of A ring out while B is being scheduled.
@@ -468,16 +470,17 @@ export class AudioEngine {
           previousBar = bar;
           previousScore = project;
         }
-        scheduleStep(
-          context,
-          mix,
-          project,
-          step,
-          time,
-          range?.arrangement,
-          section,
-          range?.audition ? bounds : undefined,
-        );
+        if (!range?.natureOnly)
+          scheduleStep(
+            context,
+            mix,
+            project,
+            step,
+            time,
+            range?.arrangement,
+            section,
+            range?.audition ? bounds : undefined,
+          );
         this.queue.push({ step, time, loopHeard: repeat ? !missedAudio : undefined });
         if (repeat) missedAudio = skipped > 0;
         skipped = 0;
@@ -648,7 +651,7 @@ async function renderBuffer(
   let master = input;
   if (!include && 'parts' in project && project.meditation) {
     const ambience = meditationBus(context, input);
-    ambience.update(project.meditation, 0);
+    await ambience.update(project.meditation, 0);
     master = ambience.input;
     if (!repeat) {
       output.gain.setValueAtTime(outputGain, length * secondsPerStep);

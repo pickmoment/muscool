@@ -84,7 +84,12 @@ export default function MeditationStart({ start, transport }: StartProps) {
         <Bars choices={[8, 16, 32, 64]} value={bars} set={(bars) => set({ ...options, bars })} />
       </div>
       <Tempo value={bpm} max={90} set={(bpm) => set({ ...options, bpm })} />
-      <MeditationControls mix={mix} change={(mix) => set({ ...options, mix })} />
+      <MeditationControls
+        song={song}
+        transport={transport}
+        mix={mix}
+        change={(mix) => set({ ...options, mix })}
+      />
       <div className="seed-line seed-options meditation-variation">
         <button onClick={() => set({ ...options, variation: variation + 1 })}>
           <Shuffle size={15} />

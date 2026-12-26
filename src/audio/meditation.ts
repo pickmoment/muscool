@@ -1,78 +1,119 @@
-import type { MeditationMix } from '../music/song';
+import { neutralTone, type MeditationMix, type Nature } from '../music/nature';
+import { loadNature } from './nature';
 
-// Reuse the stereo noise and impulse between previews, never across sample rates.
-type Texture = 'rain' | 'waves' | 'room';
-const cache = new WeakMap<BaseAudioContext, Partial<Record<Texture, AudioBuffer>>>();
-function texture(ctx: BaseAudioContext, kind: Texture) {
-  const buffers = cache.get(ctx) ?? {};
-  cache.set(ctx, buffers);
-  const cached = buffers[kind];
+const rooms = new WeakMap<BaseAudioContext, AudioBuffer>();
+function roomImpulse(ctx: BaseAudioContext) {
+  const cached = rooms.get(ctx);
   if (cached) return cached;
-  const room = kind === 'room';
-  const rate = ctx.sampleRate;
-  const length = rate * (room ? 3 : 12);
-  const buffer = ctx.createBuffer(2, length, rate);
-  const cutoff = kind === 'waves' ? 520 : kind === 'rain' ? 2600 : 4100;
-  const alpha = 1 - Math.exp((-2 * Math.PI * cutoff) / rate);
+  const buffer = ctx.createBuffer(2, ctx.sampleRate * 3, ctx.sampleRate);
+  const alpha = 1 - Math.exp((-2 * Math.PI * 4100) / ctx.sampleRate);
   let seed = 4321;
   for (let channel = 0; channel < 2; channel++) {
     const samples = buffer.getChannelData(channel);
     let low = 0,
       rumble = 0;
-    for (let i = 0; i < length; i++) {
+    for (let i = 0; i < samples.length; i++) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       low += alpha * (seed / 2147483648 - 1 - low);
       rumble += 0.012 * (low - rumble);
-      const phase = i / length;
-      // Shape the surf with two unequal swells in each seamless cycle.
-      const swell =
-        kind === 'waves'
-          ? 1.6 - Math.cos(phase * 4 * Math.PI) + 0.36 * Math.sin(phase * Math.PI * 2)
-          : 1;
-      const envelope = room
-        ? Math.exp(-7 * phase)
-        : Math.min(1, i / 100, (length - i - 1) / 100) * swell;
-      samples[i] = (low - rumble) * envelope;
+      samples[i] = (low - rumble) * Math.exp((-7 * i) / samples.length);
     }
   }
-  buffers[kind] = buffer;
+  rooms.set(ctx, buffer);
   return buffer;
+}
+
+function natureLayer(ctx: BaseAudioContext, destination: AudioNode) {
+  type Track = { id: Nature; volume: GainNode; source: AudioBufferSourceNode; level: number };
+  let current: Track | undefined;
+  function stop(time: number) {
+    if (!current) return;
+    if (current.source.buffer) {
+      current.volume.gain.setTargetAtTime(0, time, 0.07);
+      current.source.stop(time + 0.5);
+    }
+    current = undefined;
+  }
+  function update(id: Nature | undefined, level: number, speed: number, time: number) {
+    if (current?.id !== id) stop(time);
+    if (!id) return;
+    const fresh = !current;
+    const track = (current ??= {
+      id,
+      volume: ctx.createGain(),
+      source: ctx.createBufferSource(),
+      level,
+    });
+    const { volume, source } = track;
+    track.level = level * 0.004;
+    if (source.buffer) {
+      source.playbackRate.setTargetAtTime(speed / 100, time, 0.09);
+      volume.gain.setTargetAtTime(track.level, time, 0.1);
+      return;
+    }
+    source.playbackRate.value = speed / 100;
+    if (!fresh) return;
+    return loadNature(ctx, id).then(
+      ({ buffer, loopStart }) => {
+        // A different recording may have been selected while decoding.
+        if (current !== track) return;
+        source.buffer = buffer;
+        source.loop = true;
+        source.loopStart = loopStart;
+        source.connect(volume).connect(destination);
+        const start = Math.max(time, ctx.currentTime);
+        volume.gain.value = 0;
+        volume.gain.setTargetAtTime(track.level, start, 0.1);
+        source.start(start, loopStart);
+      },
+      (error) => {
+        if (current !== track) return;
+        current = undefined;
+        throw error;
+      },
+    );
+  }
+  return { stop, update };
 }
 
 export function meditationBus(ctx: BaseAudioContext, destination: AudioNode) {
   const input = ctx.createGain();
   input.connect(destination);
   const room = ctx.createConvolver();
-  room.buffer = texture(ctx, 'room');
+  room.buffer = roomImpulse(ctx);
   const wet = ctx.createGain();
   wet.gain.value = 0;
   input.connect(room).connect(wet).connect(destination);
-  let bed: { source: AudioBufferSourceNode; volume: GainNode } | undefined;
+  const bass = ctx.createBiquadFilter();
+  bass.type = 'lowshelf';
+  bass.frequency.value = 420;
+  const treble = ctx.createBiquadFilter();
+  treble.type = 'highshelf';
+  treble.frequency.value = 2600;
+  bass.connect(treble).connect(destination);
+  const main = natureLayer(ctx, bass);
+  const extra = natureLayer(ctx, bass);
   let previous: MeditationMix | undefined;
   function stop(time: number) {
-    if (!bed) return;
-    bed.volume.gain.setTargetAtTime(0, time, 0.035);
-    bed.source.stop(time + 0.25);
-    bed = undefined;
+    main.stop(time);
+    extra.stop(time);
+    previous = undefined;
   }
   function update(mix: MeditationMix | undefined, time: number) {
     if (previous === mix) return;
-    if (mix?.nature !== previous?.nature) {
-      stop(time);
-      if (mix && mix.nature !== 'none') {
-        const source = ctx.createBufferSource();
-        source.buffer = texture(ctx, mix.nature);
-        source.loop = true;
-        const volume = ctx.createGain();
-        volume.gain.value = 0;
-        source.connect(volume).connect(destination);
-        source.start(time);
-        bed = { source, volume };
-      }
-    }
-    bed?.volume.gain.setTargetAtTime((mix?.level ?? 0) * 0.0016, time, 0.18);
     wet.gain.setTargetAtTime((mix?.reverb ?? 0) * 0.007, time, 0.05);
+    if (!mix || mix.nature === 'none') {
+      stop(time);
+      previous = mix;
+      return;
+    }
     previous = mix;
+    const tone = mix.tone ?? neutralTone;
+    bass.gain.setTargetAtTime(tone.bass, time, 0.045);
+    treble.gain.setTargetAtTime(tone.treble, time, 0.045);
+    const first = main.update(mix.nature, mix.level, tone.speed, time);
+    const second = extra.update(mix.layer?.nature, mix.layer?.level ?? 0, tone.speed, time);
+    if (first || second) return Promise.all([first, second]);
   }
   return { input, update, stop };
 }

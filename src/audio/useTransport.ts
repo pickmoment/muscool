@@ -44,6 +44,11 @@ export function useTransport(
             else if (onEnded)
               onError('일부 소리가 건너뛰어졌어요. 화면을 열어둔 채 다시 끝까지 들어주세요.');
           },
+          () => {
+            if (current !== session.current) return;
+            if (range?.natureOnly) stop();
+            onError('자연음을 불러오지 못했어요. 연결을 확인하고 다시 재생해 주세요.');
+          },
         );
         if (!started && session.current === current) stop();
         return started;

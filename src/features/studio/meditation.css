@@ -1,5 +1,4 @@
-.meditation-scenes,
-.meditation-mix {
+.meditation-scenes {
   display: grid;
   gap: 10px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
@@ -61,7 +60,9 @@
 }
 .meditation-mix b {
   color: var(--ink);
-  min-width: 3em;
+  min-width: 3.7em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 .meditation-mix span {
@@ -83,8 +84,99 @@
 .meditation-mix input:disabled {
   cursor: default;
 }
-.mix-section .meditation-mix {
+.nature-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  container-type: inline-size;
+}
+.nature-header,
+.nature-presets,
+.mc .nature-panel button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.nature-header {
+  justify-content: space-between;
+}
+.mc .nature-panel button,
+.mc .nature-panel select {
+  padding: 5px 9px;
+  font-size: 13px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  min-height: 34px;
+}
+.mc .nature-panel button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--sage);
+  border-color: var(--accent);
+}
+.mc .nature-panel button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.nature-presets {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.nature-presets strong {
+  margin-right: 6px;
+}
+.nature-panel small {
+  font-size: 12px;
+  color: var(--soft);
+}
+.meditation-mix {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mix-section .nature-panel {
   margin: 14px 0;
+}
+@container (max-width: 480px) {
+  .meditation-mix {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .meditation-mix label:nth-child(3) {
+    grid-column: 1/-1;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .nature-presets strong {
+    width: 100%;
+  }
+  .mc .nature-presets button {
+    flex: 1;
+    justify-content: center;
+    padding-inline: 3px;
+    white-space: nowrap;
+  }
+}
+@container (max-width: 305px) {
+  .meditation-mix {
+    grid-template-columns: 1fr;
+  }
+  .nature-panel .meditation-mix label {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .nature-panel .meditation-mix label span {
+    min-width: 0;
+  }
+  .nature-header strong {
+    font-size: 12px;
+  }
 }
 @media (max-width: 400px) {
   .meditation-scenes {

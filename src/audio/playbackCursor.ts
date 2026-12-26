@@ -11,6 +11,7 @@ type PlaybackWindow = {
 };
 
 export type PlaybackRange = PlaybackWindow & {
+  natureOnly?: boolean;
   arrangement?: boolean;
   kickGain?: number;
   liveMix?: boolean;
