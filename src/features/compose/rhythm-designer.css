@@ -4,9 +4,9 @@
 }
 .rg-layers button {
   font-size: 13px;
-  border: 1px solid #dde4d6;
-  background: white;
-  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 8px;
   min-height: 34px;
   min-width: 84px;
   padding: 6px 10px;
@@ -16,9 +16,9 @@
   gap: 3px;
 }
 .rg-layers button[aria-pressed='true'] {
-  color: white;
-  background: #244d3d;
-  border-color: #244d3d;
+  color: var(--ink);
+  background: var(--teal-bg);
+  border-color: var(--teal);
 }
 .rg-modes {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -39,13 +39,13 @@
   margin: 0;
 }
 .rg-sliders b {
-  color: #457157;
+  color: var(--teal);
   font-variant-numeric: tabular-nums;
 }
 .rg-bars button[data-fill='true'][data-change='true'] {
-  background: #ffdbbc;
-  border-color: #f3bf94;
-  color: #714321;
+  background: var(--amber-bg);
+  border-color: var(--amber);
+  color: var(--amber);
 }
 .rg-bars button svg:not(.lucide) {
   width: 100%;

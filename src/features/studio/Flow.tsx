@@ -1,6 +1,13 @@
 import { Fragment, useRef, useState, useEffect, type PointerEvent, type ReactNode } from 'react';
 import { GripVertical, Activity } from 'lucide-react';
-import { partLabel, partRange, type Song } from '../../music/song';
+import {
+  partBars,
+  partLabel,
+  partRange,
+  partStartBar,
+  songBars,
+  type Song,
+} from '../../music/song';
 import { textureLabel } from '../../music/texture';
 import { levelsOf, sectionLevel, setLevel } from '../../music/energy';
 import { Notes } from './Notes';
@@ -8,12 +15,21 @@ import { Notes } from './Notes';
 type Props = {
   song: Song;
   selected: number;
+  playingBar: number | null;
   select: (i: number) => void;
   move: (from: number, to: number) => void;
   energy: (i: number, level: number) => void;
   connection: (i: number) => ReactNode;
 };
-export default function Flow({ song, selected, select, move, energy, connection }: Props) {
+export default function Flow({
+  song,
+  selected,
+  playingBar,
+  select,
+  move,
+  energy,
+  connection,
+}: Props) {
   const [draft, setDraft] = useState<{ index: number; level: number } | null>(null);
   const scrolling = useRef<HTMLDivElement>(null);
   const dragging = useRef<number | null>(null);
@@ -21,11 +37,18 @@ export default function Flow({ song, selected, select, move, energy, connection 
   const display = parts.map((p, i) => (draft?.index === i ? setLevel(p, draft.level) : p));
   const levels = display.map(sectionLevel);
   const detail = display.map((p) => (p.texture ? levelsOf(p) : null));
+  // All horizontal coordinates use bars, including points and boundaries.
+  const width = songBars(song);
+  const bars = parts.map(partBars);
+  const start = parts.map((_, i) => partStartBar(song, i));
+  const middle = bars.map((n, i) => start[i] + n / 2);
+  const columns = { gridTemplateColumns: bars.map((n) => `minmax(0, ${n}fr)`).join(' ') };
   const path =
-    levels.length === 1
-      ? 'M0 ' + (100 - levels[0]) + ' H100'
-      : levels.map((level, i) => (i ? 'L' : 'M') + (i + 0.5) * 100 + ' ' + (100 - level)).join(' ');
-  const width = 100 * parts.length;
+    'M0 ' +
+    (100 - levels[0]) +
+    levels.map((level, i) => ' L' + middle[i] + ' ' + (100 - level)).join('') +
+    ' H' +
+    width;
   useEffect(() => {
     const viewport = scrolling.current;
     if (!viewport) return;
@@ -33,16 +56,16 @@ export default function Flow({ song, selected, select, move, energy, connection 
     if (!card) return;
     const x = card.getBoundingClientRect().left - viewport.getBoundingClientRect().left;
     if (x < 0 || x + card.offsetWidth > viewport.clientWidth)
-      viewport.scrollLeft += x - (viewport.clientWidth - card.offsetWidth) / 2;
-  }, [selected]);
+      viewport.scrollLeft += x - Math.max(0, (viewport.clientWidth - card.offsetWidth) / 2);
+  }, [selected, columns.gridTemplateColumns]);
   function levelAt(e: PointerEvent<HTMLButtonElement>) {
     const rect = e.currentTarget.parentElement!.getBoundingClientRect();
     return Math.max(0, Math.min(100, Math.round((100 * (rect.bottom - e.clientY)) / rect.height)));
   }
   return (
-    <div className="st-flow" ref={scrolling}>
-      <div style={{ minWidth: parts.length * 122 }}>
-        <div className="st-blocks">
+    <div className="st-flow" ref={scrolling} role="region" aria-label="구간 순서와 에너지">
+      <div style={{ minWidth: width * Math.max(16, 116 / Math.min(...bars)) }}>
+        <div className="st-blocks" style={columns}>
           {parts.map((p, i) => (
             <Fragment key={i}>
               <button
@@ -60,6 +83,12 @@ export default function Flow({ song, selected, select, move, energy, connection 
                 }}
                 onClick={() => select(i)}
                 aria-pressed={i === selected}
+                aria-current={
+                  playingBar !== null && playingBar >= start[i] && playingBar < start[i] + bars[i]
+                    ? 'step'
+                    : undefined
+                }
+                title={partRange(song, i) + ' · ' + partLabel(p)}
                 data-color={(p.theme ?? i + 1) % 5}
               >
                 <span>
@@ -67,11 +96,20 @@ export default function Flow({ song, selected, select, move, energy, connection 
                   <GripVertical size={15} />
                 </span>
                 <b>{partLabel(p)}</b>
-                <Notes part={p} />
+                <span className="st-staff" style={{ backgroundSize: 100 / bars[i] + '% 100%' }}>
+                  <Notes part={p} />
+                </span>
               </button>
               {i + 1 < parts.length && connection(i)}
             </Fragment>
           ))}
+          {playingBar !== null && (
+            <i
+              aria-hidden="true"
+              className="st-now"
+              style={{ left: (100 * playingBar) / width + '%' }}
+            />
+          )}
         </div>
         <div className="st-curve-title">
           <Activity size={16} />
@@ -92,19 +130,13 @@ export default function Flow({ song, selected, select, move, energy, connection 
           >
             <defs>
               <linearGradient id="power" x1="0" x2="0" y1="0" y2="1">
-                <stop stopColor="#a2ca58" stopOpacity=".44" />
-                <stop offset="100%" stopColor="#a2ca58" stopOpacity=".06" />
+                <stop stopColor="var(--accent)" stopOpacity=".34" />
+                <stop offset="100%" stopColor="var(--accent)" stopOpacity=".04" />
               </linearGradient>
             </defs>
+            <path fill="url(#power)" d={path + ' V100 H0 Z'} />
             <path
-              fill="url(#power)"
-              d={
-                path +
-                (levels.length === 1 ? ' L100 100 L0 100Z' : ' L' + (width - 50) + ' 100 L50 100Z')
-              }
-            />
-            <path
-              stroke="#49804e"
+              stroke="var(--accent)"
               fill="none"
               strokeWidth={2.5}
               vectorEffect="non-scaling-stroke"
@@ -116,10 +148,8 @@ export default function Flow({ song, selected, select, move, energy, connection 
                 row.length > 1 && (
                   <polyline
                     key={i}
-                    points={row
-                      .map((n, j) => [100 * i + 6 + (88 * j) / (row.length - 1), 100 - n].join(','))
-                      .join(' ')}
-                    stroke="#527493"
+                    points={row.map((n, j) => [start[i] + j + 0.5, 100 - n].join(',')).join(' ')}
+                    stroke="var(--teal)"
                     strokeWidth={2}
                     strokeDasharray="4 3"
                     vectorEffect="non-scaling-stroke"
@@ -128,10 +158,19 @@ export default function Flow({ song, selected, select, move, energy, connection 
                 ),
             )}
           </svg>
+          {start.slice(1).map((bar) => (
+            <i
+              aria-hidden="true"
+              className="st-boundary"
+              key={bar}
+              style={{ left: (100 * bar) / width + '%' }}
+            />
+          ))}
           {levels.map((level, i) => (
             <button
               key={i}
               role="slider"
+              aria-orientation="vertical"
               aria-label={partLabel(parts[i]) + ' 에너지'}
               aria-valuemin={0}
               aria-valuemax={100}
@@ -140,7 +179,7 @@ export default function Flow({ song, selected, select, move, energy, connection 
                 detail[i] ? '마디 평균 ' + level + '%' : level + '% ' + textureLabel(level)
               }
               className="st-point"
-              style={{ left: ((i + 0.5) * 100) / parts.length + '%', top: 100 - level + '%' }}
+              style={{ left: (middle[i] * 100) / width + '%', top: 100 - level + '%' }}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -162,9 +201,15 @@ export default function Flow({ song, selected, select, move, energy, connection 
                   : ['ArrowDown', 'ArrowLeft'].includes(e.key)
                     ? -5
                     : 0;
-                if (d) {
+                if (d || e.key === 'Home' || e.key === 'End') {
                   e.preventDefault();
-                  energy(i, Math.min(100, Math.max(0, level + d)));
+                  const next =
+                    e.key === 'Home'
+                      ? 0
+                      : e.key === 'End'
+                        ? 100
+                        : Math.min(100, Math.max(0, level + d));
+                  if (next !== level) energy(i, next);
                 }
               }}
             >
@@ -172,7 +217,7 @@ export default function Flow({ song, selected, select, move, energy, connection 
             </button>
           ))}
         </div>
-        <div className="st-levels">
+        <div className="st-levels" style={columns}>
           {levels.map((level, i) => (
             <span key={i}>
               {detail[i]

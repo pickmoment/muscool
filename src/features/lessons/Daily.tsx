@@ -6,6 +6,7 @@ import ListeningDaily from './ListeningDaily';
 import MelodyPractice from '../melody-practice/MelodyPractice';
 import RhythmPractice from '../rhythm-practice/RhythmPractice';
 import './lessons.css';
+import './learning-layout.css';
 import { tasks, training } from '../../content/workshop';
 import { lessons } from '../../content/lessons';
 export default function Daily({
@@ -33,7 +34,7 @@ export default function Daily({
         <div className="mc-line">
           <a
             className="mc-icon"
-            aria-label="배우기로 돌아가기"
+            aria-label={origin ? `${origin.title} 수업으로 돌아가기` : '배우기로 돌아가기'}
             href={origin ? '#lessons/' + origin.id : '#lessons'}
           >
             <ArrowLeft size={19} />
@@ -42,13 +43,9 @@ export default function Daily({
             <h1>리듬 · 음감 연습</h1>
           </div>
         </div>
-        {origin && (
-          <a className="mc-btn" href={'#lessons/' + origin.id}>
-            {origin.title} 수업으로 돌아가기
-          </a>
-        )}
+        {origin && <small>{origin.title} 수업</small>}
       </div>
-      <div className="mc-stages" role="group" aria-label="오늘의 감각 훈련 선택">
+      <div className="mc-stages daily-modes" role="group" aria-label="감각 훈련 선택">
         {[
           { id: 'pulse' as const, icon: AudioLines },
           { id: 'reproduce' as const, icon: Drum },

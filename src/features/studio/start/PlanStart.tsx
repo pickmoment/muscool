@@ -47,7 +47,7 @@ export default function PlanStart({
                   .map((n, i) => [((i + 0.5) * 100) / levels.length, 100 - n].join(','))
                   .join(' ')}
                 fill="none"
-                stroke="#3e7750"
+                stroke="var(--accent)"
                 strokeWidth={2.5}
                 vectorEffect="non-scaling-stroke"
               />

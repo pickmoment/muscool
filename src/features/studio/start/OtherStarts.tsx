@@ -1,5 +1,4 @@
 import { lazy, useState } from 'react';
-import { AudioLines, Dices } from 'lucide-react';
 import { maxSongBars, newSong, changeMeter } from '../../../music/song';
 import { signatures, type Signature } from '../../../music/meter';
 import Hum from '../../compose/Hum';
@@ -43,8 +42,7 @@ export default function OtherStarts({
     <div className="seed-other">
       {mode === 'hum' ? (
         <>
-          <AudioLines size={50} />
-          <p>마이크에 한 음씩 흥얼거리세요. 가락을 확인하고 원하는 마디만 가져올 수 있어요.</p>
+          <p>한 음씩 흥얼거린 뒤 가져올 마디를 골라 보세요.</p>
           <small>
             마이크 권한이 필요해요. 녹음은 기기에서 처리하며 원본 음성을 저장하지 않아요.
           </small>
@@ -60,7 +58,6 @@ export default function OtherStarts({
         </>
       ) : (
         <>
-          <Dices size={50} />
           <p>차분한 가락부터 점점 높아지는 가락까지, 마디 수와 움직임을 골라 후보를 들어 보세요.</p>
           <button
             className="seed-go"

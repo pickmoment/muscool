@@ -3,12 +3,13 @@ import { partStartBar } from '../song';
 import type { Context } from './context';
 
 export type Scope = 'bar' | 'around' | 'solo';
-export function audition(ctx: Context, candidate: MeasureCandidate, scope: Scope) {
+export function audition(ctx: Context, candidate: MeasureCandidate, scope: Scope, current = false) {
   const { song, idx, bar, grid, prev, next } = ctx;
   const draft = { ...song, parts: [...song.parts] };
   const part = structuredClone(song.parts[idx]);
   draft.parts[idx] = part;
-  applyMeasureCandidate(part, bar, candidate, grid);
+  // Both sides of a comparison use the same mix and playback window.
+  if (!current) applyMeasureCandidate(part, bar, candidate, grid);
   if (scope === 'solo') {
     delete part.texture;
     delete part.orchestra;

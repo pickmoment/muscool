@@ -13,8 +13,8 @@
 }
 .mp-options > div {
   padding: 14px;
-  background: #f1f5ea;
-  border-radius: 15px;
+  background: var(--raised);
+  border-radius: 8px;
   display: grid;
   grid-template-rows: 1fr auto auto;
   gap: 8px;
@@ -28,14 +28,14 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  background: white;
+  background: var(--paper);
 }
 .mp-options .mc-btn[aria-pressed='true'] {
-  background: #d5eba1;
+  background: var(--sage);
 }
 .mc-practice summary,
 .mc-fold > summary {
-  color: #3a624c;
+  color: var(--teal);
   font-size: 14px;
   line-height: 1.6;
   font-weight: 600;
@@ -44,13 +44,13 @@
 }
 .mc-step-tip {
   padding: 14px 16px;
-  background: #f1f6e8;
-  border-radius: 14px;
+  background: var(--raised);
+  border-radius: 8px;
   margin: 0 0 12px;
 }
 .mc-panel .mc-step-tip p {
   margin: 0 0 10px;
-  color: #354e3a;
+  color: var(--accent);
   word-break: keep-all;
 }
 .mc-step-tip .mc-line {

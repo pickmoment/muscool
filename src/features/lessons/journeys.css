@@ -50,7 +50,7 @@
   font-weight: 700;
   font-size: 13px;
   gap: 6px;
-  color: #4f6f42;
+  color: var(--soft);
 }
 .jr-heading h1 {
   font-size: clamp(25px, 3vw, 35px);
@@ -61,7 +61,7 @@
 .jr-guide p,
 .jr-terms p {
   line-height: 1.7;
-  color: #546757;
+  color: var(--soft);
 }
 .jr-home p {
   font-size: 15px;
@@ -75,7 +75,7 @@
 .jr-other > * {
   border: 1px solid var(--line);
   background: var(--paper);
-  border-radius: 20px;
+  border-radius: 8px;
   min-width: 0;
 }
 .jr-cards article {
@@ -90,7 +90,7 @@
 .jr-cover {
   position: relative;
   padding: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   overflow: hidden;
 }
 .jr-cover .mc-art {
@@ -99,7 +99,8 @@
 .jr-cover span,
 .jr-cover i {
   position: absolute;
-  background: #fffef5eb;
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 750;
 }
@@ -108,7 +109,7 @@
   top: 13px;
   line-height: 28px;
   padding: 0 12px;
-  border-radius: 24px;
+  border-radius: 8px;
 }
 .jr-cover i {
   right: 15px;
@@ -121,14 +122,14 @@
 }
 .jr-cover:hover i,
 .jr-cover[aria-pressed='true'] i {
-  color: white;
-  background: var(--accent);
+  color: var(--ink);
+  background: var(--active);
 }
 .jr-cover em {
   position: absolute;
   bottom: 0;
   left: 0;
-  background: #dcef9f;
+  background: var(--sage);
   height: 5px;
 }
 .jr-copy {
@@ -165,11 +166,11 @@
 }
 .jr-other > * {
   padding: 17px 20px;
-  border-radius: 14px;
+  border-radius: 8px;
 }
 .jr-other > *:hover,
 .jr-resume:hover {
-  background: #e8efd9;
+  background: var(--raised);
 }
 .jr-other svg:last-child,
 .jr-resume span,
@@ -179,13 +180,13 @@
 .jr-resume,
 .jr-review {
   padding: 12px 20px 12px 12px;
-  background: #e4edd9;
-  border-radius: 16px;
+  background: var(--surface);
+  border-radius: 8px;
   margin-bottom: 18px;
   font-weight: 650;
 }
 .jr-review {
-  background: #fff0cf;
+  background: var(--sage);
   width: 100%;
   text-align: left;
   padding: 14px;
@@ -200,7 +201,7 @@
 }
 .jr-resume .mc-art {
   width: 62px;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 .jr-start,
 .jr-start label {
@@ -221,9 +222,9 @@
 .jr-notes textarea {
   padding: 10px;
   max-width: 100%;
-  background: white;
-  border-radius: 10px;
-  border: 1px solid #dfe5d9;
+  background: var(--paper);
+  border-radius: 8px;
+  border: 1px solid var(--line);
 }
 .jr-choice,
 .jr-record,
@@ -277,7 +278,7 @@
 .jr-shelf a,
 .jr-terms details {
   padding: 12px 0;
-  border-bottom: 1px solid #dfe5d9;
+  border-bottom: 1px solid var(--line);
 }
 .jr-terms summary,
 .jr-shelf summary,
@@ -308,28 +309,28 @@
   justify-content: center;
   gap: 9px;
   padding: 11px 8px;
-  background: #eaf0e4;
-  border-radius: 12px;
+  background: var(--raised);
+  border-radius: 8px;
   flex: 1 0 auto;
   font-weight: 600;
-  color: #48604d;
+  color: var(--soft);
 }
 .jr-steps span {
   font-size: 12px;
   display: grid;
   place-items: center;
-  background: #ffffffb3;
+  background: var(--paper);
   width: 22px;
   height: 22px;
   border-radius: 50%;
 }
 .jr-steps button[aria-current] {
-  color: white;
-  background: #24543f;
+  color: var(--ink);
+  background: var(--teal-bg);
 }
 .jr-steps button[aria-current] span {
-  background: #dbefaa;
-  color: #254734;
+  background: var(--sage);
+  color: var(--ink);
 }
 .jr-layout {
   display: grid;
@@ -341,7 +342,7 @@
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 8px;
   background: var(--paper);
 }
 .jr-guide h3 {
@@ -371,18 +372,18 @@
   min-height: 36px;
   margin-inline-start: 8px;
   padding: 6px 9px;
-  border-radius: 10px;
-  background: #ddefaf;
-  color: #28472a;
+  border-radius: 8px;
+  background: var(--sage);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .jr-theory {
-  background: #f0f4e9;
+  background: var(--raised);
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 13px;
 }
 .jr-editor .jr-theory p {
@@ -396,7 +397,7 @@
   margin: 10px 0;
 }
 .jr-examples .mc-btn {
-  border: 1px solid #d5dfcb;
+  border: 1px solid var(--line);
   min-height: 42px;
   padding: 7px 4px;
   display: flex;
@@ -404,11 +405,11 @@
   justify-content: center;
   gap: 5px;
   font-size: 13px;
-  border-radius: 10px;
-  background: #f8faf2;
+  border-radius: 8px;
+  background: var(--paper);
 }
 .jr-examples button[aria-pressed='true'] {
-  background: #ddefaf;
+  background: var(--sage);
 }
 .jr-more,
 .jr-ab,
@@ -449,14 +450,14 @@
   font-weight: 650;
 }
 .jr-track > button[aria-pressed='true'] .jr-score {
-  background: #e1edcd;
+  background: var(--sage);
 }
 .jr-score {
   display: flex;
   margin-top: 4px;
   border-radius: 6px;
   overflow: hidden;
-  background: #edf0e7;
+  background: var(--raised);
 }
 .jr-score > span {
   position: relative;
@@ -465,20 +466,20 @@
   border-left: 2px solid var(--paper);
 }
 .jr-score .is-on {
-  background: #c1df84;
+  background: var(--sage);
 }
 .jr-score i,
 .jr-score em {
   position: absolute;
   height: 4px;
   border-radius: 4px;
-  background: var(--accent);
+  background: var(--active);
   min-width: 2px;
 }
 .jr-score em {
   width: 3px;
   bottom: 0;
-  background: #c06625;
+  background: var(--danger-bg);
 }
 .jr-work .mc-stages {
   margin-bottom: 12px;
@@ -562,7 +563,7 @@
     grid-template-columns: 32% minmax(0, 1fr);
     gap: 11px;
     padding: 10px;
-    border-radius: 16px;
+    border-radius: 8px;
   }
   .jr-cover .mc-art {
     height: 100%;
@@ -575,7 +576,7 @@
     top: 8px;
     line-height: 24px;
     padding: 0 7px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .jr-cover i {
     width: 35px;
@@ -591,7 +592,7 @@
     font-size: 13px;
   }
   .jr-copy small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .jr-copy h2 {
     margin: 3px 0;

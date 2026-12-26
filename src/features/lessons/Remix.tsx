@@ -61,7 +61,7 @@ const topics = [
     pattern: (r: number, b: number) => (b === 7 ? r === 0 : r <= b),
   },
 ];
-const colors = ['#e7ee97', '#ffbe91', '#a8d8fd', '#9ee2c2'];
+const colors = ['var(--accent)', 'var(--violet)', 'var(--teal)', 'var(--amber)'];
 function mini(events: Sound[][], row: number) {
   return (
     <svg viewBox="0 0 64 32" preserveAspectRatio="none" aria-hidden="true">

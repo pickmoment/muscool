@@ -1,8 +1,8 @@
 .modal.structure-designer {
   max-width: 800px;
   padding: 20px 24px 0;
-  background: #fffefa;
-  color: #204533;
+  background: var(--paper);
+  color: var(--teal);
   overscroll-behavior: contain;
 }
 .structure-designer h2 {
@@ -21,10 +21,10 @@
   min-height: 34px;
   padding: 6px 10px;
   font: inherit;
-  background: white;
-  color: #224d3a;
+  background: var(--paper);
+  color: var(--teal);
   border-radius: 8px;
-  border: 1px solid #d6e0d2;
+  border: 1px solid var(--line);
 }
 .sd-content button,
 .sd-summary,
@@ -45,16 +45,16 @@
   opacity: 0.45;
 }
 .sd-content button:not(:disabled, [aria-pressed='true'], .sd-apply):hover {
-  border-color: #5e8353;
-  background: #eef6e6;
-  color: #234531;
+  border-color: var(--accent);
+  background: var(--raised);
+  color: var(--ink);
 }
 .sd-summary {
-  color: #567060;
+  color: var(--soft);
   margin-bottom: 12px;
 }
 .sd-summary b {
-  color: #204533;
+  color: var(--teal);
 }
 .sd-actions strong {
   margin-right: auto;
@@ -69,14 +69,14 @@
   gap: 4px;
   min-width: 0;
   font-weight: 600;
-  color: #4a6554;
+  color: var(--soft);
 }
 .sd-content input,
 .sd-content select {
   width: 100%;
-  color: #244837;
+  color: var(--teal);
   margin: 0;
-  accent-color: #326046;
+  accent-color: var(--accent);
 }
 .sd-content input[type='checkbox'] {
   width: 16px;
@@ -101,11 +101,11 @@
   width: auto;
 }
 .sd-target button {
-  background: #e6efd9;
+  background: var(--raised);
 }
 .sd-hint {
   margin: 9px 0 12px;
-  color: #566e5c;
+  color: var(--soft);
   line-height: 1.5;
 }
 .sd-strip {
@@ -127,7 +127,7 @@
   align-content: space-between;
   gap: 4px;
   text-align: left;
-  background: #f2f5ed;
+  background: var(--raised);
   padding: 8px;
 }
 .sd-strip i {
@@ -135,18 +135,18 @@
   bottom: 0;
   left: 0;
   right: 0;
-  background: #dceaca;
+  background: var(--sage);
   z-index: -1;
 }
 .sd-strip button[aria-pressed='true'] {
-  outline: 2px solid #366446;
+  outline: 2px solid var(--teal);
   outline-offset: -2px;
 }
 .sd-strip button[aria-pressed='true'] i {
-  background: #bbdba2;
+  background: var(--sage);
 }
 .sd-strip button[data-playing='true'] i {
-  background: #ffda8b;
+  background: var(--amber-bg);
 }
 .sd-strip strong {
   white-space: nowrap;
@@ -156,7 +156,7 @@
   font-size: 15px;
 }
 .sd-strip span {
-  font-size: 11px;
+  font-size: 12px;
 }
 .sd-arcs {
   margin: 6px 0 12px;
@@ -168,9 +168,9 @@
 }
 .sd-panel {
   padding: 14px;
-  background: #f2f5ed;
-  border: 1px solid #dfe6d8;
-  border-radius: 14px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }
 .sd-fields {
   display: grid;
@@ -181,14 +181,14 @@
 .sd-content footer {
   position: sticky;
   bottom: 0;
-  background: #fffefa;
-  border-top: 1px solid #dfe6d8;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
   padding: 13px 0 16px;
 }
 .sd-content .sd-apply,
 .sd-actions button[aria-pressed='true'] {
-  background: #24543f;
-  color: white;
+  background: var(--teal-bg);
+  color: var(--ink);
 }
 .sd-content .sd-apply {
   margin-left: auto;

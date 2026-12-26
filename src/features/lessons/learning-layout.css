@@ -1,0 +1,349 @@
+.academy .ac-nav {
+  gap: 8px;
+  margin: 16px 0 12px;
+}
+.academy .ac-nav h1 {
+  font-size: 22px;
+}
+.academy .ac-nav nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.academy .ac-nav a {
+  min-height: 34px;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.academy .ac-nav a:is([aria-current], :hover) {
+  background: var(--sage);
+  color: var(--accent);
+}
+.academy .ac-intro {
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 30%);
+  align-items: stretch;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+}
+.academy .ac-start,
+.ac-next {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.academy .ac-start {
+  min-width: 0;
+  padding: 12px 14px;
+}
+.academy .ac-progress {
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.ac-progress progress {
+  width: 80px;
+  height: 7px;
+  margin-left: auto;
+  accent-color: var(--accent);
+}
+.academy .ac-start h2 {
+  margin: 6px 0 3px;
+  font-size: clamp(17px, 2vw, 20px);
+  letter-spacing: -0.04em;
+}
+.academy .ac-start p {
+  max-width: none;
+  color: var(--soft);
+  font-size: 13px;
+}
+.ac-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.academy .ac-start .mc-primary {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 10px;
+  margin: 0;
+  font-size: 13px;
+  border-radius: 6px;
+}
+.ac-start-actions small,
+.ac-next small {
+  color: var(--soft);
+  font-size: 12px;
+}
+.ac-practice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.ac-next {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  padding: 6px 10px;
+  color: var(--ink);
+}
+.ac-next:hover {
+  border-color: var(--accent);
+}
+.ac-next svg:first-child {
+  color: var(--accent);
+}
+.ac-next b,
+.ac-next small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ac-next b {
+  font-size: 13px;
+}
+.academy .ac-subhead {
+  gap: 6px;
+  margin: 16px 0 8px;
+}
+.academy .ac-subhead h2 {
+  font-size: 17px;
+}
+.academy .ac-subhead label {
+  border-radius: 6px;
+  border-color: var(--edge);
+  padding-inline: 9px;
+}
+.academy .ac-subhead input {
+  min-height: 34px;
+  padding: 3px 0;
+}
+.academy .ac-subhead label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.academy .ac-subhead input:focus-visible {
+  outline: 0;
+}
+.academy .ac-map {
+  gap: 8px;
+}
+.academy .ac-units button {
+  min-height: 42px;
+  padding: 5px 10px;
+  gap: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--soft);
+  font-size: 13px;
+}
+.academy .ac-units button:hover,
+.academy .ac-row:hover {
+  background: var(--raised);
+}
+.academy .ac-units button[aria-pressed='true'] {
+  background: var(--sage);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.academy .ac-units small {
+  font-size: 11px;
+}
+.academy .ac-list {
+  border-radius: 8px;
+  overflow: visible;
+}
+.academy .ac-lead {
+  padding: 8px 12px;
+  border-radius: 7px 7px 0 0;
+  background: var(--raised);
+}
+.academy .ac-lead h3,
+.academy .ac-row b,
+.academy .ac-project b {
+  font-size: 14px;
+}
+.academy .ac-lead p,
+.academy .ac-row p,
+.academy .ac-project p {
+  color: var(--soft);
+  margin-top: 2px;
+  line-height: 1.45;
+  font-size: 12px;
+}
+.academy .ac-row {
+  padding: 0 10px;
+  gap: 8px;
+}
+.academy .ac-row:last-child {
+  border-radius: 0 0 7px 7px;
+}
+.academy .ac-row button {
+  min-width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--sage);
+  color: var(--accent);
+}
+.academy .ac-row button[aria-pressed='true'],
+.academy .ac-row button:hover {
+  background: var(--accent);
+  color: var(--bg);
+}
+.academy .ac-row a {
+  min-width: 0;
+  padding: 7px 0;
+}
+.academy .ac-row a small {
+  font-size: 11px;
+}
+.ac-explore {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  align-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+.academy .ac-desk,
+.academy .ac-project {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 10px 12px;
+  margin: 0;
+}
+.academy .ac-desk p {
+  color: var(--soft);
+}
+.academy .ac-desk .mc-line button {
+  min-height: 34px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+}
+.academy .ac-project:hover {
+  border-color: var(--accent);
+}
+.learn-studio h1,
+.learn-daily .mc-head h1 {
+  font-size: 20px;
+}
+.learn-studio .mc-head small,
+.learn-daily .mc-head small {
+  color: var(--soft);
+  font-size: 12px;
+}
+.learn-studio .mc-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 28%);
+  gap: 10px;
+}
+.learn-studio .mc-panel,
+.learn-studio .mc-coach,
+.learn-studio .mc-timeline {
+  padding: 12px;
+  border-radius: 8px;
+}
+.learn-studio .mc-coach h3 {
+  font-size: 14px;
+}
+.learn-studio .mc-coach details + details {
+  border-top: 1px solid var(--line);
+}
+.learn-studio .mc-coach summary {
+  min-height: 34px;
+  padding-block: 8px;
+}
+.learn-studio .lesson-goal {
+  font-size: 13px;
+  color: var(--ink);
+}
+.learn-studio .workshop .workshop-task {
+  font-size: 14px;
+  margin: 4px 0;
+}
+.learn-studio .mc-coach .workshop-steps {
+  grid-template-columns: 1fr;
+  gap: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+.learn-studio .workshop .live-player {
+  margin-top: 10px;
+}
+.learn-daily .daily-modes button {
+  min-height: 36px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+@media (max-width: 900px) {
+  .learn-studio .mc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .academy .ac-nav h1 {
+    font-size: 20px;
+  }
+  .academy .ac-nav nav {
+    width: 100%;
+  }
+  .academy .ac-nav a {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .academy .ac-intro,
+  .ac-explore {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .academy .ac-start {
+    padding: 10px;
+  }
+  .academy .ac-row button {
+    min-width: 44px;
+  }
+  .learn-studio .mc-head > .mc-line {
+    flex-wrap: wrap;
+  }
+  .learn-studio .mc-head > .mc-line:first-child h1 {
+    max-width: calc(100% - 50px);
+  }
+  .learn-studio .mc-head > .mc-line:first-child small {
+    flex: 1 0 100%;
+  }
+  .learn-daily .daily-modes {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow: auto;
+  }
+  .learn-daily .daily-modes button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .academy .ac-nav a,
+  .academy .ac-subhead input,
+  .academy .ac-start .mc-primary,
+  .academy .ac-units button,
+  .academy .ac-row button,
+  .academy .ac-desk > button,
+  .academy .ac-desk .mc-line button,
+  .academy .ac-remix,
+  .learn-studio .mc-coach summary,
+  .learn-studio .mc-head :is(button, a),
+  .learn-studio .workshop .mc-btn,
+  .learn-daily .daily-modes button {
+    min-height: 44px;
+  }
+}

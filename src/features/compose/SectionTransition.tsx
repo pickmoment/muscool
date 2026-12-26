@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { ArrowRight, GitMerge } from 'lucide-react';
-import { partLabel } from '../../music/song';
+import { partLabel, partStartBar, songBars } from '../../music/song';
 import { Modal } from '../../shared/Modal';
 import type { Editor } from './Composer';
 
@@ -32,7 +32,10 @@ export default function SectionTransition(props: TransitionProps & { slot?: bool
               ' 연결 설계'
             : undefined
         }
-        style={slot ? { left: (100 * (before + 1)) / song.parts.length + '%' } : undefined}
+        aria-haspopup="dialog"
+        style={
+          slot ? { left: (100 * partStartBar(song, before + 1)) / songBars(song) + '%' } : undefined
+        }
         onClick={() => {
           transport.stop();
           setOpen(true);

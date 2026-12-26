@@ -78,7 +78,7 @@ export default function TransitionMap({
             </strong>
             <svg viewBox="0 0 100 86" preserveAspectRatio="none" role="img" aria-label={summary}>
               {[37, 46, 64].map((y) => (
-                <path key={y} d={'M0 ' + y + 'h100'} stroke="#254930" opacity=".12" />
+                <path key={y} d={'M0 ' + y + 'h100'} stroke="var(--ink)" opacity=".16" />
               ))}
               {hits.map((hit, j) => (
                 <rect
@@ -93,21 +93,21 @@ export default function TransitionMap({
                   height={hit.channel === 9 ? 4 : 3.4}
                   fill={
                     hit.channel === 0
-                      ? '#206148'
+                      ? 'var(--accent)'
                       : hit.channel === 1
-                        ? '#927233'
+                        ? 'var(--violet)'
                         : hit.channel === 2
-                          ? '#4965a6'
+                          ? 'var(--teal)'
                           : hit.channel === 9
-                            ? '#bc5b36'
-                            : '#8a609e'
+                            ? 'var(--amber)'
+                            : 'var(--blue)'
                   }
                 />
               ))}
               {active === absolute && (
                 <path
                   d={'M' + (100 * (step % size)) / size + ' 0v86'}
-                  stroke="#183e31"
+                  stroke="var(--ink)"
                   strokeWidth={1.4}
                 />
               )}

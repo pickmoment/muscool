@@ -1,9 +1,9 @@
 .live-player {
   margin-block: 12px;
-  background: #eef3e8;
+  background: var(--raised);
   padding: 12px;
-  border: 1px solid #d9e2cf;
-  border-radius: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }
 .live-actions,
 .live-settings,
@@ -38,17 +38,17 @@
 }
 .mc .live-sources button {
   flex: 1 1 auto;
-  background: white;
+  background: var(--paper);
   font-size: 13px;
   font-weight: 600;
-  border: 1px solid #d9e2cf;
+  border: 1px solid var(--line);
   min-height: 39px;
   padding: 6px 10px;
-  border-radius: 10px;
+  border-radius: 8px;
   color: var(--ink);
 }
 .mc .live-sources button[aria-pressed='true'] {
-  background: #d8e9c9;
+  background: var(--sage);
   box-shadow: inset 0 0 0 1px var(--accent);
   color: var(--accent);
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { lessons } from '../content/lessons';
 import { sceneLesson, concepts } from '../content/journeys';
 import { insights } from '../content/insights';
-import { startCourse } from './course';
+import { addSection, startCourse } from './course';
 import { isCourseWork, studioCopy } from './lessonTransfer';
 import { parseSong } from './song';
 import { sounds } from '../audio/score';
@@ -34,6 +34,21 @@ describe('이론을 실제 편집으로 이어 가기', () => {
       expect(work.song.parts[0].melody).not.toBe(original.song.parts[0].melody);
     });
   }
+  it('실습에서 선택한 응답 구간 마디를 동일한 드럼 도구에서 연다', () => {
+    const lesson = lessons.find(({ id }) => id === 'pulse')!;
+    const original = startCourse(lesson);
+    addSection(original.song, true);
+    const copy = studioCopy(original.song, lesson, { bar: 6, panel: '리듬' });
+    expect(copy).toMatchObject({
+      stage: 2,
+      editorSection: true,
+      part: 1,
+      editorBar: 2,
+      editorTab: '리듬',
+    });
+    expect(copy.song.parts[1]).toEqual(original.song.parts[1]);
+    expect(copy.song.parts[1]).not.toBe(original.song.parts[1]);
+  });
   it('화음의 실제 배치대로 낱음을 짚은 뒤 한 번에 들려준다', () => {
     for (const chord of ['C', 'Cm', 'Csus2', 'Csus4', 'F', 'G', 'Am'] as const) {
       const { song, stride } = unpackChord(chord, 90);

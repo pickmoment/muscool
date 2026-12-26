@@ -1,0 +1,436 @@
+.sk-home {
+  padding: 16px 0 28px;
+}
+.sk-home .sk-title {
+  flex-wrap: nowrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.sk-home .sk-title h1 {
+  flex-shrink: 0;
+  font-size: 22px;
+}
+.seed-resume {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.seed-resume > svg {
+  color: var(--accent);
+}
+.sk-home .seed-resume strong,
+.seed-resume small {
+  display: block;
+  max-width: 38ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seed-resume strong {
+  font-size: 13px;
+}
+.seed-resume small {
+  color: var(--soft);
+  font-size: 12px;
+}
+.sk-home .seed-resume a {
+  min-height: 32px;
+  padding: 0 9px;
+  color: var(--accent);
+  background: var(--sage);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.sk-home .seed-resume a:hover {
+  border-color: var(--accent);
+}
+.sk-home .seed-layout {
+  grid-template-columns: minmax(245px, 27%) minmax(0, 1fr);
+  gap: 12px;
+}
+.sk-home .seed-menu,
+.sk-home .seed-board {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: none;
+}
+.sk-home .seed-menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px;
+}
+.seed-quick,
+.sk-home .seed-other-methods section > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.sk-home .seed-menu button {
+  justify-content: flex-start;
+  min-height: 36px;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--ink);
+  text-align: left;
+  font-size: 13px;
+}
+.sk-home .seed-menu button svg {
+  color: var(--soft);
+}
+.sk-home .seed-menu button:hover {
+  border-color: var(--soft);
+}
+.sk-home .seed-menu button[aria-pressed='true'] {
+  background: var(--sage);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sk-home .seed-menu button[aria-pressed='true'] svg {
+  color: inherit;
+}
+.sk-home .seed-menu .seed-more {
+  margin: 0;
+  background: transparent;
+  color: var(--soft);
+}
+.seed-more svg {
+  margin-left: auto;
+}
+.seed-more strong {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.sk-home .seed-other-methods section {
+  display: block;
+  margin: 0;
+}
+.sk-home .seed-other-methods section + section {
+  margin-top: 8px;
+}
+.sk-home .seed-other-methods h2 {
+  display: block;
+  color: var(--soft);
+  font-size: 12px;
+  margin: 0 0 4px;
+}
+.sk-home .seed-guide {
+  margin: 0;
+  padding: 4px 0 0;
+  color: var(--soft);
+  justify-content: flex-start;
+  min-height: 32px;
+  border: 0;
+}
+.sk-home .seed-board-head {
+  padding: 12px 16px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+.sk-home .seed-board-head h2 {
+  font-size: 17px;
+}
+.sk-home .seed-board-head p {
+  color: var(--soft);
+  max-width: none;
+  margin-top: 3px;
+  font-size: 13px;
+}
+.sk-home .seed-body {
+  padding: 14px 16px;
+}
+.sk-home .seed-controls {
+  gap: 12px;
+}
+.sk-home .seed-line > label,
+.sk-home .seed-tempo,
+.sk-home .seed-track span,
+.sk-home .seed-bass label,
+.sk-home .seed-chords label {
+  color: var(--soft);
+}
+.sk-home .seed-controls select,
+.sk-home .seed-edit button,
+.sk-home .seed-options button,
+.sk-home .seed-formats button,
+.sk-home .seed-play {
+  min-height: 36px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--ink);
+}
+.sk-home .seed-controls button:hover:not(:disabled),
+.sk-home .seed-controls select:hover {
+  border-color: var(--soft);
+}
+.sk-home .seed-options button[aria-pressed='true'],
+.sk-home .seed-formats button[aria-pressed='true'] {
+  background: var(--sage);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sk-home .seed-track span,
+.sk-home .seed-bass label,
+.sk-home .seed-chords label {
+  background: var(--raised);
+}
+.sk-home .seed-track .filled,
+.sk-home .seed-chords b {
+  color: var(--accent);
+  background: var(--sage);
+}
+.sk-home .seed-track .next {
+  outline-color: var(--accent);
+}
+.sk-home .seed-track .now,
+.sk-home .seed-bass label[data-now='true'],
+.sk-home .seed-chords label[data-now='true'] {
+  background: var(--amber, #ffbe77);
+  color: var(--bg);
+}
+.sk-home .seed-launch {
+  padding-top: 10px;
+}
+.sk-home .seed-launch button,
+.sk-home .seed-go {
+  min-height: 38px;
+  border-radius: 6px;
+}
+.sk-home .seed-go {
+  background: var(--accent);
+  color: var(--bg);
+}
+.sk-home .seed-go:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.sk-home .seed-other {
+  min-height: auto;
+  align-items: flex-start;
+  text-align: left;
+  padding: 0;
+  gap: 10px;
+}
+.sk-home .seed-other p {
+  font-size: 14px;
+  max-width: none;
+}
+.seed-keyboard,
+.sk-home .seed-grid {
+  overflow: auto;
+  border-radius: 7px;
+}
+.sk-home .seed-grid {
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.sk-home .seed-grid > div {
+  grid-template-columns: 44px repeat(16, minmax(24px, 1fr));
+  gap: 3px;
+}
+.sk-home .seed-grid > div > span:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  background: var(--bg);
+}
+.sk-home .seed-grid button {
+  border: 1px solid var(--edge);
+  background: var(--raised);
+}
+.sk-home .seed-grid button:nth-child(4n + 2) {
+  border-left-color: var(--soft);
+}
+.sk-home .seed-grid button[aria-pressed='true'] {
+  background: var(--accent);
+}
+.sk-home .seed-grid [data-drum='snare'] button[aria-pressed='true'] {
+  background: var(--amber, #ffbe77);
+}
+.sk-home .seed-grid [data-drum='hat'] button[aria-pressed='true'] {
+  background: var(--teal, #7de2ca);
+}
+.sk-home .seed-grid button[data-now='true'] {
+  outline: 2px solid var(--amber, #ffbe77);
+  outline-offset: -2px;
+}
+.sk-home .seed-grid button:focus-visible,
+.sk-home .seed-keys button:focus-visible {
+  z-index: 2;
+  outline: 2px solid var(--teal, #7de2ca);
+  outline-offset: -2px;
+}
+.sk-home .seed-white {
+  height: 100px;
+  background: #e9eeea;
+  color: #1b2123;
+  box-shadow: 0 2px 0 #aab5ac;
+}
+.sk-home .seed-white small {
+  color: #414e44;
+}
+.sk-home .seed-white:hover,
+.sk-home .seed-white[data-playing='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.sk-home .seed-white:is(:hover, [data-playing='true']) small {
+  color: inherit;
+}
+.sk-home .seed-black {
+  background: #222e2b;
+  box-shadow: 0 2px 0 #101412;
+}
+.sk-home .seed-black[data-playing='true'] {
+  background: #608369;
+}
+.sk-home .sk-options,
+.sk-home .sk-genres,
+.sk-home .sk-fields {
+  gap: 8px;
+}
+.sk-home .sk-genres button,
+.sk-home .sk-enter {
+  min-height: 36px;
+  padding: 5px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.mc .sk-home .sk-fields select {
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border-color: var(--edge);
+  font-size: 13px;
+}
+.sk-home .sk-enter {
+  background: var(--accent);
+  color: var(--bg);
+}
+.sk-home .sk-score {
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+.sk-home .sk-cover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0 8px;
+}
+.sk-home .sk-cover p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--soft);
+}
+.sk-home .sk-strip > div {
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--accent);
+}
+.sk-home .sk-strip > div[data-theme='2'] {
+  color: var(--teal);
+}
+.sk-home .sk-strip > div[data-theme='3'] {
+  color: var(--amber);
+}
+.sk-home .sk-strip > div[data-active='true'] {
+  transform: none;
+  border-color: var(--amber);
+  box-shadow: none;
+}
+.sk-home .sk-audition {
+  margin-top: 8px;
+}
+.sk-home .sk-audition button {
+  border-radius: 6px;
+}
+.sk-home .sk-progress i {
+  background: var(--amber);
+}
+
+@media (max-width: 780px) {
+  .sk-home .seed-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .seed-quick {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sk-home .seed-menu .seed-quick button {
+    justify-content: center;
+  }
+}
+@media (max-width: 780px), (pointer: coarse) {
+  .sk-home .seed-menu button,
+  .sk-home .seed-guide,
+  .sk-home .seed-resume a,
+  .sk-home .seed-controls select,
+  .sk-home .seed-controls button:not(.seed-white, .seed-black),
+  .sk-home .seed-go,
+  .sk-home .sk-genres button,
+  .sk-home .sk-enter,
+  .mc .sk-home .sk-fields select {
+    min-height: 44px;
+  }
+  .sk-home .seed-grid > div {
+    grid-template-columns: 44px repeat(16, 44px);
+  }
+  .sk-home .seed-keys {
+    min-width: 376px;
+  }
+  .sk-home .seed-black {
+    width: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .sk-home .sk-title {
+    display: grid;
+    gap: 8px;
+  }
+  .sk-home .sk-title h1 {
+    font-size: 20px;
+  }
+  .sk-home .seed-menu,
+  .sk-home .seed-board-head,
+  .sk-home .seed-body {
+    padding-inline: 10px;
+  }
+  .sk-home .seed-guide {
+    padding-block: 0;
+  }
+  .sk-home .seed-quick button {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .sk-home .seed-quick svg {
+    width: 13px;
+  }
+}
+
+@media (max-width: 340px) {
+  .sk-home .seed-quick svg {
+    display: none;
+  }
+}

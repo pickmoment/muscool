@@ -198,8 +198,8 @@ export default function EnergyCurve({
                   y2="100"
                   gradientUnits="userSpaceOnUse"
                 >
-                  <stop stopColor="#9fca45" stopOpacity=".48" />
-                  <stop offset="100%" stopColor="#9fca45" stopOpacity=".08" />
+                  <stop stopColor="var(--accent)" stopOpacity=".28" />
+                  <stop offset="100%" stopColor="var(--accent)" stopOpacity=".04" />
                 </linearGradient>
               </defs>
               <path
@@ -209,7 +209,7 @@ export default function EnergyCurve({
               <path
                 fill="none"
                 d={line}
-                stroke="#49804e"
+                stroke="var(--accent)"
                 strokeWidth="2.5"
                 vectorEffect="non-scaling-stroke"
               />

@@ -1,0 +1,321 @@
+.music-library {
+  --library-columns: 40px minmax(0, 1fr) 4.5rem 5rem 7.5rem 4rem 8.25rem;
+  max-width: 1060px;
+  margin: auto;
+  padding: 16px 0 28px;
+}
+.library-header,
+.library-actions,
+.library-controls,
+.library-search,
+.library-filters,
+.library-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.library-header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.library-header h1 {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+.library-actions .mc-btn,
+.music-library .library-actions .mc-primary,
+.library-row-actions .mc-btn {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.library-controls {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.library-search {
+  flex: 0 1 260px;
+  min-width: 0;
+  padding-inline: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--soft);
+}
+.library-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  font-size: 13px;
+}
+.library-search input::placeholder {
+  color: var(--soft);
+}
+.library-search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.library-search input:focus-visible {
+  outline: 0;
+}
+.library-filters {
+  gap: 4px;
+}
+.library-filters button {
+  min-height: 34px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding-inline: 10px;
+  background: var(--paper);
+  color: var(--soft);
+  font-size: 13px;
+}
+.library-filters button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--sage);
+  color: var(--accent);
+  font-weight: 650;
+}
+.library-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+  margin-left: auto;
+  white-space: nowrap;
+}
+.library-list {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.library-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.library-columns,
+.library-row {
+  display: grid;
+  grid-template-columns: var(--library-columns);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.library-columns {
+  border-radius: 7px 7px 0 0;
+  background: var(--raised);
+  color: var(--soft);
+  font-size: 12px;
+}
+.library-row {
+  border-top: 1px solid var(--line);
+}
+.library-row:last-child {
+  border-radius: 0 0 7px 7px;
+}
+.library-row:hover {
+  background: var(--raised);
+}
+.library-play {
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.library-play .mc-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.32;
+  z-index: -1;
+}
+.library-play[aria-pressed='true'] {
+  color: var(--bg);
+  background: var(--accent);
+}
+.library-play[aria-pressed='true'] .mc-art {
+  visibility: hidden;
+}
+.library-title {
+  min-width: 0;
+}
+.library-title h2 {
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.library-title small {
+  color: var(--soft);
+  font-size: 11px;
+}
+.library-details,
+.library-details > div {
+  display: contents;
+}
+.library-details dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.library-details dd {
+  margin: 0;
+  color: var(--soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.library-row-actions {
+  justify-content: flex-end;
+  gap: 4px;
+}
+.library-row-actions .mc-btn svg {
+  flex: none;
+}
+.library-more {
+  position: relative;
+}
+.library-more > .mc-icon {
+  width: 32px;
+  height: 36px;
+  border-radius: 6px;
+}
+.library-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 4;
+  min-width: 148px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: 0 8px 24px #0006;
+}
+.library-options button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.library-options button:hover {
+  background: var(--paper);
+  color: var(--accent);
+}
+.library-options button:last-child {
+  color: var(--danger);
+}
+.library-empty,
+.library-no-results {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--soft);
+}
+.library-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.library-empty h2 {
+  font-size: 15px;
+  color: var(--ink);
+}
+.library-storage {
+  margin-block: 10px 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .library-columns {
+    display: none;
+  }
+  .library-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'play title actions' 'play details actions';
+    column-gap: 8px;
+    row-gap: 2px;
+    padding: 8px;
+  }
+  .library-row:first-child {
+    border-top: 0;
+    border-radius: 7px 7px 0 0;
+  }
+  .library-play {
+    grid-area: play;
+    width: 44px;
+    height: 44px;
+  }
+  .library-title {
+    grid-area: title;
+  }
+  .library-details {
+    grid-area: details;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 5px;
+    margin: 0;
+  }
+  .library-details > div:not(:first-child) dd::before {
+    content: '·';
+    margin-right: 5px;
+  }
+  .library-row-actions {
+    grid-area: actions;
+  }
+  .library-row-actions .mc-btn {
+    padding-inline: 6px;
+  }
+  .library-row-actions .mc-btn svg {
+    display: none;
+  }
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .library-options button,
+  .library-filters button,
+  .library-actions .mc-btn,
+  .music-library .library-actions .mc-primary,
+  .library-row-actions .mc-btn,
+  .library-more > .mc-icon,
+  .library-search input {
+    min-height: 44px;
+  }
+  .library-more > .mc-icon {
+    width: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .library-search {
+    flex-basis: 100%;
+  }
+  .library-controls {
+    gap: 6px;
+  }
+}

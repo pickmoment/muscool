@@ -28,18 +28,18 @@
   border-radius: 6px;
 }
 .roll-octaves button[aria-pressed='true'] {
-  background: var(--ink);
-  color: white;
+  background: var(--active);
+  color: var(--ink);
 }
 .roll-legend span::before {
   content: '';
   width: 10px;
   height: 10px;
   border-radius: 3px;
-  background: #9aba97;
+  background: var(--accent);
 }
 .roll-legend [data-tone='chord']::before {
-  background: #dfaf53;
+  background: var(--amber);
 }
 .mc-grid.fine.roll-free {
   grid-template-columns: 40px repeat(var(--grid-steps), minmax(0, 1fr));
@@ -53,28 +53,28 @@
   font-size: 12px;
 }
 .mc-grid.fine.roll-free .mc-key {
-  background: #404540;
-  color: #fff;
+  background: var(--deep);
+  color: var(--ink);
 }
 .mc-grid.fine.roll-free [data-tone='scale'] .mc-key {
-  background: #cde3c6;
-  color: #264435;
+  background: var(--sage);
+  color: var(--ink);
 }
 .mc-grid.fine.roll-free [data-tone='chord'] .mc-key {
-  background: #f9d995;
-  color: #573b11;
+  background: var(--amber-bg);
+  color: var(--amber);
 }
 .mc-grid.fine.roll-free .mc-cell[data-tone='outside']:not(.filled) {
-  background: #ececea;
+  background: var(--raised);
 }
 .mc-grid.fine.roll-free .mc-cell[data-tone='outside']::after {
   content: none;
 }
 .mc-grid.fine.roll-free .mc-cell[data-tone='chord']:not(.filled) {
-  background: #fbf3df;
+  background: var(--sage);
 }
 .mc-grid.fine.roll-free .mc-cell[data-tone='chord']::after {
-  background: #daba77;
+  background: var(--amber);
 }
 @media (max-width: 640px) {
   .mc-grid.fine.roll-free .mc-key,

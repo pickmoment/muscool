@@ -1,9 +1,9 @@
 .ec-curve {
   min-width: 0;
   padding: 9px 10px 6px;
-  border-radius: 12px;
-  background: #f1f5ec;
-  color: #214b39;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--teal);
   user-select: none;
   font-variant-numeric: tabular-nums;
 }
@@ -17,8 +17,8 @@
   font-size: 13px;
 }
 .ec-title span {
-  color: #526c5e;
-  font-size: 11px;
+  color: var(--soft);
+  font-size: 12px;
 }
 .ec-scroll {
   overflow-x: auto;
@@ -31,8 +31,8 @@
   position: relative;
   height: 108px;
   margin: 17px 0;
-  background: linear-gradient(#d6e2cf 1px, transparent 1px) 0 0 / 100% 25%;
-  box-shadow: 0 1px #d6e2cf;
+  background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 25%;
+  box-shadow: 0 1px var(--line);
   cursor: crosshair;
   touch-action: none;
 }
@@ -74,37 +74,37 @@
   content: '';
   width: 13px;
   height: 13px;
-  border: 2px solid #3e7144;
+  border: 2px solid var(--accent);
   border-radius: 50%;
-  background: white;
+  background: var(--paper);
 }
 .ec-lane[data-selected='true'] .ec-handle::before,
 .ec-handle:is(:hover, :focus-visible)::before {
-  background: #c6e76d;
-  border-color: #1e4b35;
+  background: var(--accent);
+  border-color: var(--teal);
   box-shadow: 0 0 0 3px #57843230;
 }
 .ec-curve .ec-handle[aria-disabled='true'] {
   cursor: not-allowed;
 }
 .ec-curve .ec-handle[aria-disabled='true']::before {
-  background: #dbe3da;
-  border-color: #60766a;
+  background: var(--surface);
+  border-color: var(--accent);
   border-radius: 3px;
 }
 .ec-handle:focus-visible {
-  outline: 2px solid #27543a;
+  outline: 2px solid var(--teal);
   outline-offset: -1px;
 }
 .ec-handle span {
   position: absolute;
   white-space: nowrap;
   bottom: 100%;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 14px;
   font-weight: 650;
-  color: #214b39;
-  background: #f1f5ecdc;
+  color: var(--teal);
+  background: var(--paper);
   border-radius: 4px;
   padding: 0 2px;
   pointer-events: none;
@@ -127,14 +127,14 @@
   padding: 0 2px;
   font-size: 12px;
   border-radius: 7px;
-  color: #3c6251;
+  color: var(--teal);
 }
 .ec-bars button:hover,
 .ec-bars button[aria-pressed='true'] {
-  background: #dceeb3;
+  background: var(--sage);
   font-weight: 650;
 }
 .ec-bars button[aria-current='step'] {
-  background: #214c38;
-  color: white;
+  background: var(--teal-bg);
+  color: var(--ink);
 }

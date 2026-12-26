@@ -3,9 +3,9 @@
   display: grid;
   gap: 14px;
   padding: clamp(12px, 2.5vw, 20px);
-  border: 1px solid #c9d9c3;
-  border-radius: 14px;
-  background: #f7faf3;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
   scroll-margin-top: 16px;
 }
 
@@ -92,18 +92,18 @@
 
 .mc-new-bar-choice input:not(:disabled) + span:hover,
 .mc-new-bar-choice input:checked + span {
-  border-color: #93ac87;
+  border-color: var(--accent);
   background: var(--sage);
 }
 
 .mc-new-bar-methods input:checked + span {
   border-color: var(--accent);
-  background: var(--accent);
-  color: white;
+  background: var(--active);
+  color: var(--ink);
 }
 
 .mc-new-bar-choice input:focus-visible + span {
-  outline: 3px solid #86a85a;
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -185,8 +185,8 @@
 }
 
 .mc-new-bar-position [aria-current] {
-  background: var(--accent);
-  color: white;
+  background: var(--active);
+  color: var(--ink);
 }
 
 .mc-new-bar-candidate {
@@ -196,15 +196,15 @@
   min-width: 0;
   padding: 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--paper);
   text-align: left;
 }
 
 .mc-new-bar-candidate:hover,
 .mc-new-bar-candidate[aria-pressed='true'] {
-  border-color: #93ac87;
-  background: #eff5e9;
+  border-color: var(--accent);
+  background: var(--raised);
 }
 
 .mc-new-bar-candidate[data-playing='true'] {
@@ -236,8 +236,8 @@
 }
 
 .mc-new-bar-candidate[aria-pressed='true'] .mc-new-bar-letter {
-  background: var(--accent);
-  color: white;
+  background: var(--active);
+  color: var(--ink);
 }
 
 .mc-new-bar-sketch {
@@ -245,10 +245,10 @@
   gap: 2px;
   width: 100%;
   padding: 3px;
-  border: 1px solid #e1e9db;
+  border: 1px solid var(--line);
   border-radius: 5px;
-  background: #f7faf4;
-  color: #47785d;
+  background: var(--paper);
+  color: var(--teal);
 }
 
 .mc-new-bar-notes,
@@ -260,7 +260,7 @@
 
 .mc-new-bar-notes {
   height: 23px;
-  border-bottom: 1px solid #d9e5d4;
+  border-bottom: 1px solid var(--line);
 }
 
 .mc-new-bar-notes > span,
@@ -274,7 +274,7 @@
 
 .mc-new-bar-drum > span {
   max-width: 5px;
-  color: #76915d;
+  color: var(--soft);
 }
 
 .mc-new-bar-summary {

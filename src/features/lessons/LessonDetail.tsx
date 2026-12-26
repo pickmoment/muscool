@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,7 +24,7 @@ import {
   milestone,
   startCourse,
 } from '../../music/course';
-import { studioCopy } from '../../music/lessonTransfer';
+import { studioCopy, type PracticeLocation } from '../../music/lessonTransfer';
 import { Workshop, type CourseProps } from './Workshop';
 import { SoundLab } from './SoundLab';
 
@@ -90,7 +90,7 @@ export default function LessonDetail({
             }
           : undefined,
       after: {
-        label: '내 곡',
+        label: '연습곡',
         score: work.song,
         start: review?.start ?? 0,
         end: review?.end ?? 16,
@@ -109,14 +109,20 @@ export default function LessonDetail({
   const done = completed.includes(lesson.id);
   const next = lessons[index + 1];
   const [stage, setStage] = useState(() => {
-    if (fromLibrary) return work.song.finished ? 4 : 3;
+    if (fromLibrary && work.song.finished) return 4;
     if (initialStage !== undefined && initialStage >= 0 && initialStage <= 4)
       return initialStage <= 1 ? 1 : initialStage <= 3 ? 3 : 4;
+    if (fromLibrary) return 3;
     if (done) return 1;
     if (entry?.heard && !remaining) return 4;
     return entry ? 3 : 1;
   });
   const heading = useRef<HTMLHeadingElement>(null);
+  const hints = useRef<HTMLDetailsElement>(null);
+  const editLocation = useRef<PracticeLocation>(undefined);
+  const updateLocation = useCallback((value: PracticeLocation) => {
+    editLocation.current = value;
+  }, []);
   useEffect(() => {
     if (initialStage !== stage) onFocus(stage);
   }, [stage, initialStage, onFocus]);
@@ -136,9 +142,9 @@ export default function LessonDetail({
   };
   const openStudio = () => {
     session.cancel();
-    const copy = studioCopy(work.song, lesson);
+    const copy = studioCopy(work.song, lesson, editLocation.current);
     save(copy);
-    location.hash = 'edit/' + copy.song.id + '/' + lesson.id;
+    window.location.hash = 'edit/' + copy.song.id + '/' + lesson.id;
   };
   return (
     <div className="learn-studio">
@@ -151,11 +157,16 @@ export default function LessonDetail({
             {lesson.title}
           </h1>
           <small>
-            {index + 1}/{lessons.length}강 · {lesson.minutes}분
+            {unit.title} · {index + 1}/{lessons.length}강 · {lesson.minutes}분
           </small>
         </div>
         <div className="mc-line">
           {stage === 3 && course && <small role="status">{status}</small>}
+          {stage >= 3 && course && (
+            <button className="mc-btn" onClick={openStudio}>
+              내 곡으로 복사 <ArrowRight size={16} />
+            </button>
+          )}
           <a className="mc-mode" href={'#daily/' + lesson.id}>
             <Headphones size={16} />
             {task.practice ? training[task.practice] : '리듬 · 음감 연습'}
@@ -163,9 +174,8 @@ export default function LessonDetail({
         </div>
       </div>
       <div className="mc-stages" role="group" aria-label="수업 단계">
-        {stages.map(({ id, label }, i) => (
+        {stages.map(({ id, label }) => (
           <button key={id} aria-pressed={stage === id} onClick={() => move(id)}>
-            <span aria-hidden="true">{i + 1}</span>
             {label}
           </button>
         ))}
@@ -179,22 +189,11 @@ export default function LessonDetail({
         <div hidden={stage !== 1} className="learn-edit">
           <section className="mc-panel">
             <h2>{lesson.prediction}</h2>
-            <p>{insight.feel}</p>
+            <p className="lesson-goal">{mission.goal}</p>
             <SoundLab lesson={lesson} transport={transport} session={session} />
-            <div className="ac-reason">
-              <h3>
-                <Lightbulb size={18} />왜 그렇게 들릴까요?
-              </h3>
-              <p>{lesson.instruction}</p>
-              <p>{lesson.principle[0]}</p>
-              <p>{lesson.principle[1]}</p>
-              <p>{insight.why}</p>
-              <b>{insight.tryIt}</b>
-            </div>
             <div className="mc-bottom">
-              <strong>{mission.goal}</strong>
               <button className="mc-primary" onClick={() => move(3)}>
-                내 곡에 적용하기 <ArrowRight size={17} />
+                연습곡에 적용하기 <ArrowRight size={17} />
               </button>
             </div>
           </section>
@@ -208,6 +207,12 @@ export default function LessonDetail({
             save={save}
             next={() => move(4)}
             transport={transport}
+            onLocation={updateLocation}
+            onHelp={() => {
+              if (!hints.current) return;
+              hints.current.open = true;
+              hints.current.querySelector('summary')?.focus();
+            }}
           />
         </div>
         {stage === 4 && (
@@ -314,33 +319,37 @@ export default function LessonDetail({
               <>
                 <h3>
                   <SlidersHorizontal size={17} />
-                  {insight.tool}
+                  연습곡 · {insight.tool}
                 </h3>
-                <p>
-                  <b>{insight.path}</b>
-                </p>
-                <p>{insight.tip}</p>
-                {course && (
-                  <button className="mc-btn" onClick={openStudio}>
-                    작곡하기에서 사본 열기 <ArrowRight size={16} />
-                  </button>
-                )}
-                <p>
-                  {course
-                    ? '사본에서 바꾼 내용은 연습곡에 반영되지 않아요.'
-                    : '첫 편집부터 연습곡이 자동 저장돼요. 수업마다 같은 곡을 이어 만들어요.'}
-                </p>
+                {!course && <p>첫 편집부터 연습곡이 자동 저장돼요.</p>}
+                <details id="mission-hints" ref={hints}>
+                  <summary>실습 힌트</summary>
+                  <ol className="workshop-steps">
+                    {mission.hints.map((hint) => (
+                      <li key={hint}>{hint}</li>
+                    ))}
+                  </ol>
+                  <p>
+                    <b>{insight.path}</b>
+                  </p>
+                  <p>{insight.tip}</p>
+                </details>
               </>
             ) : (
               <>
                 <h3>
-                  <Headphones size={17} />
-                  오늘의 미션
+                  <Lightbulb size={17} />
+                  이론과 힌트
                 </h3>
-                <p>
-                  <b>{mission.goal}</b>
-                </p>
-                <p>{lesson.objective}</p>
+                <details>
+                  <summary>왜 그렇게 들릴까요?</summary>
+                  <p>{insight.feel}</p>
+                  <p>{lesson.instruction}</p>
+                  <p>{lesson.principle[0]}</p>
+                  <p>{lesson.principle[1]}</p>
+                  <p>{insight.why}</p>
+                  <b>{insight.tryIt}</b>
+                </details>
                 <details>
                   <summary>헷갈리기 쉬운 점</summary>
                   <p>{lesson.misconception}</p>

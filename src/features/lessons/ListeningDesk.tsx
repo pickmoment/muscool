@@ -7,12 +7,12 @@ import { remixSource, renderMix, mixPattern } from '../../music/remix';
 const tracks = [
   {
     name: '멜로디',
-    color: '#ecf397',
+    color: 'var(--accent)',
     cue: '미에서 출발해 라까지 올라가는 가락을 따라 불러 보세요.',
   },
-  { name: '화음', color: '#ffbd91', cue: '첫 마디의 C가 둘째 마디에서 Am으로 바뀌어요.' },
-  { name: '베이스', color: '#a8d8fd', cue: '낮은 도에서 라로 옮겨 가는 소리를 따라가세요.' },
-  { name: '드럼', color: '#a1e1c0', cue: '쿵과 짝이 번갈아 나올 때마다 발로 박을 짚어요.' },
+  { name: '화음', color: 'var(--violet)', cue: '첫 마디의 C가 둘째 마디에서 Am으로 바뀌어요.' },
+  { name: '베이스', color: 'var(--teal)', cue: '낮은 도에서 라로 옮겨 가는 소리를 따라가세요.' },
+  { name: '드럼', color: 'var(--amber)', cue: '쿵과 짝이 번갈아 나올 때마다 발로 박을 짚어요.' },
 ];
 const channels = [0, 1, 2, 9];
 
@@ -81,7 +81,8 @@ export function ListeningDesk({ transport }: { transport: Transport }) {
                   width="38"
                   height="32"
                   rx="4"
-                  fill={i === Math.floor(transport.step / 4) && playing ? '#ffffff38' : '#ffffff0d'}
+                  fill="var(--ink)"
+                  opacity={i === Math.floor(transport.step / 4) && playing ? 0.22 : 0.05}
                 />
               ))}
               {events.map((group, t) =>

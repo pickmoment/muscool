@@ -15,10 +15,10 @@
   gap: 10px;
 }
 .melody-map .mm-before {
-  color: #505d80;
+  color: var(--blue);
 }
 .melody-map .mm-after {
-  color: #175838;
+  color: var(--teal);
 }
 .mm-key .mm-before::before,
 .mm-key .mm-after::before {
@@ -29,7 +29,7 @@
   border-radius: 2px;
 }
 .melody-map .lucide-mountain {
-  color: #944809;
+  color: var(--danger);
 }
 .melody-map .rg-bars {
   padding-block: 4px;
@@ -38,12 +38,12 @@
 .melody-map .rg-bars button {
   min-width: 78px;
   padding: 4px 6px;
-  color: #3d5b49;
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 .melody-map .rg-bars button:disabled {
-  background: #edf1ee;
-  border: 1px dashed #96aa9d;
+  background: var(--raised);
+  border: 1px dashed var(--edge);
   opacity: 1;
 }
 .melody-map .rg-bars button:focus-visible {

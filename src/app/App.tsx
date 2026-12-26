@@ -1,5 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, CircleHelp, LibraryBig, Music2, SlidersHorizontal, X } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronDown,
+  CircleHelp,
+  LibraryBig,
+  Music2,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { storage } from '../storage/database';
 import type { Progress, Work } from '../storage/database';
 import { newSong, fromLesson } from '../music/song';
@@ -8,6 +16,7 @@ import { isCourseWork } from '../music/lessonTransfer';
 import { useTransport } from '../audio/useTransport';
 import { defaultPlaybackLevels, type PlaybackLevels } from '../audio/playbackLevels';
 import { Modal } from '../shared/Modal';
+import { ThemePicker } from './ThemePicker';
 import { dateKey } from '../shared/files';
 import '../features/compose/compose.css';
 
@@ -126,8 +135,37 @@ export default function App() {
     if ((path === 'edit' || path === 'lessons') && id) setLastOpened(id);
   }, [path, id]);
   const active = works.find((w) => w.song.id === lastOpened) ?? works[0];
+  const editing = !!(ready && work && path === 'edit' && !openingCourse);
+  const navigation = (
+    <nav aria-label="주 메뉴">
+      {nav.map(([to, label, Icon]) => (
+        <a key={to} href={'#' + to} aria-current={current === to ? 'page' : undefined}>
+          <Icon size={17} />
+          {label}
+        </a>
+      ))}
+    </nav>
+  );
+  const actions = (
+    <div className="mc-top-actions">
+      <ThemePicker />
+      <button
+        className="mc-settings"
+        aria-label="소리 설정"
+        disabled={!ready}
+        onClick={() => setSettingsOpen(true)}
+      >
+        <SlidersHorizontal size={18} />
+        <span>소리 설정</span>
+      </button>
+      <button className="mc-help" onClick={() => setHelp(true)} aria-label="사용 안내">
+        <CircleHelp size={18} />
+        <span>사용 안내</span>
+      </button>
+    </div>
+  );
   return (
-    <div className="mc">
+    <div className={editing ? 'mc mc-editing' : 'mc'}>
       <a
         className="skip-link"
         href="#main"
@@ -138,39 +176,18 @@ export default function App() {
       >
         본문으로 건너뛰기
       </a>
-      <header className="mc-top">
-        <div>
-          <a href="#make" className="mc-logo" aria-label="muscool 홈">
-            <img src="./favicon.svg" width={34} height={34} alt="" />
-            muscool<span>.</span>
-          </a>
-          <nav aria-label="주 메뉴">
-            {nav.map(([to, label, Icon]) => (
-              <a key={to} href={'#' + to} aria-current={current === to ? 'page' : undefined}>
-                <Icon size={17} />
-                {label}
-              </a>
-            ))}
-          </nav>
-          <div className="mc-top-actions">
-            <button
-              className="mc-settings"
-              aria-label="소리 설정"
-              disabled={!ready}
-              onClick={() => {
-                setSettingsOpen(true);
-              }}
-            >
-              <SlidersHorizontal size={19} />
-              <span>소리 설정</span>
-            </button>
-            <button className="mc-help" onClick={() => setHelp(true)} aria-label="사용 안내">
-              <CircleHelp size={19} />
-              <span>사용 안내</span>
-            </button>
+      {!editing && (
+        <header className="mc-top">
+          <div>
+            <a href="#make" className="mc-logo" aria-label="muscool 홈">
+              <img src="./favicon.svg" width={34} height={34} alt="" />
+              muscool<span>.</span>
+            </a>
+            {navigation}
+            {actions}
           </div>
-        </div>
-      </header>
+        </header>
+      )}
       <main id="main" tabIndex={-1}>
         <Suspense fallback={<p role="status">화면을 준비하고 있어요…</p>}>
           {!ready ? (
@@ -179,6 +196,32 @@ export default function App() {
             ((path === 'edit' && !openingCourse) || (path === 'lessons' && work.study)) ? (
             <Composer
               key={route}
+              menu={
+                editing && (
+                  <details
+                    className="project-menu"
+                    onBlur={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        e.currentTarget.open = false;
+                        e.currentTarget.querySelector('summary')?.focus();
+                      }
+                    }}
+                  >
+                    <summary aria-label="주 메뉴">
+                      <img src="./favicon.svg" width={28} height={28} alt="" />
+                      <span>muscool.</span>
+                      <ChevronDown size={14} />
+                    </summary>
+                    <div>
+                      {navigation}
+                      {actions}
+                    </div>
+                  </details>
+                )
+              }
               guide={guide}
               studying={path === 'lessons'}
               work={work}
@@ -238,7 +281,7 @@ export default function App() {
               }}
             />
           ) : (
-            <Start transport={transport} create={create} active={active} />
+            <Start transport={transport} create={create} active={active} progress={progress} />
           )}
         </Suspense>
       </main>
@@ -276,11 +319,16 @@ export default function App() {
               수 있어요.
             </li>
             <li>
-              주제 보관함에서 가락을 만드세요. 곡 구성에 배치한 사본은 원본과 별도로 편집해요.
+              주제 보관함에서 가락을 만드세요. 마디 테두리는 편집 위치, 세로선은 재생 위치, 밑줄은
+              반복 범위예요. 상단에서 들을 범위를 고르고 재생하세요.
             </li>
             <li>
-              곡 구성의 형식과 반주에서 장르와 구조를 따로 바꾸세요. 구간을 끌어 순서를 바꾸고 연결
-              버튼으로 경계 두 마디를 비교할 수 있어요.
+              후보 비교에서 현재 연주 A와 후보 B를 번갈아 들어보세요. 적용하기 전까지 악보는
+              그대로예요. 변경한 음은 Ctrl 또는 ⌘와 Z를 함께 눌러 되돌릴 수 있어요.
+            </li>
+            <li>
+              곡 구성에서는 원본의 사본을 편집해요. 구간을 끌어 순서를 바꾸고 연결 버튼으로 경계 두
+              마디를 비교할 수 있어요.
             </li>
             <li>
               에너지 곡선의 점을 위아래로 끌어 반주의 밀도를 바꾸세요. 비어 있는 반주는 먼저 장르를

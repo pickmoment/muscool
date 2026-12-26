@@ -15,6 +15,7 @@ export type Work = {
   stage: number;
   editorTab?: MeasureElement | '베이스';
   editorBar?: number;
+  editorSection?: boolean;
   part: number;
   free: boolean;
 };

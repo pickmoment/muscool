@@ -1,20 +1,15 @@
-import { lazy, Suspense, useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { type ReactNode, lazy, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import SongTools from '../studio/SongTools';
 import type { PlaybackPart } from '../../audio/playbackLevels';
 import { planFor } from '../../content/journeys';
 
 import {
   ArrowLeft,
-  ArrowRight,
+  Lightbulb,
   Check,
-  CirclePlay,
   Download,
-  Play,
-  Square,
   Undo2,
   Redo2,
-  Music2,
-  Repeat2,
   Save,
   Pencil,
   Plus,
@@ -57,16 +52,14 @@ import type { Song, Part, Role } from '../../music/song';
 import { editorRange, loopSpan, type BarSpan } from '../../music/editorPlayback';
 import { useLatest } from './useLivePreview';
 import { audibleRange } from '../../music/sounding';
-import { renderMidi, renderMultitrackMidi } from '../../audio/midi';
-import OrchestraButton from './OrchestraButton';
-import { renderWav } from '../../audio/engine';
-import { backup, download } from '../../shared/files';
+import { backup } from '../../shared/files';
+import { rekey } from '../../music/development';
+import Finish from './Finish';
+import TransportBar, { type ListenTarget } from './TransportBar';
+import './project.css';
 import { Modal } from '../../shared/Modal';
-import Cover from './Cover';
-import EnsemblePicker from '../studio/EnsemblePicker';
 import MeasureEditor from './MeasureEditor';
 import Coach from './Coach';
-import Dynamics from './Dynamics';
 import { RecentComparison, SongTimeline } from './CompositionListening';
 import ThemeActions from './ThemeActions';
 import SectionTransition from './SectionTransition';
@@ -75,6 +68,7 @@ const Studio = lazy(() => import('../lessons/Studio'));
 const ToolGuide = lazy(() => import('../lessons/ToolGuide'));
 const Workspace = lazy(() => import('../studio/Workspace'));
 type Props = {
+  menu?: ReactNode;
   studying?: boolean;
   guide?: string;
   work: Work;
@@ -86,6 +80,7 @@ type Props = {
 type LoopPreview = { score: Song; start: number; end: number; loop?: boolean };
 
 export type Editor = {
+  previewCandidate?: (draft: LoopPreview | null) => void;
   activeLoop?: { span: BarSpan; preview: (value: LoopPreview | null) => void };
   song: Song;
   part: Part;
@@ -122,6 +117,7 @@ const stages = [
 const emptyHistory: { song: Song; part: number; bar: number; stage: number; barUndo?: BarUndo }[] =
   [];
 export default function Composer({
+  menu,
   studying,
   guide,
   work,
@@ -173,10 +169,21 @@ export default function Composer({
   const [comparingBar, setComparingBar] = useState(false);
   const [dialog, show] = useState<'name' | 'finish' | 'history' | null>(null),
     [name, setName] = useState('');
-  const [editingSection, setEditingSection] = useState(false);
-  const sectionEditor = stage === 2 && editingSection;
+  const sectionEditor = stage === 2 && !!work.editorSection;
+  const [editTarget, setEditTarget] = useState<ListenTarget>('range');
+  const [songTarget, setSongTarget] = useState<ListenTarget>('all');
+  const [repeatRange, setRepeatRange] = useState(true);
+  const [exportRequested, requestExport] = useState(false);
+  useEffect(() => {
+    if (!exportRequested || stage !== 3) return;
+    document.getElementById('mix-export')?.focus();
+    requestExport(false);
+  }, [exportRequested, stage]);
+  const candidateRef = useRef<LoopPreview | null>(null);
+  const [candidateSpan, setCandidateSpan] = useState<BarSpan>();
   const listenScope = themesOnly ? '주제' : sectionEditor ? '구간' : null;
   const playing = transport.playingId;
+  const target = listenScope ? editTarget : songTarget;
   const songPlayback = useRef('');
   const [pinned, setPinned] = useState(false);
   const playingBar =
@@ -187,6 +194,7 @@ export default function Composer({
       ? Math.floor(transport.step / barSteps)
       : null;
   const followBar =
+    !study ||
     pinned ||
     stage === 3 ||
     playing === 'bar-loop' ||
@@ -200,12 +208,12 @@ export default function Composer({
   const part = song.parts[idx];
   const snapshot = { song: storedSong, part: idx, bar, stage };
   const previousEdit = past.at(-1);
-  const comparison =
-    previousEdit && previousEdit.stage < 2 === themesOnly
-      ? themesOnly
-        ? themeWorkspace(previousEdit.song)
-        : previousEdit.song
-      : undefined;
+  // Avoid comparing the complete score again on every playback tick.
+  const comparison = useMemo(() => {
+    if (!previousEdit || previousEdit.stage < 2 !== themesOnly) return undefined;
+    return themesOnly ? themeWorkspace(previousEdit.song) : previousEdit.song;
+  }, [previousEdit, themesOnly]);
+  const [timelineOpen, setTimelineOpen] = useState(false);
   const sectionSteps = barSteps * partBars(part);
   const offset = sectionStart * barSteps;
   const bassSolo = useMemo(() => {
@@ -224,7 +232,7 @@ export default function Composer({
     selection?.last ?? visibleBar + 1,
     totalBars,
   );
-  const latest = useLatest({ song, idx, bar, loop, bassSolo, span });
+  const latest = useLatest({ song, idx, bar, loop, bassSolo, span, repeatRange });
   // Keep the same grid mounted while dragging a note across a playback boundary.
   const pinMeasure = () => {
     if (followBar === null) return;
@@ -250,13 +258,26 @@ export default function Composer({
       (s === song && !id.startsWith('compare-') && !id.startsWith('coach'));
     songPlayback.current = live || s === song || id.startsWith('measure-candidate-') ? id : '';
     const liveMix = stage === 3 && s === song && !id.startsWith('compare-');
-    const audition = id === 'bar-loop' || id.startsWith('timeline-') || id.startsWith('compare-');
-    const draft = () => (id === 'bar-loop' ? auditionRef.current : null);
+    const audition =
+      id === 'bar-loop' ||
+      id === 'candidate-preview' ||
+      id.startsWith('timeline-') ||
+      id.startsWith('compare-');
+    const draft = () =>
+      id === 'candidate-preview'
+        ? candidateRef.current
+        : id === 'bar-loop'
+          ? (candidateRef.current ?? auditionRef.current)
+          : null;
     const liveRange = () => {
       const preview = draft();
       return preview
         ? { start: preview.start, end: preview.end, loop: preview.loop ?? true }
-        : { ...editorRange(id, start / barSteps, end / barSteps, latest.current), solo };
+        : {
+            ...editorRange(id, start / barSteps, end / barSteps, latest.current),
+            ...(id === 'bar-loop' && !study && { loop: latest.current.repeatRange }),
+            solo,
+          };
     };
     const currentScore = () =>
       draft()?.score ?? (id === 'bass-solo' ? latest.current.bassSolo : latest.current.song);
@@ -275,6 +296,27 @@ export default function Composer({
     if (playing === id && id !== 'sample') transport.stop();
     else startPlayback(id, ...args);
   };
+  // A and B share one audio clock, including when auditioning inside an existing loop.
+  const player = useLatest({ playing, startPlayback, stop: transport.stop });
+  const previewCandidate = useCallback(
+    (draft: LoopPreview | null) => {
+      const current = player.current;
+      candidateRef.current = draft;
+      if (!draft) {
+        setCandidateSpan(undefined);
+        if (current.playing === 'candidate-preview') current.stop();
+        return;
+      }
+      const size = barGrid(draft.score.meter).steps;
+      setCandidateSpan({
+        first: Math.floor(draft.start / size),
+        last: Math.ceil(draft.end / size) - 1,
+      });
+      if (current.playing !== 'bar-loop' && current.playing !== 'candidate-preview')
+        current.startPlayback('candidate-preview');
+    },
+    [player],
+  );
   const update = (patch: Partial<Work>, nextBar = bar) => {
     const nextStage = patch.stage ?? stage;
     if (nextStage < 2 !== themesOnly) setSelection(undefined);
@@ -293,6 +335,7 @@ export default function Composer({
     save({
       ...work,
       ...patch,
+      editorSection: nextStage === 2 && (patch.editorSection ?? sectionEditor),
       part: nextPart,
       editorBar: barInPart,
       study: study && nextStudy ? { ...nextStudy, bar: barInPart } : nextStudy,
@@ -315,9 +358,13 @@ export default function Composer({
       const nextMeter = next.meter ?? defaultMeter;
       const meterChanged =
         nextMeter.signature !== meter.signature || nextMeter.division !== meter.division;
+      const keyChanged =
+        (next.tonic ?? 0) !== (storedSong.tonic ?? 0) || !!next.minor !== !!storedSong.minor;
       const arrangement = meterChanged
         ? changeMeter({ ...storedSong, themes: undefined }, nextMeter)
-        : storedSong;
+        : keyChanged
+          ? rekey({ ...storedSong, themes: undefined }, next.tonic ?? 0, !!next.minor)
+          : storedSong;
       if (!arrangement) {
         notify('곡 구성의 소리가 새 박자의 칸에 다 들어가지 않아요.');
         return;
@@ -332,7 +379,8 @@ export default function Composer({
         ...draft,
         parts: arrangement.parts,
         themes: parts,
-        finished: !meterChanged && next.bpm === storedSong.bpm && storedSong.finished,
+        finished:
+          !meterChanged && !keyChanged && next.bpm === storedSong.bpm && storedSong.finished,
       };
     }
     const revision =
@@ -386,7 +434,6 @@ export default function Composer({
       setFuture([...future, other]);
     }
     const restoredStage = target.stage < 2 === themesOnly ? stage : target.stage;
-    if (restoredStage !== stage) setEditingSection(false);
     update(
       {
         stage: restoredStage,
@@ -411,17 +458,18 @@ export default function Composer({
   const editMeasure = (absoluteBar: number) => {
     const position = barPosition(song, absoluteBar);
     if (!position) return;
-    setEditingSection(!themesOnly);
-    update({ stage: themesOnly ? 0 : 2, part: position.idx }, position.bar);
+    update(
+      { stage: themesOnly ? 0 : 2, editorSection: !themesOnly, part: position.idx },
+      position.bar,
+    );
   };
   const move = (n: number) => {
     if (n === 2 && sectionEditor) {
       transport.stop();
-      setEditingSection(false);
+      update({ editorSection: false });
       return;
     }
     if (n === stage || (n === 0 && stage === 1)) return;
-    setEditingSection(false);
     const nextSong = withThemeLibrary(storedSong);
     const targetParts = n < 2 ? themeWorkspace(nextSong).parts : nextSong.parts;
     const switching = n < 2 !== themesOnly;
@@ -438,6 +486,7 @@ export default function Composer({
     show(kind);
   };
   const editor: Editor = {
+    previewCandidate: study ? undefined : previewCandidate,
     activeLoop: playing === 'bar-loop' ? { span, preview: previewLoop } : undefined,
     song,
     part,
@@ -456,6 +505,7 @@ export default function Composer({
   };
   const barLoop = {
     span,
+    highlight: !study && target === 'range' && repeatRange ? span : undefined,
     totalBars,
     active: playing === 'bar-loop',
     select: setSelection,
@@ -494,6 +544,10 @@ export default function Composer({
     play('all', score, 0, songLength(score), loop);
   };
   const selectStructurePart = (part: number) => {
+    if (!study) {
+      update({ part }, 0);
+      return;
+    }
     if (playing !== 'all') {
       update({ part });
       return;
@@ -504,8 +558,14 @@ export default function Composer({
   const listenWorkspace = () => {
     if (transport.playing) {
       transport.stop();
-    } else if (!listenScope) {
-      if (audibleRange(song, 0, songLength(song))) full();
+    } else if (candidateRef.current) {
+      startPlayback('candidate-preview');
+    } else if (!study && target === 'range') {
+      barLoop.toggle();
+    } else if (!study && target === 'measure') {
+      play('measure', song, visibleBar * barSteps, (visibleBar + 1) * barSteps, loop);
+    } else if (study ? !listenScope : target === 'all') {
+      if (audibleRange(song, 0, songLength(song))) play('all', song, 0, songLength(song), loop);
       else notify('편집기에서 소리를 하나 놓고 다시 들어보세요.');
     } else if (
       (!themesOnly || themeIndexes.length > 0) &&
@@ -520,14 +580,30 @@ export default function Composer({
       );
     }
   };
+  const undoRef = useLatest(undo);
   const keyRef = useRef(listenWorkspace);
   keyRef.current = listenWorkspace;
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (e.isComposing || document.querySelector('[aria-modal="true"]')) return;
+      if (
+        !study &&
+        !dialog &&
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        e.code === 'KeyZ' &&
+        !(e.target as HTMLElement).closest('input,textarea,select,[contenteditable]')
+      ) {
+        e.preventDefault();
+        undoRef.current(e.shiftKey);
+        return;
+      }
       if (
         dialog ||
         e.repeat ||
-        (e.target as HTMLElement).closest('button,input,select,textarea,a,[role=dialog]')
+        (e.target as HTMLElement).closest(
+          'button,input,select,textarea,a,summary,[contenteditable],[role=dialog]',
+        )
       )
         return;
       if (e.code === 'Space') {
@@ -538,16 +614,15 @@ export default function Composer({
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [transport.playing, transport.stop, dialog]);
+  }, [transport.playing, transport.stop, dialog, study, undoRef]);
   const tabs = (
     <div className="mc-stages" role="group" aria-label={study ? '편집기' : '작곡 단계'}>
-      {stages.map(([target, label], i) => (
+      {stages.map(([target, label]) => (
         <button
           key={label}
           aria-pressed={target === 0 ? stage < 2 : stage === target}
           onClick={() => move(target)}
         >
-          {!study && !free && <span aria-hidden="true">{i + 1}</span>}
           {label}
         </button>
       ))}
@@ -570,10 +645,16 @@ export default function Composer({
     const start = visibleBar * barSteps;
     previewLoop(score ? { score, start, end: start + 2 * barSteps } : null);
     setComparingBar(!!score);
+    if (score && !study) {
+      setEditTarget('range');
+      setRepeatRange(true);
+    }
     if (score && !barLoop.active) startPlayback('bar-loop');
   };
   const barKey = (themesOnly ? 'theme-' : 'song-') + visibleBar;
   const barLibrary = {
+    versionsAt: (position: number) =>
+      work.barVersions?.[(themesOnly ? 'theme-' : 'song-') + position] ?? [],
     versions: work.barVersions?.[barKey] ?? [],
     save: (versions: BarVersion[]) =>
       save({
@@ -595,37 +676,16 @@ export default function Composer({
       <ThemeActions {...editor} />
     </div>
   );
-  const compact = !study && !free && (themesOnly || sectionEditor);
   const tools = (
     <>
-      {compact ? (
-        <details className="mc-fold">
-          <summary>
-            {themesOnly ? partLabel(namedParts[idx]) + ' · 주제 관리와 박자' : '박자 설정'}
-          </summary>
-          {meterSettings}
-          {themePicker}
-        </details>
-      ) : (
-        meterSettings
-      )}
-      {!study && song.parts.length > 1 && stage === 3 && (
-        <div className="mc-chips part-switch" aria-label="편집 구간">
-          {namedParts.map((p, i) => (
-            <button key={i} aria-pressed={idx === i} onClick={() => update({ part: i }, 0)}>
-              {i + 1} · {partLabel(p)}
-            </button>
-          ))}
-        </div>
-      )}
+      {study && meterSettings}
       {themesOnly ? (
         <>
-          {!compact && themePicker}
-          {storedSong.themes && !study && (
-            <small>원본 주제만 편집해요. 곡에 배치한 사본은 곡 구성에서 따로 바꿀 수 있어요.</small>
-          )}
+          {study && themePicker}
+
           {themeIndexes.length > 0 ? (
             <MeasureEditor
+              embeddedTransport={!!study}
               key={topic ?? 'free'}
               barLoop={barLoop}
               barLibrary={barLibrary}
@@ -657,15 +717,18 @@ export default function Composer({
         </>
       ) : sectionEditor ? (
         <>
-          <div className="mc-line">
-            <button className="mc-link" onClick={() => move(2)}>
-              <ArrowLeft size={15} />곡 구성으로 돌아가기
-            </button>
-            <b>
-              {partLabel(namedParts[idx])} · {partRange(song, idx)}
-            </b>
-          </div>
+          {study && (
+            <div className="mc-line">
+              <button className="mc-link" onClick={() => move(2)}>
+                <ArrowLeft size={15} />곡 구성으로 돌아가기
+              </button>
+              <b>
+                {partLabel(namedParts[idx])} · {partRange(song, idx)}
+              </b>
+            </div>
+          )}
           <MeasureEditor
+            embeddedTransport={!!study}
             crossSections
             barLoop={barLoop}
             barLibrary={barLibrary}
@@ -696,81 +759,118 @@ export default function Composer({
           select={selectStructurePart}
           openSection={() => {
             transport.stop();
-            setEditingSection(true);
+            update({ editorSection: true });
           }}
         />
       ) : (
-        <Finish {...editor} setVolume={setVolume} history={() => open('history')} />
+        <Finish
+          {...editor}
+          study={!!study}
+          select={(part) => update({ part }, 0)}
+          setVolume={setVolume}
+          history={() => open('history')}
+        />
       )}
     </>
   );
   return (
     <>
-      <div className="mc-head">
-        <div className="mc-line">
-          <a
-            href={study ? '#lessons/projects' : '#make'}
-            aria-label={study ? '배우기로 돌아가기' : '시작 화면'}
-            className="mc-icon"
-          >
-            <ArrowLeft size={19} />
-          </a>
-          <button className="mc-title" onClick={() => open('name')}>
-            <h1>{song.name}</h1>
-            <Pencil size={15} />
-          </button>
-          <small role="status" className={status === '저장 실패' ? 'mc-error' : ''}>
-            {status}
-          </small>
+      <header className={study ? 'mc-head' : 'project-head'}>
+        <div className="project-name">
+          {menu || (
+            <a
+              href={study ? '#lessons/projects' : '#make'}
+              aria-label={study ? '배우기로 돌아가기' : '시작 화면'}
+              className="mc-icon"
+            >
+              <ArrowLeft size={18} />
+            </a>
+          )}
+          <h1>
+            <button title="곡 이름 바꾸기" onClick={() => open('name')}>
+              <span>{song.name}</span>
+              <Pencil size={13} />
+            </button>
+          </h1>
+          {status === '저장 실패' ? (
+            <button className="mc-error" onClick={() => backup(storedSong)}>
+              저장 실패 · 파일 받기
+            </button>
+          ) : (
+            <small title="이 기기에 자동 저장" role="status">
+              {status === '자동 저장됨' ? '저장됨' : status}
+            </small>
+          )}
         </div>
-        <div className="mc-line">
+        {!study && tabs}
+        <div className="project-actions">
           <button
             className="mc-icon"
+            title="되돌리기 (Ctrl+Z)"
             aria-label="되돌리기"
             disabled={!past.length}
             onClick={() => undo()}
           >
-            <Undo2 size={18} />
+            <Undo2 size={17} />
           </button>
           <button
             className="mc-icon"
+            title="다시 실행 (Ctrl+Shift+Z)"
             aria-label="다시 실행"
             disabled={!future.length}
             onClick={() => undo(true)}
           >
-            <Redo2 size={18} />
+            <Redo2 size={17} />
           </button>
-          {!study && stage >= 2 && (
-            <SongTools
-              editor={editor}
-              focus={(absolute, tab) => {
-                const pos = barPosition(song, absolute);
-                if (!pos) return;
-                if (tab === 'mix') {
-                  setEditingSection(false);
-                  update({ stage: 3, part: pos.idx }, pos.bar);
-                  return;
-                }
-                setEditingSection(!!tab);
-                update({ stage: 2, part: pos.idx, ...(tab ? { editorTab: tab } : {}) }, pos.bar);
-              }}
-            />
-          )}
-          <button className="mc-btn" onClick={() => open('history')}>
-            <Save size={15} />
-            버전 보관
+          <button
+            title="곡 버전 보관함"
+            aria-label="곡 버전 보관함"
+            onClick={() => open('history')}
+          >
+            <Save size={16} />
+            <span>버전</span>
           </button>
           {study ? (
             <a className="mc-mode" href={'#edit/' + song.id}>
               자유 편집
             </a>
-          ) : stage === 2 && !sectionEditor ? null : (
-            <button className="mc-mode" onClick={() => update({ free: !free })}>
-              {free ? '가이드 켜기' : '자유 편집'}
-            </button>
+          ) : (
+            <>
+              <button
+                title="편집 안내"
+                aria-label="편집 안내"
+                aria-pressed={!free}
+                onClick={() => save({ ...work, free: !free })}
+              >
+                <Lightbulb size={16} />
+                <span>안내</span>
+              </button>
+              {stage !== 3 ? (
+                <button
+                  className="project-export"
+                  aria-label="내보내기"
+                  title="믹스와 출력 열기"
+                  onClick={() => {
+                    requestExport(true);
+                    move(3);
+                  }}
+                >
+                  <Download size={16} />
+                  <span>내보내기</span>
+                </button>
+              ) : song.finished ? (
+                <a className="mc-btn" href="#library">
+                  내 음악
+                </a>
+              ) : (
+                <button className="mc-primary" onClick={finish}>
+                  <Check size={16} />곡 완성
+                </button>
+              )}
+            </>
           )}
         </div>
-      </div>
+      </header>
       {guide && <ToolGuide id={guide} />}
       {study ? (
         <Studio
@@ -789,8 +889,15 @@ export default function Composer({
           saveStudy={(next, part = idx, stage = work.stage, keepPlaying = false) => {
             if (keepPlaying) save({ ...work, study: next, stage, part });
             else {
-              if (stage !== 2 || next.step !== study.step) setEditingSection(false);
-              update({ study: next, part, stage }, next.bar);
+              update(
+                {
+                  study: next,
+                  part,
+                  stage,
+                  editorSection: stage === 2 && next.step === study.step && sectionEditor,
+                },
+                next.bar,
+              );
             }
           }}
         >
@@ -798,69 +905,87 @@ export default function Composer({
         </Studio>
       ) : (
         <>
-          {tabs}
+          <TransportBar
+            editor={editor}
+            barLoop={barLoop}
+            scope={listenScope}
+            target={target}
+            listen={listenWorkspace}
+            selectTarget={(next) => {
+              if (transport.playing) transport.stop();
+              if (listenScope) setEditTarget(next);
+              else setSongTarget(next);
+            }}
+            repeat={target === 'range' ? repeatRange : loop}
+            toggleRepeat={() =>
+              target === 'range' ? setRepeatRange(!repeatRange) : setLoop(!loop)
+            }
+            preview={
+              candidateSpan ??
+              (comparingBar ? { first: visibleBar, last: visibleBar + 1 } : undefined)
+            }
+            meter={meterSettings}
+            context={
+              themesOnly ? (
+                <details className="project-themes">
+                  <summary>{partLabel(namedParts[idx])} · 원본</summary>
+                  <div>
+                    {themePicker}
+                    {storedSong.themes && (
+                      <small>여기서 바꾼 음은 곡에 배치한 사본에 반영되지 않습니다.</small>
+                    )}
+                  </div>
+                </details>
+              ) : sectionEditor ? (
+                <button className="project-back" onClick={() => move(2)}>
+                  <ArrowLeft size={14} />곡 구성 · {partRange(song, idx)} 사본
+                </button>
+              ) : (
+                <small>
+                  {totalBars}마디 · {songDuration(song)}
+                </small>
+              )
+            }
+          />
+          {stage >= 2 && (
+            <SongTools
+              editor={editor}
+              focus={(absolute, tab) => {
+                const pos = barPosition(song, absolute);
+                if (!pos) return;
+                if (tab === 'mix') {
+                  update({ stage: 3, part: pos.idx }, pos.bar);
+                  return;
+                }
+                update(
+                  {
+                    stage: 2,
+                    part: pos.idx,
+                    editorSection: !!tab,
+                    ...(tab ? { editorTab: tab } : {}),
+                  },
+                  pos.bar,
+                );
+              }}
+            />
+          )}
           {stage === 2 && !sectionEditor ? (
             <Workspace
               editor={editor}
-              meter={meterSettings}
-              listen={listenWorkspace}
               select={selectStructurePart}
               open={() => {
                 transport.stop();
-                setEditingSection(true);
+                update({ editorSection: true });
               }}
               theme={(i) => update({ stage: 0, part: i }, 0)}
-              loop={loop}
-              toggle={() => setLoop(!loop)}
-              mix={() => move(3)}
             />
           ) : (
-            <div className="mc-layout">
-              <div className="mc-panel">
-                {tools}
-                <div className="mc-bottom">
-                  <div className="mc-line">
-                    <button className="mc-listen" onClick={listenWorkspace}>
-                      {playing ? (
-                        <Square size={16} fill="currentColor" />
-                      ) : (
-                        <Play size={16} fill="currentColor" />
-                      )}
-                      {playing ? '멈추기' : listenScope ? listenScope + ' 듣기' : '내 곡 듣기'}
-                    </button>
-                    <button
-                      className="mc-icon"
-                      aria-label={listenScope ? listenScope + ' 반복' : '전체 곡 반복'}
-                      aria-pressed={loop}
-                      onClick={() => setLoop(!loop)}
-                    >
-                      <Repeat2 size={19} />
-                    </button>
-                  </div>
-                  <small>
-                    {listenScope
-                      ? themesOnly && themeIndexes.length === 0
-                        ? '주제 없음'
-                        : partBars(part) + '마디'
-                      : totalBars + '마디 · ' + songDuration(song)}
-                  </small>
-                  {stage < 3 ? (
-                    <button className="mc-primary" onClick={() => move(stage < 2 ? 2 : 3)}>
-                      {stage < 2 ? '곡 구성하기' : '마무리하기'}
-                      <ArrowRight size={17} />
-                    </button>
-                  ) : song.finished ? (
-                    <a href="#library" className="mc-primary">
-                      내 음악 보기 <ArrowRight size={17} />
-                    </a>
-                  ) : (
-                    <button className="mc-primary" onClick={finish}>
-                      <Check size={17} />곡 완성하기
-                    </button>
-                  )}
-                </div>
-              </div>
-              <aside className="mc-aside">
+            tools
+          )}
+          <div className="project-extras">
+            <details onToggle={(e) => setTimelineOpen(e.currentTarget.open)}>
+              <summary>마디별 듣기</summary>
+              {timelineOpen && (
                 <SongTimeline
                   {...editor}
                   title={themesOnly ? '주제 흐름' : '내 곡의 흐름'}
@@ -868,24 +993,28 @@ export default function Composer({
                   barLoop={barLoop}
                   editBar={listenScope ? editMeasure : undefined}
                   openPart={(i) => {
-                    if (themesOnly || sectionEditor) editMeasure(partStartBar(song, i));
+                    if (listenScope) editMeasure(partStartBar(song, i));
                     else if (stage === 2 && playing === 'all') selectStructurePart(i);
                     else update({ part: i }, 0);
                   }}
                   openStructure={() => move(2)}
                 />
-                {comparison && <RecentComparison {...editor} before={comparison} />}
-                {stage >= 2 && !sectionEditor && <Coach key={idx + '-' + stage} {...editor} />}
-                <a className="mc-lesson" href={work.study ? '#lessons/' + song.id : '#lessons'}>
-                  <BookOpen size={16} />
-                  {work.study
-                    ? planFor(work.study.course).title + ' 수업으로 돌아가기'
-                    : '음악 이론과 작곡 실습'}
-                  <ArrowRight size={15} />
-                </a>
-              </aside>
-            </div>
-          )}
+              )}
+            </details>
+            {comparison && <RecentComparison {...editor} before={comparison} />}
+            {stage === 3 && (
+              <details>
+                <summary>작곡 도우미</summary>
+                <Coach key={idx + '-' + stage} {...editor} />
+              </details>
+            )}
+            <a className="mc-lesson" href={work.study ? '#lessons/' + song.id : '#lessons'}>
+              <BookOpen size={15} />
+              {work.study
+                ? planFor(work.study.course).title + ' 수업으로 돌아가기'
+                : '음악 이론과 작곡 실습'}
+            </a>
+          </div>
         </>
       )}
       {dialog === 'history' ? (
@@ -975,56 +1104,59 @@ function MeterSettings({ meter, apply }: { meter: Meter; apply: (meter: Meter) =
   const changed = draft.signature !== meter.signature || draft.division !== meter.division;
   return (
     <details className="mc-details mc-meter-settings">
-      <summary>
-        박자 {meter.signature} · 마디당 {barGrid(meter).steps}칸
+      <summary title="박자와 마디당 칸 수">
+        <span>박자 </span>
+        {meter.signature} · {barGrid(meter).steps}칸
       </summary>
-      <div className="mc-line">
-        <label>
-          박자{' '}
-          <select
-            value={draft.signature}
-            onChange={(e) => {
-              const signature = e.target.value as Signature;
-              const division =
-                signatures[signature].denominator === grid.denominator
-                  ? draft.division
-                  : signatures[signature].denominator === 4
-                    ? 4
-                    : 1;
-              setDraft({ signature, division });
-            }}
-          >
-            {Object.keys(signatures).map((signature) => (
-              <option key={signature}>{signature}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {grid.denominator}분음표를 나누는 칸 수{' '}
-          <select
-            value={draft.division}
-            onChange={(e) => {
-              setDraft({ ...draft, division: Number(e.target.value) as Division });
-            }}
-          >
-            {divisions.map((division) => (
-              <option key={division} value={division}>
-                {division}칸
-              </option>
-            ))}
-          </select>
-        </label>
-        <button className="mc-btn" disabled={!changed} onClick={() => apply(draft)}>
-          곡에 적용
-        </button>
+      <div className="meter-form">
+        <div className="mc-line">
+          <label>
+            박자{' '}
+            <select
+              value={draft.signature}
+              onChange={(e) => {
+                const signature = e.target.value as Signature;
+                const division =
+                  signatures[signature].denominator === grid.denominator
+                    ? draft.division
+                    : signatures[signature].denominator === 4
+                      ? 4
+                      : 1;
+                setDraft({ signature, division });
+              }}
+            >
+              {Object.keys(signatures).map((signature) => (
+                <option key={signature}>{signature}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {grid.denominator}분음표를 나누는 칸 수{' '}
+            <select
+              value={draft.division}
+              onChange={(e) => {
+                setDraft({ ...draft, division: Number(e.target.value) as Division });
+              }}
+            >
+              {divisions.map((division) => (
+                <option key={division} value={division}>
+                  {division}칸
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="mc-btn" disabled={!changed} onClick={() => apply(draft)}>
+            곡에 적용
+          </button>
+        </div>
+        <small>
+          한 마디 {grid.steps}칸 · 박마다 {grid.beats.join(' + ')}칸
+        </small>
+        <p>
+          곡 전체에 적용돼요. 칸 수가 달라지면 기존 음을 새 칸에 맞춰 옮겨요. BPM은 4분음표
+          기준이에요.
+        </p>
       </div>
-      <small>
-        한 마디 {grid.steps}칸 · 박마다 {grid.beats.join(' + ')}칸
-      </small>
-      <p>
-        곡 전체에 적용돼요. 칸 수가 달라지면 기존 음을 새 칸에 맞춰 옮겨요. BPM은 4분음표
-        기준이에요.
-      </p>
     </details>
   );
 }
@@ -1172,234 +1304,5 @@ function Structure({
         ))}
       </div>
     </>
-  );
-}
-const StemExport = lazy(() => import('./StemExport'));
-function Finish(
-  editor: Editor & {
-    history: () => void;
-    setVolume: (layer: keyof Part['volumes'], volume: number) => void;
-  },
-) {
-  const { song, part, idx, change, edit, history, notify, transport, setVolume } = editor;
-  const [busy, setBusy] = useState(false);
-  const [stems, setStems] = useState(false);
-  const closeStems = () => setStems(false);
-  const wav = async () => {
-    setBusy(true);
-    try {
-      download(await renderWav(song, false, transport.levels), song.name + '.wav');
-    } catch {
-      notify('WAV를 만들지 못했어요. 브라우저 메모리를 확인해 주세요.');
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <>
-      <div className="mc-line mc-finish">
-        <Cover mood={song.mood} />
-        <div>
-          <small>
-            {song.finished ? '완성한 곡' : '미리 듣기'} · {songDuration(song)}
-          </small>
-          <h2>{song.name}</h2>
-        </div>
-      </div>
-      <label className="mc-slider">
-        전체 빠르기
-        <input
-          type="range"
-          min={50}
-          max={220}
-          value={song.bpm}
-          onChange={(e) => change({ ...song, bpm: +e.target.value })}
-        />
-        <b>{song.bpm} BPM</b>
-      </label>
-      <h3>
-        {idx + 1} · {part.role} 소리 다듬기
-      </h3>
-      <Dynamics editor={editor} />
-      <EnsemblePicker
-        song={song}
-        bar={editor.bar}
-        part={part}
-        transport={transport}
-        change={(patch) => edit((p) => Object.assign(p, patch))}
-      />
-      {(
-        [
-          ['melody', '멜로디'],
-          ['drums', '드럼'],
-          ['chords', '화음'],
-          ['bass', '베이스'],
-        ] as const
-      ).map(([id, label]) => (
-        <VolumeSlider
-          key={`${idx}-${id}`}
-          label={label}
-          value={part.volumes[id]}
-          preview={(volume) => transport.setSectionVolume(idx, id, volume)}
-          commit={(volume) => setVolume(id, volume)}
-        />
-      ))}
-      {song.parts.length > 1 && (
-        <button
-          className="mc-link"
-          onClick={() => {
-            change({
-              ...song,
-              parts: song.parts.map((p) => ({
-                ...p,
-                instrument: part.instrument,
-                chordInstrument: part.chordInstrument,
-                bassInstrument: part.bassInstrument,
-                volumes: { ...part.volumes },
-              })),
-            });
-            notify('모든 구간에 같은 음색과 음량을 적용했어요.');
-          }}
-        >
-          기본 파트의 음색과 음량을 모든 구간에 적용
-        </button>
-      )}
-      <div className="mc-line">
-        <OrchestraButton editor={editor} arranged />
-      </div>
-      {song.finished && (
-        <div className="mc-graduate">
-          <h3>다음 곡은 직접 시작해 보세요</h3>
-          <p>
-            방금 만든 곡에서 가장 좋아하는 한 마디를 떠올려 보세요. 빈 곡에서 그 리듬을 먼저 놓고
-            다른 음으로 답해 보세요.
-          </p>
-          <a className="mc-link" href="#make">
-            새 곡 시작하기 <ArrowRight size={15} />
-          </a>
-        </div>
-      )}
-      <h3>전체 곡 내보내기</h3>
-      <div className="mc-chips">
-        <button onClick={() => void wav()} disabled={busy || stems}>
-          <Download size={15} />
-          {busy ? '만드는 중…' : '음원 WAV'}
-        </button>
-        <button
-          disabled={busy || stems}
-          aria-haspopup="dialog"
-          onClick={() => {
-            transport.stop();
-            setStems(true);
-          }}
-        >
-          <Download size={15} />
-          파트별 WAV
-        </button>
-        <button onClick={() => download(renderMidi(song), song.name + '.mid')}>
-          <Music2 size={15} />
-          MIDI
-        </button>
-        <button onClick={() => download(renderMultitrackMidi(song), song.name + '-tracks.mid')}>
-          <Download size={15} />
-          트랙 분리 MIDI
-        </button>
-        <button onClick={() => backup(song)}>작업 파일</button>
-        <button onClick={history}>
-          <CirclePlay size={15} />
-          버전 비교
-        </button>
-      </div>
-      <p className="mc-hint">
-        DAW에서 음표를 편집하려면 트랙 분리 MIDI를, 합성 음색을 유지하며 파트마다 믹스하려면 파트별
-        WAV를 선택하세요.
-      </p>
-      {stems && (
-        <Modal className="stem-modal" title="파트별 WAV 내보내기" onClose={closeStems}>
-          <Suspense fallback={<p role="status">연주되는 파트를 확인하고 있어요…</p>}>
-            <StemExport song={song} levels={transport.levels} close={closeStems} />
-          </Suspense>
-        </Modal>
-      )}
-    </>
-  );
-}
-
-const sliderKeys = [
-  'ArrowLeft',
-  'ArrowRight',
-  'ArrowDown',
-  'ArrowUp',
-  'PageDown',
-  'PageUp',
-  'Home',
-  'End',
-];
-
-function VolumeSlider({
-  label,
-  value,
-  preview,
-  commit,
-}: {
-  label: string;
-  value: number;
-  preview: (volume: number) => void;
-  commit: (volume: number) => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState<number | null>(null);
-  const pending = useRef<number | null>(null);
-  const keyboard = useRef(false);
-  const percent = draft ?? Math.round(value * 100);
-
-  function saveDraft() {
-    if (pending.current === null) return;
-    const next = pending.current;
-    pending.current = null;
-    setDraft(null);
-    commit(next / 100);
-  }
-
-  useEffect(() => {
-    const element = input.current;
-    const finishPointer = () => {
-      if (!keyboard.current) saveDraft();
-    };
-    element?.addEventListener('change', finishPointer);
-    return () => element?.removeEventListener('change', finishPointer);
-  });
-
-  return (
-    <label className="mc-slider">
-      {label}
-      <input
-        ref={input}
-        type="range"
-        aria-label={label + ' 음량'}
-        min={0}
-        max={100}
-        value={percent}
-        onInput={(event) => {
-          const next = event.currentTarget.valueAsNumber;
-          pending.current = next;
-          setDraft(next);
-          preview(next / 100);
-        }}
-        onKeyDown={(event) => {
-          if (sliderKeys.includes(event.key)) keyboard.current = true;
-        }}
-        onKeyUp={(event) => {
-          if (!sliderKeys.includes(event.key)) return;
-          keyboard.current = false;
-          saveDraft();
-        }}
-        onBlur={() => {
-          keyboard.current = false;
-          saveDraft();
-        }}
-      />
-      <b>{percent}%</b>
-    </label>
   );
 }

@@ -1,0 +1,547 @@
+﻿/* Project chrome remains mounted across all three views. */
+.mc.mc-editing main {
+  max-width: 1800px;
+  padding: 0 var(--gutter) 30px;
+}
+.project-head,
+.project-name,
+.project-actions,
+.project-name h1 button,
+.project-menu summary,
+.project-menu a,
+.project-actions button,
+.project-transport,
+.transport-settings,
+.transport-settings label,
+.project-back,
+.project-extras {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.project-head {
+  min-height: 57px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 14px;
+}
+.project-name {
+  min-width: 0;
+}
+.project-name h1 {
+  font-size: 16px;
+  letter-spacing: -0.025em;
+  min-width: 0;
+}
+.project-name h1 button {
+  max-width: 100%;
+  padding: 5px 4px;
+}
+.project-name h1 span,
+.project-themes summary {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.project-name small,
+.project-name .mc-error {
+  white-space: nowrap;
+  color: var(--soft);
+  font-size: 12px;
+}
+.project-name .mc-error {
+  color: var(--danger);
+  text-decoration: underline;
+}
+.project-menu {
+  position: relative;
+  flex: none;
+}
+.project-menu summary {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  border-right: 1px solid var(--line);
+  padding-right: 12px;
+  margin-right: 6px;
+  list-style: none;
+}
+.project-menu summary::-webkit-details-marker {
+  display: none;
+}
+.project-menu summary:hover,
+.project-name button:hover {
+  color: var(--accent);
+}
+.project-menu > div,
+.project-themes > div,
+.transport-settings .meter-form {
+  position: absolute;
+  z-index: 40;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 10px;
+  box-shadow: 0 16px 40px var(--overlay-shadow);
+  margin-top: 8px;
+}
+.project-menu > div {
+  width: 190px;
+}
+.project-menu a,
+.project-menu .mc-top-actions button {
+  padding: 6px 10px;
+  min-height: 36px;
+  border-radius: 5px;
+  justify-content: flex-start;
+  font-size: 13px;
+  width: 100%;
+}
+.project-menu .mc-top-actions {
+  display: block;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+  margin-top: 5px;
+}
+.project-menu .mc-top-actions span {
+  display: inline;
+}
+.project-menu a:hover,
+.project-menu button:hover {
+  background: var(--surface);
+}
+.project-head .mc-stages {
+  background: var(--paper);
+  padding: 3px;
+  gap: 2px;
+  margin: 0;
+  border-radius: 7px;
+}
+.project-head .mc-stages button {
+  height: 32px;
+  line-height: 1.1;
+  padding: 0 15px;
+  border-radius: 5px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--soft);
+}
+.project-head .mc-stages button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--sage);
+  box-shadow: none;
+}
+.project-head .mc-stages button:hover {
+  color: var(--ink);
+}
+.project-actions {
+  justify-self: end;
+  gap: 3px;
+  flex: none;
+}
+.project-actions button {
+  min-width: 32px;
+  width: auto;
+  min-height: 33px;
+  padding: 5px 8px;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.project-actions button:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+.mc .project-actions button.mc-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.project-actions button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--sage);
+}
+.project-actions .project-export {
+  margin-left: 5px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--paper);
+}
+.project-transport {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  border-block: 1px solid var(--line);
+  padding: 9px var(--gutter);
+  margin: 0 calc(-1 * var(--gutter)) 14px;
+  background: var(--paper);
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.project-transport .mc-bar-loop {
+  margin: 0;
+  padding: 0;
+  gap: 6px;
+  background: transparent;
+  color: var(--soft);
+}
+.mc .project-transport .mc-bar-loop button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  min-height: 35px;
+  font-weight: 650;
+  border-radius: 6px;
+}
+.mc .project-transport .mc-bar-loop .transport-play {
+  color: var(--on-accent);
+  background: var(--accent);
+  min-width: 84px;
+}
+.mc .project-transport .mc-bar-loop .transport-play:hover {
+  background: var(--accent-hover);
+}
+.mc .project-transport .mc-bar-loop .transport-repeat {
+  color: var(--soft);
+  background: transparent;
+}
+.mc .project-transport .mc-bar-loop .transport-repeat[aria-pressed='true'] {
+  color: var(--teal);
+  background: var(--teal-bg);
+}
+.project-clock {
+  font:
+    600 17px/1 Consolas,
+    monospace;
+  color: var(--ink);
+  min-width: 58px;
+  text-align: center;
+  letter-spacing: 0.03em;
+}
+.project-clock span {
+  color: var(--amber);
+}
+.project-audition {
+  color: var(--amber);
+  font-size: 13px;
+}
+.mc .project-transport .mc-bar-loop select,
+.transport-settings select,
+.transport-settings input,
+.transport-settings summary,
+.project-themes summary,
+.project-back {
+  min-height: 33px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 550;
+  padding: 5px 8px;
+  max-width: 100%;
+}
+.mc .project-transport select:hover,
+.project-transport summary:hover,
+.project-back:hover {
+  border-color: var(--edge);
+}
+.transport-context {
+  position: relative;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--soft);
+}
+.project-themes summary,
+.project-back {
+  max-width: clamp(140px, 17vw, 290px);
+  color: var(--teal);
+  background: transparent;
+}
+.project-themes > div {
+  width: min(480px, 90vw);
+  left: 50%;
+  transform: translateX(-50%);
+  max-height: 62dvh;
+  overflow: auto;
+}
+.project-themes .mc-theme-picker {
+  margin: 0 0 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.project-themes .mc-theme-start {
+  width: 100%;
+}
+.transport-settings {
+  margin-left: auto;
+  color: var(--soft);
+  font-size: 12px;
+  gap: 10px;
+}
+.transport-settings input[type='number'] {
+  background: var(--bg);
+  width: 62px;
+  padding: 4px 3px 4px 7px;
+  font:
+    15px Consolas,
+    monospace;
+}
+.transport-settings .mc-meter-settings {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.transport-settings summary span {
+  display: none;
+}
+.transport-settings .meter-form {
+  right: var(--gutter);
+  width: min(440px, 92vw);
+  padding: 16px;
+  font-size: 13px;
+}
+.meter-form .mc-line {
+  margin-bottom: 10px;
+}
+.meter-form p {
+  margin-top: 8px;
+  line-height: 1.5;
+}
+.project-extras {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding: 10px 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  color: var(--soft);
+  font-size: 13px;
+}
+.project-extras summary {
+  padding: 8px;
+}
+.project-extras details[open] {
+  flex-basis: 100%;
+}
+.project-extras > .mc-timeline {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.project-extras > .mc-timeline .mc-chips,
+.project-extras > .mc-timeline h3 {
+  font-size: 12px;
+  margin: 0;
+}
+.project-extras .mc-lesson {
+  margin-left: auto;
+  color: var(--soft);
+  min-height: 34px;
+}
+.mc-editing .song-tools {
+  margin: 0 0 10px;
+  justify-content: flex-end;
+}
+.mc-editing .song-tools button {
+  font-size: 12px;
+  min-height: 30px;
+}
+.mc-editing :where(button, summary, select, input, a, [tabindex]) {
+  scroll-margin-top: 84px;
+}
+@media (max-width: 1150px) {
+  .project-actions button:not(.mc-primary) span,
+  .project-menu summary span {
+    display: none;
+  }
+  .project-head .mc-stages button {
+    padding-inline: 10px;
+  }
+  .project-transport {
+    gap: 8px;
+  }
+  .transport-settings {
+    gap: 5px;
+  }
+  .transport-settings label {
+    gap: 4px;
+  }
+  .mc .project-transport .mc-bar-loop select,
+  .transport-settings select {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 990px) {
+  .project-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+    padding-block: 7px;
+  }
+  .project-head .mc-stages {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .project-actions {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .project-transport {
+    row-gap: 7px;
+    padding-block: 7px;
+  }
+  .transport-context {
+    margin-left: auto;
+  }
+  .transport-settings {
+    margin-left: 0;
+  }
+  .project-themes > div {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+}
+@media (max-width: 840px) {
+  .transport-context {
+    order: 1;
+  }
+  .transport-settings {
+    order: 2;
+    margin-left: auto;
+  }
+  .project-transport .mc-bar-loop {
+    flex-basis: 100%;
+  }
+  .project-transport .transport-context {
+    margin-left: 0;
+  }
+  .project-themes > div {
+    left: 0;
+    right: auto;
+  }
+  .mc-editing :where(button, summary, select, input, a, [tabindex]) {
+    scroll-margin-top: 130px;
+  }
+}
+@media (max-width: 580px) {
+  .mc.mc-editing {
+    --gutter: 9px;
+  }
+  .project-head .project-name {
+    gap: 1px;
+  }
+  .project-name h1 {
+    font-size: 14px;
+  }
+  .project-head .project-name small,
+  .project-menu summary svg,
+  .project-name h1 svg {
+    display: none;
+  }
+  .project-menu summary {
+    padding-right: 3px;
+    margin-right: 2px;
+  }
+  .project-actions,
+  .project-transport .mc-bar-loop {
+    gap: 3px;
+  }
+  .project-actions button {
+    min-width: 29px;
+    padding-inline: 4px;
+  }
+  .project-actions .project-export {
+    margin: 0;
+  }
+  .mc .project-head .project-actions button.mc-primary {
+    padding-inline: 5px;
+  }
+  .project-head .mc-stages {
+    width: 100%;
+  }
+  .project-head .mc-stages button {
+    padding-inline: 2px;
+    height: 34px;
+  }
+  .mc .project-transport .mc-bar-loop .transport-play {
+    min-width: 38px;
+  }
+  .transport-play span {
+    display: none;
+  }
+  .project-clock {
+    font-size: 14px;
+    min-width: 43px;
+  }
+  .mc .project-transport .mc-bar-loop button {
+    padding: 4px 7px;
+  }
+  .mc .project-transport .mc-bar-loop select {
+    flex: auto;
+    min-width: 0;
+    width: 60px;
+    font-size: 12px;
+    padding: 4px 1px;
+  }
+  .project-transport {
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .transport-settings input[type='number'] {
+    width: 43px;
+    font-size: 13px;
+    padding: 3px;
+  }
+  .transport-settings label {
+    font-size: 10px;
+    gap: 1px;
+  }
+  .transport-settings select,
+  .transport-settings summary,
+  .project-themes summary,
+  .project-back {
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+  .transport-settings > select {
+    max-width: 78px;
+  }
+  .transport-context {
+    flex: 1;
+    min-width: 0;
+  }
+  .project-themes summary,
+  .project-back {
+    max-width: 100%;
+  }
+  .project-back {
+    gap: 2px;
+  }
+  .project-extras .mc-lesson {
+    margin: 0;
+  }
+}
+@media (pointer: coarse) {
+  .project-head .mc-stages button,
+  .project-actions button,
+  .mc .project-transport .mc-bar-loop :is(button, select),
+  .transport-settings > select,
+  .project-transport summary,
+  .project-menu a,
+  .project-menu .mc-top-actions button {
+    min-height: 44px;
+  }
+}
+@media (max-height: 500px) {
+  .project-transport {
+    position: relative;
+  }
+}

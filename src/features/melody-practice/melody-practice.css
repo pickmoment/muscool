@@ -5,8 +5,8 @@
   gap: 24px;
   padding: 32px;
   margin-bottom: 24px;
-  background: #edf1df;
-  border-radius: 13px;
+  background: var(--raised);
+  border-radius: 8px;
 }
 .melody-intro h2 {
   font-size: clamp(22px, 2.5vw, 30px);
@@ -14,7 +14,7 @@
   margin: 12px 0;
 }
 .melody-intro p {
-  color: #53634e;
+  color: var(--soft);
   line-height: 1.9;
   margin: 0;
 }
@@ -43,22 +43,22 @@
   margin-right: 5px;
 }
 .melody-range button {
-  border: 1px solid #dce2d4;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background: #fff;
+  background: var(--paper);
   padding: 10px 12px;
   font-size: 12px;
   min-height: 44px;
 }
 .melody-range button[aria-pressed='true'] {
-  background: #e6efcf;
-  color: #234d3c;
-  border-color: #849d62;
+  background: var(--sage);
+  color: var(--teal);
+  border-color: var(--accent);
   font-weight: 650;
 }
 .melody-range-hint {
-  color: #5e6c56;
-  font-size: 11px;
+  color: var(--soft);
+  font-size: 12px;
   line-height: 1.9;
   margin: 12px 0 25px;
 }
@@ -71,7 +71,7 @@
 }
 .melody-question-header > span:last-child {
   font-size: 13px;
-  color: #5c6a54;
+  color: var(--soft);
 }
 .melody-progress {
   display: flex;
@@ -82,13 +82,13 @@
   flex: 1;
   height: 4px;
   border-radius: 3px;
-  background: #e8ecdf;
+  background: var(--raised);
 }
 .melody-progress .current {
-  background: #9caf71;
+  background: var(--active);
 }
 .melody-progress .done {
-  background: #31543c;
+  background: var(--deep);
 }
 .melody-card h3 {
   font-size: 22px;
@@ -97,7 +97,7 @@
   margin: 16px 0 8px;
 }
 .melody-instruction {
-  color: #5c6a54;
+  color: var(--soft);
   font-size: 12px;
   line-height: 1.8;
 }
@@ -109,8 +109,8 @@
   margin: 24px 0;
 }
 .melody-listen > span {
-  font-size: 11px;
-  color: #52634c;
+  font-size: 12px;
+  color: var(--soft);
 }
 .melody-options {
   display: grid;
@@ -121,10 +121,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  border: 1px solid #dce2d4;
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   padding: 14px 10px;
-  background: #fafbf6;
+  background: var(--paper);
   min-width: 0;
 }
 .melody-options > button:disabled {
@@ -132,16 +132,16 @@
   cursor: default;
 }
 .melody-options > button:disabled .melody-option-number {
-  color: #596650;
+  color: var(--soft);
 }
 .melody-options > button:not(:disabled):hover {
-  background: #edf3de;
-  border-color: #8ca36a;
+  background: var(--raised);
+  border-color: var(--accent);
 }
 .melody-option-number {
   align-self: flex-start;
-  font-size: 11px;
-  color: #596650;
+  font-size: 12px;
+  color: var(--soft);
   height: 20px;
 }
 .melody-contour {
@@ -149,7 +149,7 @@
   width: 100%;
   max-width: 250px;
   height: auto;
-  color: #3e6749;
+  color: var(--soft);
   overflow: visible;
 }
 .melody-contour polyline {
@@ -162,7 +162,7 @@
   fill: currentColor;
 }
 .melody-contour .contour-guide {
-  stroke: #dbe3d1;
+  stroke: var(--line);
   stroke-width: 1;
 }
 .melody-options strong {
@@ -172,23 +172,23 @@
   word-break: keep-all;
 }
 .melody-options small {
-  color: #31543c;
-  font-size: 11px;
+  color: var(--accent);
+  font-size: 12px;
   margin-top: 9px;
 }
 .melody-options > .correct {
-  background: #e7f0d5;
-  border-color: #6f8d56;
+  background: var(--sage);
+  border-color: var(--accent);
 }
 .melody-options > .chosen-wrong {
-  background: #faf0e6;
-  border-color: #b58d6d;
+  background: var(--raised);
+  border-color: var(--amber);
 }
 .melody-feedback {
-  background: #f2f5e9;
-  border: 1px solid #dce4ce;
+  background: var(--raised);
+  border: 1px solid var(--line);
   padding: 23px;
-  border-radius: 10px;
+  border-radius: 8px;
   margin-top: 24px;
 }
 .melody-feedback h4 {
@@ -209,7 +209,7 @@
 .melody-comparison > div {
   min-width: 0;
   padding: 15px;
-  background: #fff;
+  background: var(--paper);
   border-radius: 8px;
   text-align: center;
 }
@@ -230,7 +230,7 @@
 .melody-message {
   font-size: 12px;
   padding: 12px;
-  background: #faf0e6;
+  background: var(--raised);
   border-radius: 8px;
   line-height: 1.9;
 }
@@ -246,13 +246,13 @@
 .melody-guide p {
   font-size: 12px;
   line-height: 2;
-  color: #52634c;
+  color: var(--soft);
 }
 .melody-guide small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.9;
-  color: #5c6a54;
+  color: var(--soft);
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
@@ -265,7 +265,7 @@
 }
 .melody-scale span {
   padding: 10px;
-  background: #e8efdc;
+  background: var(--raised);
   border-radius: 7px 7px 0 0;
   font-size: 12px;
 }
@@ -291,9 +291,9 @@
   font-size: 12px;
 }
 .melody-review li span {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.8;
-  color: #52634c;
+  color: var(--soft);
 }
 @media (max-width: 1100px) {
   .melody-workspace {
@@ -332,7 +332,7 @@
   .melody-options strong {
     flex: 1;
     text-align: left;
-    font-size: 11px;
+    font-size: 12px;
   }
   .melody-option-number {
     align-self: center;
@@ -350,7 +350,7 @@
     padding: 12px 6px;
   }
   .melody-comparison .secondary-button {
-    font-size: 11px;
+    font-size: 12px;
     padding: 8px;
   }
   .melody-review li {

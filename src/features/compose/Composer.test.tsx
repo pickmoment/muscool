@@ -527,3 +527,185 @@ it('같은 칸을 다시 누르면 켜지고 가로로 칠할 때 잠긴 마디�
     await unmount();
   }
 });
+
+async function compareCandidates() {
+  await act(async () =>
+    document.querySelector<HTMLButtonElement>('.measure-tools [aria-label="후보 비교"]')!.click(),
+  );
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+}
+
+it('후보 A와 B가 같은 재생을 공유하고 취소·적용 후 원래 범위로 돌아간다', async () => {
+  const { click, select, start, stop, work, unmount } = await mountEditor();
+  try {
+    await select('[aria-label="반복 시작 마디"]', '0');
+    await select('[aria-label="반복 끝 마디"]', '3');
+    await click('.mc-bar-loop button');
+    await click('.mc-bar-picker button:nth-child(3)');
+    const original = work().song;
+    const [score, range] = start.mock.calls[0];
+    if (typeof score !== 'function' || !range) throw Error('실시간 악보가 필요해요.');
+    const drums = () => {
+      const song = score();
+      if (!('parts' in song)) throw Error('마디 악보가 필요해요.');
+      return song.parts[0].drums;
+    };
+    const full = { start: 0, end: 64, loop: true };
+    const bar = { start: 32, end: 48, loop: true };
+    expect(range.liveRange?.()).toMatchObject(full);
+    await compareCandidates();
+    await click('.ideas-compare > button:nth-child(2)');
+    const changed = drums();
+    expect(changed).not.toEqual(original.parts[0].drums);
+    expect(document.querySelectorAll('.drum [data-changed=true]').length).toBeGreaterThan(0);
+    expect(work().song).toBe(original);
+    expect(range.liveRange?.()).toMatchObject(bar);
+    await click('.ideas-compare > button:first-child');
+    expect(drums()).toEqual(original.parts[0].drums);
+    expect(range.liveRange?.()).toMatchObject(bar);
+    await act(async () => {
+      document
+        .querySelector('.ideas-compare > button:first-child')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(work().song).toBe(original);
+    expect(range.liveRange?.()).toMatchObject(full);
+    expect(document.querySelector('.ideas-compare')).toBeNull();
+    await compareCandidates();
+    await click('.ideas-compare > button:nth-child(2)');
+    await click('.ideas-decide .mc-primary');
+    expect(work().song.parts[0].drums).toEqual(changed);
+    expect(range.liveRange?.()).toMatchObject(full);
+    await click('[aria-label="되돌리기"]');
+    expect(work().song.parts[0].drums).toEqual(original.parts[0].drums);
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
+  } finally {
+    await unmount();
+  }
+});
+
+it('상단에서 재생을 재개하면 선택 후보가 들리고 정지한 채 적용하면 다시 시작하지 않는다', async () => {
+  const { click, start, work, unmount } = await mountEditor();
+  try {
+    await click('.mc-measure-elements button:first-child');
+    await click('[aria-label="버전"]');
+    await click('[aria-label="1마디 새 버전 저장"]');
+    await compareCandidates();
+    await click('.ideas-compare > button:nth-child(2)');
+    expect(document.querySelector('.mc-note-bar[data-changed=true]')).toBeTruthy();
+    const [initial] = start.mock.calls[0];
+    if (typeof initial !== 'function') throw Error('실시간 악보가 필요해요.');
+    const preview = initial();
+    await click('.transport-play');
+    await click('.transport-play');
+    const [resume] = start.mock.calls[1];
+    if (typeof resume !== 'function') throw Error('실시간 악보가 필요해요.');
+    expect(resume()).toEqual(preview);
+    expect(resume()).not.toEqual(work().song);
+    await click('.transport-play');
+    await click('.ideas-decide .mc-primary');
+    expect(start).toHaveBeenCalledTimes(2);
+    const melody = work().song.parts[0].melody;
+    expect(melody.some(Boolean)).toBe(true);
+    await click('[aria-label="버전"]');
+    await click('[aria-label="1마디 버전 1 불러오기"]');
+    expect(work().song.parts[0].melody.some(Boolean)).toBe(false);
+    await click('.mc-bar-versions .mc-btn:last-child');
+    expect(work().song.parts[0].melody).toEqual(melody);
+  } finally {
+    await unmount();
+  }
+});
+
+it('채워진 칸에서 방향키로 초점만 옮기고 Shift와 함께 누르면 음표를 옮긴다', async () => {
+  const { click, work, unmount } = await mountEditor();
+  const arrow = async (key: string, shiftKey = false) =>
+    act(async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }),
+      );
+    });
+  try {
+    await click('.mc-measure-elements button:first-child');
+    const cells = document.querySelectorAll<HTMLButtonElement>('.mc-roll .mc-cell');
+    await act(async () => {
+      cells[0].focus();
+      cells[0].click();
+    });
+    const first = work().song.parts[0].melody[0];
+    expect(first).toBeTruthy();
+    await arrow('ArrowRight');
+    expect(document.activeElement).toEqual(cells[1]);
+    expect(work().song.parts[0].melody[0]).toBe(first);
+    await arrow('ArrowLeft');
+    await arrow('ArrowDown', true);
+    expect(document.activeElement).toEqual(cells[16]);
+    expect(work().song.parts[0].melody[0]).toBeLessThan(first!);
+  } finally {
+    await unmount();
+  }
+});
+
+it('공통 재생부에서 범위 반복을 끄고 안내와 마디를 바꿔도 재생 위치가 유지된다', async () => {
+  const { start, stop, select, click, work, unmount } = await mountEditor();
+  try {
+    expect(document.querySelectorAll('.mc-bar-loop')).toHaveLength(1);
+    await select('[aria-label="반복 시작 마디"]', '1');
+    await select('[aria-label="반복 끝 마디"]', '2');
+    await click('.transport-play');
+    const [, range] = start.mock.calls[0];
+    await click('.transport-repeat');
+    await click('[aria-label="편집 안내"]');
+    await click('.mc-bar-picker button:last-child');
+    expect(work().free).toBe(false);
+    expect(work().editorBar).toBe(3);
+    expect(range?.liveRange?.()).toMatchObject({ start: 16, end: 48, loop: false });
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
+    await select('[aria-label="재생 대상"]', 'measure');
+    expect(stop).toHaveBeenCalledTimes(1);
+    await click('.transport-play');
+    expect(start.mock.calls[1][1]?.liveRange?.()).toMatchObject({ start: 48, end: 64 });
+  } finally {
+    await unmount();
+  }
+});
+
+it('곡 구성의 사본 위치와 원본을 구분하고 믹스에서 내보내기에 초점을 맞춘다', async () => {
+  const original = newSong(-1, 4);
+  original.parts[0].melody[0] = 60;
+  const { click, select, work, start, unmount } = await mountEditor(original);
+  vi.stubGlobal('scrollTo', vi.fn());
+  try {
+    await click('.mc-stages button:nth-child(2)');
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    await click('.st-name .st-dark');
+    expect(work().editorSection).toBe(true);
+    await click('.mc-bar-picker button:nth-child(3)');
+    await click('.drum .mc-cell');
+    expect(work().song.parts[0].drums.kick[32]).toBe(true);
+    expect(work().song.themes?.[0].drums.kick[32]).toBe(false);
+    await click('.project-back');
+    expect(work().editorSection).toBe(false);
+    await click('.mc-stages button:first-child');
+    await select('[aria-label="조성"]', '2');
+    expect(work().song.parts[0].melody[0]).toBe(62);
+    expect(work().song.themes?.[0].melody[0]).toBe(62);
+    await select('[aria-label="재생 대상"]', 'all');
+    await click('.transport-play');
+    const [score] = start.mock.calls[0];
+    if (typeof score !== 'function') throw Error('원본의 실시간 재생이 필요합니다');
+    expect(score()).toMatchObject({ parts: work().song.themes });
+    await click('.project-export');
+    expect(work().stage).toBe(3);
+    expect(document.activeElement?.id).toBe('mix-export');
+    expect(document.querySelectorAll('.mc-bar-loop')).toHaveLength(1);
+  } finally {
+    await unmount();
+  }
+});

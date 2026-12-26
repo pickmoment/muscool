@@ -2,9 +2,9 @@
   font-size: clamp(18px, 3vw, 27px);
 }
 .remix-board {
-  background: #203f35;
-  color: #f6f8e9;
-  border-radius: 17px;
+  background: var(--teal-bg);
+  color: var(--ink);
+  border-radius: 8px;
   padding: 18px;
 }
 .remix-grid {
@@ -16,12 +16,12 @@
 .remix-grid > b {
   grid-column: span 4;
   text-align: center;
-  border-bottom: 1px solid #ffffff44;
+  border-bottom: 1px solid var(--edge);
   font-size: 14px;
   padding-bottom: 5px;
 }
 .remix-grid > small {
-  color: #d3e3d1;
+  color: var(--ink);
 }
 .remix-grid button {
   color: inherit;
@@ -31,11 +31,11 @@
   min-height: 36px;
 }
 .remix-grid > button[aria-pressed='true'] {
-  background: #ffffff25;
+  background: var(--paper);
 }
 .remix-grid button:hover,
 .remix-grid button:focus-visible {
-  outline: 2px solid white;
+  outline: 2px solid var(--line);
   outline-offset: 0;
 }
 .remix-track {
@@ -59,13 +59,13 @@
 }
 .remix-grid .remix-cell {
   position: relative;
-  background: #ffffff12;
+  background: var(--raised);
   height: 50px;
   overflow: hidden;
   padding: 4px;
 }
 .remix-grid .remix-cell[aria-pressed='true'] {
-  background: #ffffff24;
+  background: var(--paper);
 }
 .remix-cell svg {
   display: block;
@@ -76,14 +76,14 @@
   opacity: 0.13;
 }
 .remix-grid [aria-current='step'] {
-  box-shadow: inset 0 0 0 2px white;
+  box-shadow: inset 0 0 0 2px var(--amber);
 }
 .remix-cell i {
   position: absolute;
   top: 0;
   height: 100%;
   width: 2px;
-  background: white;
+  background: var(--amber);
 }
 .remix-readout {
   font-size: 14px;
@@ -91,7 +91,7 @@
   margin-top: 14px;
 }
 .remix-readout b {
-  color: #ecf397;
+  color: var(--accent);
   margin-right: 10px;
 }
 @media (max-width: 650px) {

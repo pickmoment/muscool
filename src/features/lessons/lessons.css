@@ -3,7 +3,7 @@
 .learn-daily .melody-intro {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: 8px;
 }
 .learn-daily .rhythm-intro,
 .learn-daily .melody-intro {
@@ -29,12 +29,9 @@
 }
 .learn-daily .primary-button,
 .learn-daily .secondary-button {
-  border-radius: 11px;
+  border-radius: 8px;
   min-height: 42px;
   font-size: 13px;
-}
-.learn-daily .primary-button {
-  background: var(--accent);
 }
 @media (max-width: 950px) {
   .learn-daily .mc-stages {

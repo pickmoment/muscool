@@ -34,7 +34,7 @@
 .dy-fine input {
   flex: 1;
   min-width: 70px;
-  accent-color: #365f48;
+  accent-color: var(--accent);
 }
 .dy-modal .ec-plot {
   height: clamp(90px, 19vh, 155px);

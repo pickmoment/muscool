@@ -10,7 +10,22 @@ import {
 import { defaultMeter } from '../../music/meter';
 import type { Editor } from './Composer';
 
-export type BarLibrary = { versions: BarVersion[]; save: (versions: BarVersion[]) => void };
+export type BarLibrary = {
+  versions: BarVersion[];
+  versionsAt?: (position: number) => BarVersion[];
+  save: (versions: BarVersion[]) => void;
+};
+
+export function matchingVersion(
+  part: Editor['part'],
+  bar: number,
+  meter: typeof defaultMeter,
+  versions: BarVersion[],
+) {
+  if (!versions.length) return;
+  const content = barContent(snapshotBar(part, bar, meter), meter);
+  return versions.find((v) => matchesMeter(v, meter) && barContent(v.measure, meter) === content);
+}
 
 export default function BarVersions({
   editor,
@@ -26,6 +41,7 @@ export default function BarVersions({
   const { versions, save } = library;
   // Dropping a different bar here can replace the library at the same position.
   const [deletion, setDeletion] = useState<{ version: BarVersion; remaining: BarVersion[] }>();
+  const [working, setWorking] = useState<BarVersion>();
   const removed = deletion?.remaining === versions ? deletion.version : undefined;
   const label = position + 1 + '마디';
   const current = useMemo(() => snapshotBar(part, bar, meter), [part, bar, meter]);
@@ -58,10 +74,12 @@ export default function BarVersions({
               aria-pressed={selected === v}
               disabled={!compatible}
               onClick={() => {
-                if (selected !== v) edit((p) => restoreBar(p, bar, v, meter));
+                if (selected === v) return;
+                if (!selected) setWorking({ number: 0, meter, measure: current });
+                edit((p) => restoreBar(p, bar, v, meter));
               }}
             >
-              {v.number}
+              버전 {v.number} {selected === v ? '사용 중' : '불러오기'}
               {!compatible && (
                 <small>
                   {' '}
@@ -89,9 +107,19 @@ export default function BarVersions({
         onClick={store}
         aria-label={label + ' 새 버전 저장'}
       >
-        <Plus size={14} />
-        저장
+        <Plus size={14} />새 버전 저장
       </button>
+      {working && selected && matchesMeter(working, meter) && (
+        <button
+          className="mc-btn"
+          onClick={() => {
+            edit((p) => restoreBar(p, bar, working, meter));
+            setWorking(undefined);
+          }}
+        >
+          현재 편집본으로 복귀
+        </button>
+      )}
       {removed && (
         <button
           className="mc-link"

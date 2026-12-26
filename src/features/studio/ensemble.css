@@ -3,7 +3,7 @@
   gap: 7px;
   margin-block: 10px;
   min-width: 0;
-  color: #234e3b;
+  color: var(--teal);
   font-size: 13px;
 }
 .ensemble-line,
@@ -22,9 +22,9 @@
   width: 100%;
   min-width: 0;
   min-height: 36px;
-  border: 1px solid #d9e1d6;
+  border: 1px solid var(--line);
   color: inherit;
-  background: #fff;
+  background: var(--paper);
   font-size: 13px;
   padding: 6px 8px;
   border-radius: 9px;
@@ -37,17 +37,17 @@
 }
 .ensemble-picker .ensemble-combined {
   font-weight: 600;
-  background: #f2f6ec;
+  background: var(--raised);
 }
 .ensemble-picker .ensemble-browse {
-  background: #25553e;
-  color: white;
+  background: var(--teal-bg);
+  color: var(--ink);
   font-weight: 700;
 }
 .ensemble-picker .ensemble-browse:hover {
-  background: #193e2c;
+  background: var(--teal-bg);
 }
 .ensemble-picker button:hover,
 .ensemble-picker button[aria-pressed='true'] {
-  background: #e4efcf;
+  background: var(--sage);
 }

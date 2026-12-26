@@ -38,19 +38,18 @@ export function MelodyBarNotes({ part, bar }: { part: Part; bar: number }) {
 
 export type LoopControls = {
   span: BarSpan;
+  highlight?: BarSpan;
   totalBars: number;
   active: boolean;
   select: (span: BarSpan) => void;
   toggle: () => void;
 };
 
-export function BarLoop({
+export function RangeFields({
   span: { first, last },
   totalBars,
-  active,
   select,
-  toggle,
-}: LoopControls) {
+}: Pick<LoopControls, 'span' | 'totalBars' | 'select'>) {
   const bars = useMemo(
     () =>
       Array.from({ length: totalBars }, (_, i) => (
@@ -61,8 +60,7 @@ export function BarLoop({
     [totalBars],
   );
   return (
-    <div className="mc-bar-loop" role="group" aria-label="마디 반복" data-active={active}>
-      <Repeat2 size={16} aria-hidden="true" />
+    <>
       <select
         aria-label="반복 시작 마디"
         value={first}
@@ -84,6 +82,15 @@ export function BarLoop({
       >
         {bars}
       </select>
+    </>
+  );
+}
+
+export function BarLoop({ active, toggle, ...range }: LoopControls) {
+  return (
+    <div className="mc-bar-loop" role="group" aria-label="마디 반복" data-active={active}>
+      <Repeat2 size={16} aria-hidden="true" />
+      <RangeFields {...range} />
       <button type="button" className="mc-listen" aria-pressed={active} onClick={toggle}>
         {active ? <Square size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
         {active ? '반복 정지' : '반복 재생'}
@@ -167,7 +174,6 @@ export function SongTimeline({
           </div>
         </div>
       ))}
-      {!editBar && <BarLoop {...barLoop} />}
     </div>
   );
 }

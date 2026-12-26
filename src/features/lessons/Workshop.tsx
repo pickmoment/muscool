@@ -1,7 +1,7 @@
 import InstrumentOptions from '../../shared/InstrumentOptions';
 import { BarPicker, DrumGrid } from '../compose/Editors';
 import { MelodyGrid } from '../compose/MelodyGrid';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Undo2, Redo2, ArrowRight, Check, Lightbulb } from 'lucide-react';
 import type { Transport } from '../../audio/useTransport';
 import { missions } from '../../content/missions';
@@ -24,6 +24,7 @@ import type { Instrument } from '../../music/model';
 import { CHORDS, isChordId } from '../../music/chords';
 import { lastNote, songLength, type Part, type Song } from '../../music/song';
 import type { Work } from '../../storage/database';
+import type { PracticeLocation } from '../../music/lessonTransfer';
 import type { useLessonSession } from './useLessonSession';
 import './workshop.css';
 
@@ -38,6 +39,8 @@ type Props = Pick<CourseProps, 'save'> & {
   lesson: Lesson;
   session: ReturnType<typeof useLessonSession>;
   transport: Transport;
+  onLocation: (location: PracticeLocation) => void;
+  onHelp: () => void;
 };
 const panels: Panel[] = ['리듬', '멜로디', '반주', '구성', '소리'];
 
@@ -122,11 +125,19 @@ function Slider({
   );
 }
 
-export function Workshop({ work, save, next, lesson, session, transport }: Props) {
+export function Workshop({
+  work,
+  save,
+  next,
+  lesson,
+  session,
+  transport,
+  onLocation,
+  onHelp,
+}: Props) {
   const [draft, setDraft] = useState<Song>();
   const song = draft ?? work.song;
   const mission = missions[lesson.id];
-  const [hints, reveal] = useState(0);
   const [scope, setScope] = useState<'bar' | 'passage' | 'song'>(
     lesson.id === 'complete-piece' ? 'song' : lesson.bars === 1 ? 'bar' : 'passage',
   );
@@ -144,6 +155,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
   const [future, setFuture] = useState<Work[]>([]);
   const [past, setPast] = useState<Work[]>([]);
   const bar = Math.min(count - 1, selectedBar);
+  useEffect(() => onLocation({ bar, panel }), [bar, panel, onLocation]);
   const index = Math.floor(bar / 4);
   const part = song.parts[index];
   const offset = index * 64;
@@ -172,7 +184,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
         beforeEnd > start && reference.parts.some(hasAudibleMaterial)
           ? { label: '수정 전', score: reference, start, end: beforeEnd }
           : undefined,
-      after: { label: '내 곡', score: song, start, end: limit },
+      after: { label: '연습곡', score: song, start, end: limit },
     },
     heard: (track) => {
       if (track.score !== work.song) return;
@@ -227,10 +239,13 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
     selectBar,
   };
   return (
-    <section className="mc-panel workshop" aria-label="내 첫 곡 편집">
+    <section className="mc-panel workshop" aria-label="연습곡 편집">
       <div className="mc-line">
         <h2>{lesson.exercise.parameter}</h2>
         <div className="mc-line">
+          <button className="mc-btn" aria-controls="mission-hints" onClick={onHelp}>
+            <Lightbulb size={15} /> 힌트
+          </button>
           <button
             className="mc-icon"
             aria-label="되돌리기"
@@ -251,22 +266,6 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
       </div>
       <p className="workshop-task">{mission.goal}</p>
       <small>{mission.constraint}</small>
-      <div className="workshop-tip">
-        <button
-          className="mc-link"
-          onClick={() => reveal(hints === mission.hints.length ? 0 : hints + 1)}
-        >
-          <Lightbulb size={15} />
-          {hints === mission.hints.length ? '힌트 접기' : hints ? '다음 힌트' : '힌트 보기'}
-        </button>
-        {hints > 0 && (
-          <ol className="workshop-steps">
-            {mission.hints.slice(0, hints).map((h) => (
-              <li key={h}>{h}</li>
-            ))}
-          </ol>
-        )}
-      </div>
       {lesson.id === 'pulse' &&
         !part.drums.kick.slice((bar % 4) * 16, (bar % 4) * 16 + 16).some(Boolean) && (
           <button
@@ -300,7 +299,7 @@ export function Workshop({ work, save, next, lesson, session, transport }: Props
           {!audible
             ? '빈 마디예요. 재생을 켜고 칸을 눌러 보세요.'
             : player.source === 'before'
-              ? '편집하면 내 곡으로 전환돼요.'
+              ? '편집하면 연습곡으로 전환돼요.'
               : !comparison.hasAfter
                 ? '이 구간은 쉬어요. 다른 마디도 들어 보세요.'
                 : comparison.originalEnd < comparison.end

@@ -5,7 +5,7 @@
   margin: 12px 0 16px;
 }
 .hd-fit label:has(:disabled) {
-  color: #647469;
+  color: var(--soft);
   cursor: default;
 }
 .hd-nav,
@@ -29,8 +29,8 @@
 }
 .hd-nav button,
 .hd-locks button {
-  border: 1px solid #d6dfd3;
-  background: white;
+  border: 1px solid var(--line);
+  background: var(--paper);
   border-radius: 8px;
   display: grid;
   place-items: center;
@@ -54,21 +54,21 @@
 .hd-choices button {
   text-align: left;
   padding: 9px 11px;
-  background: #f6f8f1;
-  border: 1px solid #dfe6d8;
-  border-radius: 10px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
   overflow-wrap: anywhere;
   font-size: 14px;
 }
 .hd-choices button:hover,
 .hd-nav button:hover,
 .hd-locks button:hover {
-  border-color: #638561;
+  border-color: var(--accent);
 }
 .hd-choices button[aria-pressed='true'] {
-  background: #214b39;
-  color: white;
-  border-color: #214b39;
+  background: var(--teal-bg);
+  color: var(--ink);
+  border-color: var(--teal);
 }
 .hd-choices small {
   display: block;
@@ -76,7 +76,7 @@
   font-size: 12px;
 }
 .hd-choices button[aria-pressed='true'] small {
-  color: #ddf0c1;
+  color: var(--ink);
 }
 .hd-description {
   min-height: 41px;
@@ -93,7 +93,7 @@
 }
 .hd-bars button b {
   font-size: 14px;
-  color: #183e31;
+  color: var(--teal);
 }
 @media (max-width: 640px) {
   .harmony-modal .rg-fields {

@@ -19,12 +19,15 @@ import { lessonExample, lessonRange } from '../../content/examples';
 import { completedLessonCount, lessons, lessonUnits } from '../../content/lessons';
 import { missions } from '../../content/missions';
 import { insights } from '../../content/insights';
+import { tasks, training } from '../../content/workshop';
 import { isCourseWork } from '../../music/lessonTransfer';
 import { reviewDue } from '../../music/journey';
 import type { Progress, Work } from '../../storage/database';
 import type { Transport } from '../../audio/useTransport';
 import { ListeningDesk } from './ListeningDesk';
+import { courseLesson, lessonStageLabel, workHref } from '../studio/workEntry';
 import './course.css';
+import './learning-layout.css';
 
 const Remix = lazy(() => import('./Remix'));
 const LessonDetail = lazy(() => import('./LessonDetail'));
@@ -54,16 +57,14 @@ export default function Lessons({
   const count = completedLessonCount(completed);
   const last = lessons.find((l) => l.id === focus?.id);
   const lesson = openingCourse
-    ? ((openingCourse.song.finished ? lessons.at(-1) : last) ??
-      lessons.find((l) => l.id === Object.keys(openingCourse.course ?? {}).at(-1)) ??
-      lessons[0])
+    ? courseLesson(openingCourse, progress)
     : lessons.find((l) => l.id === activeId);
   const upcoming = lessons.find((l) => !completed.includes(l.id));
   const pick = last && !completed.includes(last.id) ? last : (upcoming ?? last ?? lessons[0]);
   const [picked, setPicked] = useState<string>();
   const [query, search] = useState('');
   const unit = lessonUnits.find((u) => u.id === (picked ?? last?.unit ?? pick.unit))!;
-  const term = query.trim().toLowerCase();
+  const term = query.trim().normalize().toLowerCase();
   const list = useMemo(
     () =>
       lessons.filter((l) => {
@@ -71,6 +72,7 @@ export default function Lessons({
         const haystack = [
           l.title,
           l.description,
+          lessonUnits.find((u) => u.id === l.unit)?.title,
           missions[l.id].goal,
           missions[l.id].constraint,
           l.exercise.parameter,
@@ -79,6 +81,7 @@ export default function Lessons({
           ...Object.values(insights[l.id]),
         ]
           .join(' ')
+          .normalize()
           .toLowerCase();
         return term.split(/\s+/).every((word) => haystack.includes(word));
       }),
@@ -119,11 +122,24 @@ export default function Lessons({
       />
     );
   const continuing = last === pick || course?.course?.[pick.id];
+  const practice = tasks[pick.id].practice;
+  const next = continuing && upcoming?.id !== pick.id ? upcoming : undefined;
+  const startLabel = !upcoming
+    ? '복습'
+    : continuing
+      ? '이어서 배우기'
+      : count
+        ? '다음 수업'
+        : '첫 수업 시작';
+  const updateSearch = (value: string) => {
+    if (transport.playingId?.startsWith('preview-')) transport.stop();
+    search(value);
+  };
   return (
     <div className="academy">
       <div className="ac-nav">
         <h1>배우기</h1>
-        <div>
+        <nav aria-label="배우기 메뉴">
           <a href="#lessons" aria-current="page">
             <BookOpen size={17} />
             이론과 실습
@@ -136,51 +152,66 @@ export default function Lessons({
             <Headphones size={17} />
             리듬 · 음감 연습
           </a>
-        </div>
+        </nav>
       </div>
       {activeId && <p role="status">수업을 찾지 못했어요. 아래에서 원하는 주제를 골라 주세요.</p>}
-      <section className="ac-intro">
+      <section className="ac-intro" aria-label="수업과 연습 이어가기">
         <div className="ac-start">
           <div className="ac-progress">
-            <b>첫 곡 만들기</b>
-            <span>
-              <i style={{ width: (count / lessons.length) * 100 + '%' }} />
-            </span>
-            {count} / {lessons.length}강
+            <b>{startLabel}</b>
+            <progress value={count} max={lessons.length} aria-label="완료한 수업" />
+            <small>
+              {count}/{lessons.length}강
+            </small>
           </div>
-          <h2>
-            {count === lessons.length ? '이제 내 이야기로 한 곡을' : '한 박에서 시작해 한 곡까지'}
-          </h2>
-          <p>
-            드럼을 따라 박을 짚고, 가락에 화음을 얹어 보세요. 한 번에 한 가지씩 바꾸며 나만의 여덟
-            마디를 만들어요.
-          </p>
-          <a className="mc-primary" href={'#lessons/' + pick.id}>
-            {!upcoming
-              ? '다시 듣기'
-              : continuing
-                ? '이어서 배우기'
-                : count
-                  ? '다음 수업'
-                  : '첫 수업 시작'}{' '}
-            · {pick.title} <ArrowRight size={17} />
-          </a>
+          <h2>{pick.title}</h2>
+          <p>{missions[pick.id].goal}</p>
+          <div className="ac-start-actions">
+            <a className="mc-primary" href={'#lessons/' + pick.id}>
+              {startLabel} <ArrowRight size={16} />
+            </a>
+            <small>
+              {focus && last === pick ? lessonStageLabel(focus.stage) + ' · ' : ''}
+              {pick.minutes}분
+            </small>
+          </div>
         </div>
-        <ListeningDesk transport={transport} />
-      </section>
-      {(project || review) && (
-        <div className="ac-return">
-          {project && (
-            <a className="mc-link" href={'#lessons/' + project.song.id}>
-              작품 이어서 만들기 · {project.song.name}
+        <div className="ac-practice">
+          {next && (
+            <a className="ac-next" href={'#lessons/' + next.id}>
+              <BookOpen size={17} />
+              <span>
+                <small>다음 수업</small>
+                <b>{next.title}</b>
+              </span>
               <ChevronRight size={16} />
             </a>
           )}
-          {review && (
-            <a className="mc-link" href="#lessons/projects">
-              완성한 곡 복습하기 <ChevronRight size={16} />
+          <a className="ac-next" href={practice ? '#daily/' + pick.id : '#daily'}>
+            <Headphones size={17} />
+            <span>
+              <small>연습</small>
+              <b>{practice ? training[practice] : '리듬 · 음감 연습'}</b>
+            </span>
+            <ChevronRight size={16} />
+          </a>
+          {project && (
+            <a className="ac-next" href={workHref(project)}>
+              <Layers3 size={17} />
+              <span>
+                <small>작품 이어하기</small>
+                <b>{project.song.name}</b>
+              </span>
+              <ChevronRight size={16} />
             </a>
           )}
+        </div>
+      </section>
+      {review && (
+        <div className="ac-return">
+          <a className="mc-link" href="#lessons/projects">
+            완성한 곡 복습하기 <ChevronRight size={16} />
+          </a>
         </div>
       )}
       <div className="ac-subhead">
@@ -192,9 +223,7 @@ export default function Lessons({
             aria-label="이론과 도구 검색"
             placeholder="당김음, 코드, 구간 설계…"
             value={query}
-            onChange={(e) => {
-              search(e.target.value);
-            }}
+            onChange={(e) => updateSearch(e.target.value)}
           />
         </label>
       </div>
@@ -208,29 +237,24 @@ export default function Lessons({
                 key={u.id}
                 aria-pressed={!term && u === unit}
                 onClick={() => {
-                  search('');
+                  updateSearch('');
                   setPicked(u.id);
                 }}
               >
                 <Icon size={19} />
-                <b>
-                  {i + 1}. {u.title}
-                </b>
-                <small>{n === u.lessons.length ? <Check size={16} /> : n + '/4'}</small>
+                <b>{u.title}</b>
+                <small>
+                  {n}/{u.lessons.length}
+                </small>
               </button>
             );
           })}
         </div>
         <section className="ac-list">
-          <div className="ac-lead" aria-live="polite">
-            <h3>{term ? '검색 결과 · ' + list.length + '강' : unit.description}</h3>
-            <p>
-              {term
-                ? list.length
-                  ? '재생 버튼으로 수업에서 다룰 소리를 먼저 들어보세요.'
-                  : '다른 단어나 짧은 표현을 입력해 보세요.'
-                : unit.connection}
-            </p>
+          <div className="ac-lead">
+            <h3 aria-live="polite">{term ? '검색 결과 · ' + list.length + '강' : unit.title}</h3>
+            {!term && <p>{unit.description}</p>}
+            {term && !list.length && <p>다른 단어나 짧은 표현을 입력해 보세요.</p>}
           </div>
           {list.map((l) => {
             const on = transport.playingId === 'preview-' + l.id;
@@ -288,17 +312,17 @@ export default function Lessons({
           })}
         </section>
       </div>
-      <a className="ac-project" href="#lessons/projects">
-        <Layers3 />
-        <div>
-          <b>배운 원리로 작품 만들기</b>
-          <p>
-            4마디 음악 인사말부터 32마디 ‘창가 자리’까지 네 작품을 만들고, 독립 작곡에 도전해
-            보세요.
-          </p>
-        </div>
-        <ArrowRight size={20} />
-      </a>
+      <div className="ac-explore">
+        <ListeningDesk transport={transport} />
+        <a className="ac-project" href="#lessons/projects">
+          <Layers3 />
+          <div>
+            <b>배운 원리로 작품 만들기</b>
+            <p>4마디 음악 인사말부터 32마디 ‘창가 자리’까지 이어서 만들어 보세요.</p>
+          </div>
+          <ArrowRight size={18} />
+        </a>
+      </div>
     </div>
   );
 }

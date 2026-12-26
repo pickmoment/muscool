@@ -16,12 +16,15 @@ import {
   Piano,
   Shapes,
 } from 'lucide-react';
-import type { Work } from '../../storage/database';
+import type { Progress, Work } from '../../storage/database';
 import type { Transport } from '../../audio/useTransport';
-import type { Song } from '../../music/song';
+import { isCourseWork } from '../../music/lessonTransfer';
+import { isTheme, partBars, partStartBar, type Song } from '../../music/song';
 import MelodyStart from './start/MelodyStart';
 import type { StartProps } from './start/Controls';
+import { courseLesson, lessonStageLabel, workHref } from './workEntry';
 import './launcher.css';
+import './start/studio-start.css';
 
 const MotifStart = lazy(() => import('./MotifStart'));
 const HarmonyStart = lazy(() => import('./start/HarmonyStart'));
@@ -48,7 +51,6 @@ const methods = {
 type Method = keyof typeof methods;
 const quick: Method[] = ['melody', 'hum', 'rhythm', 'template'];
 const groups: { title: string; ids: Method[] }[] = [
-  { title: '어떤 아이디어가 있나요?', ids: quick },
   { title: '음과 리듬', ids: ['motif', 'chords', 'bass'] },
   { title: '구성과 소리', ids: ['form', 'energy', 'ensemble'] },
   { title: '다른 시작', ids: ['free', 'random'] },
@@ -84,8 +86,32 @@ type Props = {
   transport: Transport;
   create: (song: Song, free?: boolean, editorTab?: Work['editorTab']) => void;
   active?: Work;
+  progress?: Progress;
 };
-export default function Launcher({ transport, create, active }: Props) {
+
+function lastLocation(work: Work, progress?: Progress) {
+  if (isCourseWork(work)) {
+    const lesson = courseLesson(work, progress);
+    const stage = work.song.finished ? 4 : (progress?.focus?.stage ?? 3);
+    return `${lesson.title} · ${lessonStageLabel(stage)}`;
+  }
+  const { stage, part, editorSection, editorTab, editorBar, study } = work;
+  const { song } = work;
+  const parts = stage < 2 ? (song.themes ?? song.parts.filter(isTheme)) : song.parts;
+  const index = Math.min(Math.max(0, part), Math.max(0, parts.length - 1));
+  const selected = parts[index] ?? song.parts[0];
+  const localBar = Math.min(study?.bar ?? editorBar ?? 0, partBars(selected) - 1);
+  const bar = (stage < 2 ? localBar : partStartBar(song, index) + localBar) + 1;
+  if (stage < 2 || (stage === 2 && editorSection)) {
+    const location = stage < 2 ? `원본 주제 ${index + 1}` : '곡 마디 편집';
+    const tab = editorTab === '리듬' ? '드럼' : editorTab;
+    return [location, `${bar}마디`, tab].filter(Boolean).join(' · ');
+  }
+  if (stage === 2) return `곡 구성 · ${bar}마디`;
+  return `믹스 · ${bar}마디`;
+}
+
+export default function Launcher({ transport, create, active, progress }: Props) {
   const [method, setMethod] = useState<Method>('melody');
   const [expanded, setExpanded] = useState(false);
   const [help, setHelp] = useState(true);
@@ -93,52 +119,63 @@ export default function Launcher({ transport, create, active }: Props) {
   const [title, , hint] = methods[method];
   const start: StartProps['start'] = (song, tab) =>
     create({ ...song, updatedAt: Date.now() }, !help || !quick.includes(method), tab);
+  const methodButton = (id: Method) => {
+    const [name, Icon] = methods[id];
+    return (
+      <button
+        key={id}
+        aria-pressed={method === id}
+        aria-controls="seed-board"
+        onClick={() => {
+          if (method === id) return;
+          transport.stop();
+          setMethod(id);
+          setVisited((current) => (current.includes(id) ? current : [...current, id]));
+        }}
+      >
+        <Icon size={17} aria-hidden="true" />
+        {name}
+      </button>
+    );
+  };
   return (
     <div className="sk-home">
       <div className="sk-title">
-        <h1>새 곡 스케치</h1>
+        <h1>새 곡</h1>
         {active && (
-          <a href={'#edit/' + active.song.id}>
-            <FileMusic size={16} />
-            <strong>{active.song.name}</strong> 이어서 작업 <ArrowRight size={16} />
-          </a>
+          <div className="seed-resume">
+            <FileMusic size={18} aria-hidden="true" />
+            <span>
+              <strong>{active.song.name}</strong>
+              <small>{lastLocation(active, progress)}</small>
+            </span>
+            <a href={workHref(active)} aria-label={`${active.song.name} 이어하기`}>
+              이어하기 <ArrowRight size={15} aria-hidden="true" />
+            </a>
+          </div>
         )}
       </div>
       <div className="seed-layout">
         <div className="seed-menu" role="group" aria-label="곡의 출발점">
-          {groups.slice(0, expanded ? groups.length : 1).map((group) => (
-            <section key={group.title}>
-              <h2>{group.title}</h2>
-              <div>
-                {group.ids.map((id) => {
-                  const [name, Icon] = methods[id];
-                  return (
-                    <button
-                      key={id}
-                      aria-pressed={method === id}
-                      onClick={() => {
-                        if (method === id) return;
-                        transport.stop();
-                        setMethod(id);
-                        if (!visited.includes(id)) setVisited([...visited, id]);
-                      }}
-                    >
-                      <Icon size={18} />
-                      {name}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+          <div className="seed-quick">{quick.map(methodButton)}</div>
           <button
             className="seed-more"
             aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
+            aria-controls="seed-other-methods"
+            onClick={() => setExpanded((open) => !open)}
           >
-            {expanded ? '간단히 보기' : '다른 시작 방법 8가지'}
-            <ChevronDown size={16} />
+            <span>다른 시작 방법 8가지</span>
+            {!expanded && !quick.includes(method) && <strong>{title}</strong>}
+            <ChevronDown size={16} aria-hidden="true" />
           </button>
+          <div id="seed-other-methods" className="seed-other-methods" hidden={!expanded}>
+            {groups.map(({ title, ids }) => (
+              <section key={title}>
+                <h2>{title}</h2>
+                <div>{ids.map(methodButton)}</div>
+              </section>
+            ))}
+          </div>
           {quick.includes(method) && (
             <label className="seed-guide">
               <input type="checkbox" checked={help} onChange={(e) => setHelp(e.target.checked)} />
@@ -146,10 +183,9 @@ export default function Launcher({ transport, create, active }: Props) {
             </label>
           )}
         </div>
-        <section className="seed-board" aria-label={title + ' 시작'}>
-          <header>
-            <div className="seed-record" aria-hidden="true" />
-            <h2>{title}</h2>
+        <section className="seed-board" id="seed-board" aria-labelledby="seed-heading">
+          <header className="seed-board-head">
+            <h2 id="seed-heading">{title}</h2>
             <p>{hint}</p>
           </header>
           {visited.map((id) => (

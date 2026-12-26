@@ -40,12 +40,12 @@
   font-weight: 600;
   padding: 12px 16px;
   color: var(--soft);
-  border-radius: 12px;
+  border-radius: 8px;
   gap: 7px;
 }
 .ac-nav a[aria-current],
 .ac-nav a:hover {
-  background: #e5eddb;
+  background: var(--raised);
   color: var(--accent);
 }
 .ac-intro {
@@ -53,27 +53,27 @@
   grid-template-columns: 1.1fr 1fr;
   align-items: center;
   gap: 28px;
-  background: #e8efd9;
-  border-radius: 26px;
+  background: var(--raised);
+  border-radius: 8px;
   padding: 25px 26px 25px 4%;
 }
 .ac-progress {
   font-size: 13px;
   font-weight: 600;
-  color: #426248;
+  color: var(--soft);
   font-variant-numeric: tabular-nums;
 }
 .ac-progress span {
   height: 6px;
   width: 90px;
-  background: #d1dfbf;
+  background: var(--sage);
   border-radius: 8px;
 }
 .ac-progress i {
   display: block;
   height: 100%;
   border-radius: 8px;
-  background: #477249;
+  background: var(--active);
 }
 .ac-start h2 {
   font-size: clamp(27px, 3vw, 37px);
@@ -85,7 +85,7 @@
 .ac-lead p,
 .ac-project p,
 .ac-row p {
-  color: #516654;
+  color: var(--soft);
   line-height: 1.65;
 }
 .ac-start p {
@@ -99,10 +99,10 @@
   font-size: 14px;
 }
 .ac-desk {
-  background: #203f35;
-  color: white;
+  background: var(--teal-bg);
+  color: var(--ink);
   padding: 18px 23px;
-  border-radius: 18px;
+  border-radius: 8px;
 }
 .ac-desk .mc-line {
   margin-bottom: 10px;
@@ -111,12 +111,12 @@
   font-size: 15px;
 }
 .ac-desk .mc-line button {
-  background: #e0efa8;
-  color: #183429;
+  background: var(--sage);
+  color: var(--teal);
   padding: 8px 12px;
   font-weight: 700;
   font-size: 12px;
-  border-radius: 20px;
+  border-radius: 8px;
   gap: 6px;
 }
 .ac-desk > button {
@@ -135,11 +135,11 @@
 }
 .ac-desk > button:hover,
 .ac-desk > button[aria-pressed='true'] {
-  color: #ecf397;
+  color: var(--accent);
   background: #ffffff0a;
 }
 .ac-desk p {
-  color: #d3e3d1;
+  color: var(--ink);
   margin-top: 10px;
   font-size: 12px;
   line-height: 1.6;
@@ -159,7 +159,7 @@
   background: var(--paper);
   border: 1px solid var(--line);
   padding: 0 13px;
-  border-radius: 12px;
+  border-radius: 8px;
   color: var(--soft);
 }
 .ac-subhead input {
@@ -186,18 +186,18 @@
   align-items: center;
   padding: 0 18px;
   gap: 12px;
-  border-radius: 13px;
+  border-radius: 8px;
   text-align: left;
   min-height: 56px;
-  color: #496448;
+  color: var(--soft);
 }
 .ac-units button:hover,
 .ac-row:hover {
-  background: #eff3e9;
+  background: var(--raised);
 }
 .ac-units button[aria-pressed='true'] {
-  color: white;
-  background: var(--accent);
+  color: var(--ink);
+  background: var(--active);
 }
 .ac-units small {
   color: inherit;
@@ -206,13 +206,13 @@
 }
 .ac-list {
   border: 1px solid var(--line);
-  border-radius: 19px;
+  border-radius: 8px;
   overflow: hidden;
   background: var(--paper);
 }
 .ac-lead {
   padding: 19px 25px;
-  background: #eff3e8;
+  background: var(--raised);
 }
 .ac-lead h3 {
   font-size: 17px;
@@ -241,8 +241,8 @@
 }
 .ac-row button[aria-pressed='true'],
 .ac-row button:hover {
-  background: var(--accent);
-  color: white;
+  background: var(--active);
+  color: var(--ink);
 }
 .ac-row a {
   padding: 14px 0;
@@ -265,15 +265,15 @@
 .ac-project {
   padding: 22px 25px;
   gap: 18px;
-  border-radius: 18px;
-  background: #f5ebdc;
+  border-radius: 8px;
+  background: var(--sage);
   margin-top: 22px;
 }
 .ac-project svg:last-child {
   margin-left: auto;
 }
 .ac-project:hover {
-  background: #efe2cd;
+  background: var(--sage);
 }
 .learn-studio h1 {
   font-size: 24px;
@@ -314,8 +314,8 @@
 .ac-answer,
 .ac-reason {
   padding: 16px 19px;
-  background: #f8f2e6;
-  border-radius: 13px;
+  background: var(--raised);
+  border-radius: 8px;
   margin-top: 16px;
   line-height: 1.7;
 }
@@ -327,10 +327,10 @@
   color: var(--accent);
 }
 .learn-checks button {
-  background: #f4f7ef;
+  background: var(--raised);
   width: 100%;
   padding: 15px 12px;
-  border-radius: 12px;
+  border-radius: 8px;
   margin: 10px 0;
   text-align: left;
 }
@@ -343,7 +343,7 @@
   border: 1px solid var(--line);
   padding: 12px;
   width: 100%;
-  border-radius: 11px;
+  border-radius: 8px;
   margin: 8px 0 14px;
 }
 .learn-studio > .mc-note {
@@ -387,7 +387,7 @@
   .ac-intro {
     grid-template-columns: 1fr;
     padding: 19px 12px 12px;
-    border-radius: 20px;
+    border-radius: 8px;
   }
   .ac-start {
     padding: 0 7px;
@@ -459,7 +459,7 @@
     gap: 2px;
   }
   .ac-units small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .ac-lead,
   .ac-project {
@@ -516,7 +516,7 @@
 .ac-desk .ac-remix {
   display: inline-block;
   margin-top: 12px;
-  color: #ecf397;
+  color: var(--accent);
   font-size: 14px;
   font-weight: 650;
   padding-block: 5px;

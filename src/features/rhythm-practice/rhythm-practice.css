@@ -3,16 +3,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  background: #edf1df;
-  border-radius: 13px;
-  border: 1px solid #e0e7d1;
+  background: var(--raised);
+  border-radius: 8px;
+  border: 1px solid var(--line);
   padding: 30px 34px;
   overflow: hidden;
   margin-bottom: 24px;
 }
 .rhythm-intro .eyebrow {
   font-size: 8px;
-  color: #53683e;
+  color: var(--soft);
   letter-spacing: 1.6px;
 }
 .rhythm-intro h2 {
@@ -25,7 +25,7 @@
 .rhythm-intro p {
   font-size: 12px;
   line-height: 1.95;
-  color: #586c49;
+  color: var(--soft);
 }
 .rhythm-intro-art {
   display: grid;
@@ -34,14 +34,14 @@
   width: 230px;
   flex-shrink: 0;
   height: 190px;
-  color: #496c36;
+  color: var(--soft);
   isolation: isolate;
 }
 .rhythm-intro-art > span {
   position: absolute;
   height: 118px;
   width: 118px;
-  border: 1px solid #bacba0;
+  border: 1px solid var(--edge);
   border-radius: 50%;
   background: #dbe6c550;
   z-index: -1;
@@ -50,13 +50,13 @@
   width: 165px;
   height: 165px;
   background: none;
-  border-color: #c3d1ad;
+  border-color: var(--edge);
 }
 .rhythm-intro-art > span:nth-child(3) {
   width: 212px;
   height: 212px;
   background: none;
-  border-color: #d2ddc0;
+  border-color: var(--line);
 }
 .rhythm-intro-art > i {
   position: absolute;
@@ -64,8 +64,8 @@
   font-style: normal;
   font-size: 8px;
   letter-spacing: 2px;
-  color: #536e3d;
-  background: #edf1df;
+  color: var(--soft);
+  background: var(--raised);
   padding: 4px 12px;
 }
 .rhythm-workspace {
@@ -86,7 +86,7 @@
 }
 .rhythm-practice .section-kicker {
   font-size: 8px;
-  color: #536a41;
+  color: var(--soft);
   line-height: 1.8;
 }
 .rhythm-practice h2 {
@@ -102,16 +102,16 @@
   gap: 5px;
   font-size: 9px;
   white-space: nowrap;
-  color: #775b30;
+  color: var(--amber);
   padding: 6px 8px;
-  background: #f3eddf;
-  border: 1px solid #e3d8bd;
+  background: var(--raised);
+  border: 1px solid var(--line);
   border-radius: 5px;
 }
 .rhythm-calibration-badge.applied {
-  color: #4c6c35;
-  background: #e9f1db;
-  border-color: #d5e2be;
+  color: var(--accent);
+  background: var(--raised);
+  border-color: var(--line);
 }
 .rhythm-settings {
   display: flex;
@@ -124,8 +124,8 @@
   display: flex;
   gap: 3px;
   padding: 4px;
-  background: #f0f4e8;
-  border: 1px solid #e2e9d7;
+  background: var(--raised);
+  border: 1px solid var(--line);
   border-radius: 7px;
 }
 .rhythm-input-toggle > button {
@@ -133,14 +133,14 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: 12px;
   border-radius: 5px;
-  color: #566b46;
+  color: var(--soft);
   white-space: nowrap;
 }
 .rhythm-input-toggle > button.selected {
-  color: #36582a;
-  background: #fdfef8;
+  color: var(--accent);
+  background: var(--paper);
   box-shadow: 0 1px 5px #294a2510;
 }
 .rhythm-settings > label {
@@ -148,7 +148,7 @@
   align-items: center;
   gap: 7px;
   font-size: 10px;
-  color: #526840;
+  color: var(--soft);
   white-space: nowrap;
 }
 .rhythm-settings input {
@@ -158,7 +158,7 @@
   font-size: 18px;
   font-weight: 500;
   font-family: 'DM Sans Variable', sans-serif;
-  color: #496637;
+  color: var(--soft);
 }
 .rhythm-settings label small {
   font-size: 8px;
@@ -172,63 +172,63 @@
 }
 .rhythm-pattern-select > button {
   text-align: left;
-  border: 1px solid #dce5cf;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background: #f7faf0;
+  background: var(--raised);
   padding: 12px;
   min-width: 0;
 }
 .rhythm-pattern-select > button.selected {
-  background: #e6efd7;
-  border-color: #8aa66a;
+  background: var(--surface);
+  border-color: var(--accent);
 }
 .rhythm-pattern-select button > span {
   font-size: 9px;
-  color: #56723f;
+  color: var(--soft);
   font-family: 'DM Sans Variable', sans-serif;
 }
 .rhythm-pattern-select strong {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   margin-top: 8px;
-  color: #3f5f2d;
+  color: var(--accent);
 }
 .rhythm-pattern-select small {
   display: block;
   font-size: 9px;
   line-height: 1.8;
-  color: #526941;
+  color: var(--soft);
   margin-top: 7px;
 }
 .rhythm-calibration-help {
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  border-top: 1px solid #e4ead9;
-  border-bottom: 1px solid #e4ead9;
-  background: #f3f6eb;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
   padding: 17px 24px;
-  color: #526f3e;
+  color: var(--soft);
 }
 .rhythm-calibration-help > svg {
   flex-shrink: 0;
   margin-top: 3px;
 }
 .rhythm-calibration-help p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.95;
-  color: #536a42;
+  color: var(--soft);
 }
 .rhythm-stage {
   padding: 23px 27px;
-  background: #fbfdf6;
-  border-top: 1px solid #e5ebdb;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
   text-align: center;
 }
 .rhythm-phase {
   font-size: 12px;
-  color: #506b3c;
+  color: var(--soft);
   font-weight: 550;
   line-height: 1.8;
   min-height: 22px;
@@ -244,7 +244,7 @@
   font-size: 49px;
   font-weight: 500;
   line-height: 1;
-  color: #3e6230;
+  color: var(--accent);
 }
 .rhythm-beat-counter small {
   font-family: 'DM Sans Variable', 'Noto Sans KR Variable', sans-serif;
@@ -252,7 +252,7 @@
   font-weight: 450;
   letter-spacing: 1px;
   line-height: 1.6;
-  color: #526f3e;
+  color: var(--soft);
 }
 .rhythm-beat-dots {
   display: flex;
@@ -266,8 +266,8 @@
 .rhythm-beat-dots > span {
   width: 9px;
   height: 9px;
-  border: 1px solid #cadbb4;
-  background: #e6eed9;
+  border: 1px solid var(--line);
+  background: var(--raised);
   border-radius: 50%;
   transition:
     background 0.06s,
@@ -275,11 +275,11 @@
 }
 .rhythm-beat-dots > span.warmup {
   border-style: dashed;
-  background: #f6f8ef;
+  background: var(--raised);
 }
 .rhythm-beat-dots > span.current {
-  background: #658e48;
-  border-color: #52793a;
+  background: var(--active);
+  border-color: var(--accent);
   transform: scale(1.28);
 }
 .rhythm-pad {
@@ -290,10 +290,10 @@
   gap: 12px;
   width: 100%;
   min-height: 151px;
-  border: 1px solid #c6d7b0;
-  border-radius: 14px;
-  background: #e7f0d8;
-  color: #3e6131;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--accent);
   position: relative;
   overflow: hidden;
   touch-action: none;
@@ -301,9 +301,9 @@
   -webkit-user-select: none;
 }
 .rhythm-pad.responding {
-  background: #28523a;
-  color: #edf6df;
-  border-color: #28523a;
+  background: var(--teal-bg);
+  color: var(--ink);
+  border-color: var(--teal);
   box-shadow: 0 4px 20px #224a2c16;
 }
 .rhythm-pad strong {
@@ -312,7 +312,7 @@
   font-weight: 600;
 }
 .rhythm-pad small {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.9;
 }
 .rhythm-pad:disabled {
@@ -331,22 +331,22 @@
 }
 .rhythm-progress {
   height: 4px;
-  background: #e3ead7;
-  border-radius: 10px;
+  background: var(--surface);
+  border-radius: 8px;
   margin-top: 23px;
   overflow: hidden;
 }
 .rhythm-progress > span {
   display: block;
   height: 100%;
-  background: #7c9a53;
-  border-radius: 10px;
+  background: var(--active);
+  border-radius: 8px;
   transition: width 0.05s linear;
 }
 .rhythm-stage-note {
   font-size: 10px;
   line-height: 1.9;
-  color: #536a43;
+  color: var(--soft);
   margin-top: 13px;
   text-align: left;
 }
@@ -356,8 +356,8 @@
   align-items: center;
   gap: 15px;
   padding: 18px 24px;
-  background: #f5f8ee;
-  border-top: 1px solid #e4ebd9;
+  background: var(--raised);
+  border-top: 1px solid var(--line);
 }
 .rhythm-practice > footer > div {
   display: flex;
@@ -365,12 +365,12 @@
   gap: 15px;
 }
 .rhythm-practice > footer .text-button {
-  font-size: 10px;
-  color: #526d3f;
+  font-size: 12px;
+  color: var(--soft);
 }
 .rhythm-practice > footer > span {
   font-size: 9px;
-  color: #536b43;
+  color: var(--soft);
   white-space: nowrap;
 }
 .rhythm-message {
@@ -378,11 +378,11 @@
   gap: 8px;
   align-items: flex-start;
   padding: 15px 24px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.9;
-  color: #735629;
-  background: #faf3e6;
-  border-top: 1px solid #e9dec8;
+  color: var(--amber);
+  background: var(--raised);
+  border-top: 1px solid var(--line);
 }
 .rhythm-message > svg {
   flex-shrink: 0;
@@ -395,14 +395,14 @@
 }
 .rhythm-tip {
   padding: 23px;
-  background: #eef2e3;
-  border: 1px solid #dfe6d0;
-  border-radius: 11px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }
 .rhythm-tip > .section-kicker {
   font-size: 8px;
   line-height: 1.8;
-  color: #526940;
+  color: var(--soft);
 }
 .rhythm-tip h3 {
   font-size: 23px;
@@ -412,9 +412,9 @@
   margin-top: 15px;
 }
 .rhythm-tip > p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.95;
-  color: #526942;
+  color: var(--soft);
   margin-top: 13px;
   margin-bottom: 20px;
 }
@@ -422,24 +422,24 @@
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  border-top: 1px solid #d9e3c9;
+  border-top: 1px solid var(--line);
   padding: 16px 0;
-  color: #536e3e;
+  color: var(--soft);
 }
 .rhythm-tip > div > svg {
   flex-shrink: 0;
   margin-top: 3px;
 }
 .rhythm-tip > div p {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.9;
-  color: #526c3f;
+  color: var(--soft);
 }
 .rhythm-tip .rhythm-tip-note {
   font-size: 10px;
   line-height: 1.9;
   margin: 7px 0 0;
-  color: #526940;
+  color: var(--soft);
 }
 .rhythm-tip > .text-button {
   font-size: 9px;
@@ -462,27 +462,27 @@
   justify-content: space-between;
   gap: 10px;
   padding: 12px 0;
-  border-top: 1px solid #e3ead8;
+  border-top: 1px solid var(--line);
 }
 .rhythm-history > div > span {
-  font-size: 10px;
-  color: #526940;
+  font-size: 12px;
+  color: var(--soft);
   line-height: 1.8;
 }
 .rhythm-history > div > span > small {
   display: block;
   font-size: 9px;
-  color: #536943;
+  color: var(--soft);
 }
 .rhythm-history strong {
   font-family: 'DM Sans Variable', sans-serif;
   font-size: 18px;
   font-weight: 500;
-  color: #486834;
+  color: var(--soft);
   white-space: nowrap;
 }
 .rhythm-history strong > small {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
 }
 .rhythm-result,
@@ -492,7 +492,7 @@
 }
 .rhythm-result .section-kicker,
 .rhythm-calibration-result .section-kicker {
-  color: #526b3f;
+  color: var(--soft);
   font-size: 8px;
 }
 .rhythm-result-top {
@@ -502,8 +502,8 @@
   gap: 12px;
 }
 .rhythm-result-top > span:last-child {
-  font-size: 10px;
-  color: #526a40;
+  font-size: 12px;
+  color: var(--soft);
 }
 .rhythm-result h2,
 .rhythm-calibration-result h2 {
@@ -517,7 +517,7 @@
 .rhythm-calibration-result > p {
   font-size: 12px;
   line-height: 1.95;
-  color: #526943;
+  color: var(--soft);
 }
 .rhythm-metrics {
   display: grid;
@@ -526,15 +526,15 @@
   margin-top: 24px;
 }
 .rhythm-metrics > div {
-  background: #f1f5e9;
-  border: 1px solid #e1e9d5;
+  background: var(--raised);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 16px 14px;
 }
 .rhythm-metrics > div > span {
   display: block;
-  font-size: 10px;
-  color: #526940;
+  font-size: 12px;
+  color: var(--soft);
   line-height: 1.8;
 }
 .rhythm-metrics strong {
@@ -544,18 +544,18 @@
   font-weight: 500;
   line-height: 1.4;
   margin-top: 8px;
-  color: #3f622e;
+  color: var(--accent);
   white-space: nowrap;
 }
 .rhythm-metrics small {
   font-size: 12px;
   font-weight: 450;
-  color: #526c3f;
+  color: var(--soft);
 }
 .rhythm-result .rhythm-metric-note {
   font-size: 10px;
   line-height: 1.95;
-  color: #536b42;
+  color: var(--soft);
   margin-top: 13px;
 }
 .rhythm-timing-heading {
@@ -574,7 +574,7 @@
   align-items: center;
   gap: 5px;
   font-size: 9px;
-  color: #536942;
+  color: var(--soft);
   white-space: nowrap;
 }
 .rhythm-timing-heading i {
@@ -585,16 +585,16 @@
   margin-left: 7px;
 }
 .early {
-  --timing: #476a83;
+  --timing: var(--blue);
 }
 .on-time {
-  --timing: #526e3e;
+  --timing: var(--teal);
 }
 .late {
-  --timing: #86552f;
+  --timing: var(--amber);
 }
 .missed {
-  --timing: #975344;
+  --timing: var(--danger);
 }
 .rhythm-timing-heading i {
   background: var(--timing);
@@ -609,15 +609,15 @@
 }
 .rhythm-timing-cell {
   padding: 13px;
-  border: 1px solid #e1e7d7;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background: #fbfcf8;
+  background: var(--paper);
   min-width: 0;
 }
 .rhythm-timing-cell > strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 550;
-  color: #435a37;
+  color: var(--accent);
 }
 .rhythm-timing-cell > small {
   display: block;
@@ -628,7 +628,7 @@
 }
 .timing-track {
   position: relative;
-  background: #e7ecdf;
+  background: var(--raised);
   height: 4px;
   margin: 16px 0 12px;
   border-radius: 5px;
@@ -639,7 +639,7 @@
   width: 1px;
   height: 15px;
   top: -5px;
-  background: #a2b48c;
+  background: var(--edge);
 }
 .timing-track > i {
   position: absolute;
@@ -654,7 +654,7 @@
   left: 50%;
   top: -4px;
   transform: translateX(-50%);
-  color: #975344;
+  color: var(--danger);
 }
 .rhythm-counts {
   display: flex;
@@ -662,18 +662,18 @@
   align-items: center;
   margin-top: 16px;
   flex-wrap: wrap;
-  font-size: 10px;
-  color: #526940;
+  font-size: 12px;
+  color: var(--soft);
 }
 .rhythm-counts b {
   font-family: 'DM Sans Variable', sans-serif;
   font-size: 14px;
   margin-left: 4px;
   font-weight: 600;
-  color: #3e5f2c;
+  color: var(--accent);
 }
 .rhythm-quantized {
-  border-top: 1px solid #e1e8d5;
+  border-top: 1px solid var(--line);
   margin-top: 25px;
   padding-top: 24px;
 }
@@ -689,8 +689,8 @@
   font-weight: 600;
 }
 .rhythm-quantized > div:first-child > span {
-  font-size: 10px;
-  color: #526a3f;
+  font-size: 12px;
+  color: var(--soft);
 }
 .rhythm-pattern-row {
   display: flex;
@@ -699,9 +699,9 @@
   margin-top: 12px;
 }
 .rhythm-pattern-row > strong {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
-  color: #50683e;
+  color: var(--soft);
   min-width: 41px;
 }
 .rhythm-pattern-row > div {
@@ -713,24 +713,24 @@
 .rhythm-pattern-row span {
   height: 13px;
   border-radius: 3px;
-  background: #edf1e4;
-  border: 1px solid #e2e9d6;
+  background: var(--raised);
+  border: 1px solid var(--line);
 }
 .rhythm-pattern-row span.beat {
-  border-color: #b8caa1;
+  border-color: var(--edge);
 }
 .rhythm-pattern-row span.on {
-  background: #849f60;
-  border-color: #78944f;
+  background: var(--active);
+  border-color: var(--accent);
 }
 .rhythm-pattern-row:nth-child(3) span.on {
-  background: #c6aa76;
-  border-color: #b69b68;
+  background: var(--amber-bg);
+  border-color: var(--amber);
 }
 .rhythm-quantized > p {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.9;
-  color: #536a42;
+  color: var(--soft);
   margin-top: 14px;
 }
 .rhythm-result-actions {
@@ -750,7 +750,7 @@
   font-size: 10px;
   margin-top: 13px;
   line-height: 1.9;
-  color: #536c40;
+  color: var(--soft);
 }
 .rhythm-calibration-numbers {
   display: grid;
@@ -759,14 +759,14 @@
   margin: 24px 0;
 }
 .rhythm-calibration-numbers > div {
-  background: #f0f5e7;
-  border: 1px solid #dfe8d0;
+  background: var(--raised);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 18px;
 }
 .rhythm-calibration-numbers > div > span {
-  font-size: 11px;
-  color: #526b3e;
+  font-size: 12px;
+  color: var(--soft);
   line-height: 1.8;
   display: block;
 }
@@ -775,7 +775,7 @@
   font-size: 31px;
   font-family: 'DM Sans Variable', sans-serif;
   font-weight: 500;
-  color: #3f622f;
+  color: var(--accent);
   line-height: 1.5;
   margin-top: 8px;
   white-space: nowrap;
@@ -792,7 +792,7 @@
 }
 .rhythm-calibration-result .secondary-button,
 .rhythm-calibration-result .primary-button {
-  font-size: 11px;
+  font-size: 12px;
 }
 @keyframes tap-pulse {
   from {
@@ -949,7 +949,7 @@
     font-size: 29px;
   }
   .rhythm-intro p {
-    font-size: 11px;
+    font-size: 12px;
   }
   .rhythm-settings {
     padding: 0 22px 21px;
@@ -1005,7 +1005,7 @@
     letter-spacing: -1.2px;
   }
   .rhythm-intro p {
-    font-size: 10px;
+    font-size: 12px;
     max-width: 245px;
   }
   .rhythm-intro-art {
@@ -1050,7 +1050,7 @@
   .rhythm-input-toggle > button {
     flex: 1;
     justify-content: center;
-    font-size: 11px;
+    font-size: 12px;
     padding: 10px 9px;
   }
   .rhythm-settings > label {
@@ -1077,7 +1077,7 @@
     padding: 11px 8px;
   }
   .rhythm-pattern-select strong {
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.8;
     margin-top: 6px;
   }
@@ -1089,7 +1089,7 @@
     padding: 23px 18px;
   }
   .rhythm-phase {
-    font-size: 11px;
+    font-size: 12px;
     min-height: 22px;
   }
   .rhythm-beat-counter {
@@ -1116,7 +1116,7 @@
     font-size: 20px;
   }
   .rhythm-pad small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .rhythm-progress {
     margin-top: 23px;
@@ -1136,11 +1136,11 @@
     gap: 12px;
   }
   .rhythm-practice > footer .primary-button {
-    font-size: 11px;
+    font-size: 12px;
     min-height: 43px;
   }
   .rhythm-practice > footer .text-button {
-    font-size: 10px;
+    font-size: 12px;
   }
   .rhythm-practice > footer > span {
     font-size: 9px;
@@ -1149,7 +1149,7 @@
   }
   .rhythm-message {
     padding: 15px 17px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .rhythm-aside {
     grid-template-columns: 1fr;
@@ -1162,13 +1162,13 @@
     font-size: 22px;
   }
   .rhythm-tip > p {
-    font-size: 11px;
+    font-size: 12px;
   }
   .rhythm-tip > div {
     padding: 14px 0;
   }
   .rhythm-tip > div p {
-    font-size: 11px;
+    font-size: 12px;
   }
   .rhythm-tip .rhythm-tip-note {
     font-size: 10px;
@@ -1180,10 +1180,10 @@
     font-size: 13px;
   }
   .rhythm-history > div > span {
-    font-size: 11px;
+    font-size: 12px;
   }
   .rhythm-history > div > span > small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .rhythm-result,
   .rhythm-calibration-result {
@@ -1208,7 +1208,7 @@
   }
   .rhythm-result > p,
   .rhythm-calibration-result > p {
-    font-size: 11px;
+    font-size: 12px;
   }
   .rhythm-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1219,14 +1219,14 @@
     padding: 15px;
   }
   .rhythm-metrics > div > span {
-    font-size: 10px;
+    font-size: 12px;
   }
   .rhythm-metrics strong {
     font-size: 29px;
     margin-top: 8px;
   }
   .rhythm-metrics small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .rhythm-result .rhythm-metric-note {
     font-size: 10px;
@@ -1259,14 +1259,14 @@
     padding: 14px;
   }
   .rhythm-timing-cell > strong {
-    font-size: 11px;
+    font-size: 12px;
   }
   .rhythm-timing-cell > small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .rhythm-counts {
     gap: 16px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .rhythm-quantized > div:first-child {
     align-items: flex-start;
@@ -1294,20 +1294,20 @@
     border-radius: 2px;
   }
   .rhythm-quantized > p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .rhythm-result-actions {
     gap: 9px;
   }
   .rhythm-result-actions > .secondary-button {
     flex: 1;
-    font-size: 10px;
+    font-size: 12px;
     min-height: 42px;
   }
   .rhythm-result-actions > .primary-button {
     width: 100%;
     margin-top: 3px;
-    font-size: 11px;
+    font-size: 12px;
     min-height: 44px;
   }
   .rhythm-result .rhythm-import-note {
@@ -1324,7 +1324,7 @@
     gap: 9px;
   }
   .rhythm-calibration-help p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .rhythm-calibration-numbers {
     grid-template-columns: 1fr;
@@ -1339,14 +1339,14 @@
     padding: 14px 16px;
   }
   .rhythm-calibration-numbers > div > span {
-    font-size: 11px;
+    font-size: 12px;
   }
   .rhythm-calibration-numbers strong {
     font-size: 28px;
     margin-top: 0;
   }
   .rhythm-calibration-numbers strong > small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .rhythm-calibration-result > div:last-child {
     flex-wrap: wrap;
@@ -1355,12 +1355,12 @@
   .rhythm-calibration-result > div:last-child > button {
     width: 100%;
     min-height: 43px;
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 
 .rhythm-calibrate-link {
-  font-size: 11px;
-  color: #526a3f;
+  font-size: 12px;
+  color: var(--soft);
   margin-top: 13px;
 }

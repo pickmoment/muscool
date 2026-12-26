@@ -22,13 +22,13 @@
   border-radius: 2px;
 }
 .bass-map .bm-before {
-  color: #505d80;
+  color: var(--blue);
 }
 .bass-map .bm-after {
-  color: #175838;
+  color: var(--teal);
 }
 .bass-map .bm-kick {
-  color: #a34822;
+  color: var(--danger);
 }
 .bass-map[data-original='true'] .bm-key .bm-before,
 .bass-map[data-original='false'] .bm-key .bm-after {
@@ -45,13 +45,13 @@
 .bass-map .rg-bars button {
   min-width: 84px;
   padding: 5px 6px;
-  color: #3d5b49;
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 .bass-map .rg-bars button:disabled {
   opacity: 1;
-  border: 1px dashed #96aa9d;
-  background: #edf1ee;
+  border: 1px dashed var(--edge);
+  background: var(--raised);
 }
 .bass-map .rg-bars button:focus-visible {
   outline-offset: 0;

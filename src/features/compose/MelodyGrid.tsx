@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { Minus, Plus, Trash2, Volume2 } from 'lucide-react';
 import { barGrid, quartersPerStep } from '../../music/meter';
 import { NOTE_NAMES, NOTE_ROWS } from '../../music/model';
-import { pitchName, pitchRows } from '../../music/pitches';
+import { pitchName, pitchRows, solfege } from '../../music/pitches';
 import { keyName, toneRole } from '../../music/tonality';
 import { secondBackingStep } from '../../music/bassline';
 import './piano-roll.css';
@@ -19,6 +19,8 @@ import { BarGridHeader, GridScroll } from './GridScroll';
 
 type Props = Pick<Editor, 'part' | 'song' | 'bar' | 'edit' | 'transport' | 'offset'> & {
   guided?: boolean;
+  studio?: boolean;
+  original?: Part;
 };
 type Drag = {
   id: number;
@@ -33,9 +35,21 @@ type Drag = {
   scrollStart: number;
 };
 const guidedName = (n: number) => (n === 72 ? '높은 도' : NOTE_NAMES[n]);
+const studioName = (n: number) => solfege[n % 12] + (Math.floor(n / 12) - 1);
+const octaves = [2, 3, 4, 5, 6];
 const clamp = (value: number, max: number) => Math.max(1, Math.min(max, value));
 
-export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }: Props) {
+export function MelodyGrid({
+  part,
+  song,
+  bar,
+  edit,
+  transport,
+  offset,
+  guided,
+  studio,
+  original,
+}: Props) {
   const grid = barGrid(song.meter);
   const size = grid.steps;
   const cells = Array.from({ length: size }, (_, step) => step);
@@ -55,7 +69,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
     const first = notes[0]?.midi ?? 60;
     return Math.min(6, Math.floor(first / 12) - 1);
   });
-  const [scaleOnly, setScaleOnly] = useState(false);
+  const [scaleOnly, setScaleOnly] = useState(!!studio);
   const base = (octave + 1) * 12;
   const chord = part.harmony.chords[bar];
   const later = part.harmony.secondChords?.[bar];
@@ -71,7 +85,12 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
         ? NOTE_ROWS.some((midi) => midi === n)
         : n >= base && n <= base + 12 && (!scaleOnly || role(n) !== 'outside')),
   );
-  const name = guided ? guidedName : pitchName;
+  const name = guided ? guidedName : studio ? studioName : pitchName;
+  const changed = (i: number) =>
+    original &&
+    (original.melody[i] !== view.melody[i] ||
+      original.lengths[i] !== view.lengths[i] ||
+      original.strengths[i] !== view.strengths[i]);
   const selected =
     notes.find((n) => n.i === selection) ?? notes.find((n) => n.i >= start) ?? notes[0];
   const index = selected?.i ?? start;
@@ -182,7 +201,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
       remove(i);
       return;
     }
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    if (!e.shiftKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     e.preventDefault();
     const to = i + (e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0);
     const dest = row + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0);
@@ -285,7 +304,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
 
   return (
     <>
-      {!guided && (
+      {!guided && !studio && (
         <p className="mc-hint">
           빈 칸을 눌러 음을 놓으세요. 가운데를 끌어 옮기고, 양 끝으로 길이를 바꿔요. 위쪽 손잡이를
           올리면 소리가 커지고 내리면 작아져요.
@@ -294,7 +313,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
       {!guided && (
         <div className="roll-toolbar">
           <div className="roll-octaves" role="group" aria-label="건반 음역">
-            {[2, 3, 4, 5, 6].map((n) => (
+            {octaves.map((n) => (
               <button
                 key={n}
                 aria-pressed={octave === n}
@@ -305,6 +324,20 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
               </button>
             ))}
           </div>
+          {studio && (
+            <select
+              className="octave-select"
+              aria-label="건반 음역"
+              value={octave}
+              onChange={(e) => setOctave(Number(e.target.value))}
+            >
+              {octaves.map((n) => (
+                <option key={n} value={n}>
+                  도{n} – 도{n + 1}
+                </option>
+              ))}
+            </select>
+          )}
           <div className="roll-legend">
             <span data-tone="scale">{keyName(song)}</span>
             {(chord || later) && (
@@ -320,16 +353,17 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
               checked={scaleOnly}
               onChange={(e) => setScaleOnly(e.target.checked)}
             />
-            음계·코드음 위주로 보기
+            음계·코드음 위주
           </label>
         </div>
       )}
-      <GridScroll fine steps={size}>
+      <GridScroll fine steps={size} meter={song.meter}>
         <div
           className={
             'mc-grid fine mc-roll' + (guided ? '' : ' roll-free') + (blocked ? ' blocked' : '')
           }
           role="group"
+          data-scale={scaleOnly}
           aria-label="멜로디 음표 편집"
         >
           <BarGridHeader active={active} meter={song.meter} />
@@ -353,6 +387,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
                     style={{ gridRow: r + 3, gridColumn: k + 2 }}
                     className={'mc-cell' + (hit ? ' filled' : '') + (k === active ? ' now' : '')}
                     aria-pressed={!!hit}
+                    tabIndex={k === 0 && r === 0 ? 0 : -1}
                     aria-label={
                       `${offset / size + bar + 1}마디 ${k + 1}번째 칸 ${name(midi)}` +
                       (hit ? `, ${melodyDuration(view, i)}칸, 세기 ${view.strengths[i]} 선택` : '')
@@ -391,6 +426,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
             <div
               key={i}
               aria-hidden="true"
+              data-changed={changed(i)}
               className={
                 'mc-note-bar' +
                 (i >= start ? ' has-start' : '') +
@@ -404,6 +440,7 @@ export function MelodyGrid({ part, song, bar, edit, transport, offset, guided }:
               }}
             >
               <span style={{ height: 4 + view.strengths[i] * 0.14 }} />
+              {studio && <b>{name(midi)}</b>}
             </div>
           ))}
         </div>

@@ -21,7 +21,7 @@
   padding: 22px;
   min-width: 0;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 8px;
 }
 .sk-options {
   min-width: 0;
@@ -41,14 +41,14 @@
   padding: 12px 1px;
   font-size: 14px;
   font-weight: 560;
-  background: #f5f6ef;
+  background: var(--raised);
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 .sk-genres button:hover,
 .sk-genres button[aria-pressed='true'] {
-  border-color: #356344;
-  background: #e8f3ce;
+  border-color: var(--accent);
+  background: var(--sage);
 }
 .sk-fields {
   display: grid;
@@ -56,13 +56,13 @@
   gap: 14px;
 }
 .sk-fields label {
-  color: #56695e;
+  color: var(--soft);
   font-weight: 600;
   font-size: 13px;
 }
 .sk-orchestra small {
   align-self: center;
-  color: #526c5e;
+  color: var(--soft);
   line-height: 1.55;
   word-break: keep-all;
 }
@@ -70,34 +70,34 @@
   display: block;
   width: 100%;
   margin-top: 9px;
-  background: white;
+  background: var(--paper);
   color: var(--ink);
-  border: 1px solid #d9e0d5;
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   font-size: 15px;
   padding: 11px 9px;
 }
 .sk-enter {
-  background: #214b39;
-  color: white;
+  background: var(--teal-bg);
+  color: var(--ink);
   justify-content: center;
   font-weight: 650;
   padding: 15px;
-  border-radius: 11px;
+  border-radius: 8px;
   font-size: 15px;
 }
 .sk-enter:hover {
-  background: #336448;
+  background: var(--teal-bg);
 }
 .sk-score {
-  background: #153c33;
-  color: #f9f9ec;
+  background: var(--teal-bg);
+  color: var(--ink);
   position: relative;
   isolation: isolate;
 }
 .sk-scoretop {
   font-size: 13px;
-  color: #ecf4e4;
+  color: var(--ink);
   font-weight: 550;
 }
 .sk-scoretop span {
@@ -133,7 +133,7 @@
   inset: 31%;
   border-radius: 50%;
   background: radial-gradient(circle, #173e34 5%, #f7a777 6% 60%, #ffc299 61%);
-  border: 5px solid #173e34;
+  border: 5px solid var(--teal);
 }
 .sk-strip {
   display: flex;
@@ -144,15 +144,15 @@
   flex: 1;
   min-width: 0;
   border-radius: 8px;
-  color: #23473a;
+  color: var(--teal);
   transition: transform 0.15s;
 }
 .sk-strip > div[data-active='true'] {
   transform: translateY(-5px);
-  box-shadow: 0 0 0 2px white;
+  box-shadow: 0 0 0 2px var(--line);
 }
 .sk-strip b {
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
   display: block;
   overflow: hidden;
@@ -172,8 +172,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #eff9d4;
-  color: #143e31;
+  background: var(--sage);
+  color: var(--teal);
   width: 44px;
   height: 44px;
 }
@@ -186,7 +186,7 @@
 }
 .sk-progress {
   height: 3px;
-  background: #527269;
+  background: var(--teal-bg);
   margin-top: 8px;
   border-radius: 3px;
   overflow: hidden;
@@ -194,7 +194,7 @@
 .sk-progress i {
   display: block;
   height: 100%;
-  background: #d6ef9f;
+  background: var(--sage);
 }
 
 .sk-cover h2,
@@ -216,7 +216,7 @@
     padding: 8px 4px;
   }
   .sk-strip b {
-    font-size: 10px;
+    font-size: 12px;
   }
   .sk-cover p {
     font-size: 13px;

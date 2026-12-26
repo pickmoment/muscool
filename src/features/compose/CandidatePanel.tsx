@@ -6,10 +6,12 @@ import {
   recommendMeasure,
   type MeasureCandidate,
 } from '../../music/measure';
-import { makeContext } from '../../music/candidates/context';
+import { makeContext, type Context } from '../../music/candidates/context';
+import { autoBassline } from '../../music/bassline';
+import { pitchName } from '../../music/pitches';
 import { compareOrder, isCurrent, ranked, type Engine } from '../../music/candidates/rank';
 import { audition, type Scope } from '../../music/candidates/audition';
-import { drumOrder, partBars } from '../../music/song';
+import { drumNames, drumOrder, partBars } from '../../music/song';
 import { layerMode } from '../../music/texture';
 import { CHORDS } from '../../music/chords';
 import { useLivePreview } from './useLivePreview';
@@ -22,7 +24,45 @@ type Props = {
   guided: boolean;
   filled: boolean;
   crossSections: boolean;
+  comparison?: {
+    active?: number;
+    change: (value: CandidatePreview | null) => void;
+    close: () => void;
+  };
 };
+
+export type CandidatePreview = { score: Editor['song']; start: number; end: number; index: number };
+
+function describeChanges({ part, bar, grid }: Context, candidate: MeasureCandidate) {
+  const start = bar * grid.steps;
+  if (candidate.element === '화음')
+    return (part.harmony.chords[bar] ?? '쉼') + ' → ' + candidate.chord;
+  if (candidate.element === '리듬') {
+    return drumOrder
+      .flatMap((id) => {
+        const count = part.drums[id]
+          .slice(start, start + grid.steps)
+          .filter((on, i) => on !== candidate.hits[id].includes(i)).length;
+        return count ? [drumNames[id] + ' ' + count + '칸'] : [];
+      })
+      .join(' · ');
+  }
+  const bass = candidate.element === '베이스' && (part.bassline ?? autoBassline(part, grid));
+  const label = (n: number | null) => (n === null ? '쉼' : pitchName(n));
+  const changes = [];
+  for (let i = 0; i < grid.steps; i++) {
+    const previous = (bass || part.melody)[start + i];
+    const note =
+      candidate.element === '멜로디' ? candidate.notes.find((n) => n.step === i) : undefined;
+    const next = candidate.element === '베이스' ? candidate.bassline[i] : (note?.midi ?? null);
+    if (previous !== next) changes.push(`${i + 1}칸 ${label(previous)} → ${label(next)}`);
+    else if (note && note.length !== part.lengths[start + i])
+      changes.push(`${label(previous)} 길이 ${note.length}칸`);
+  }
+  return (
+    changes.slice(0, 2).join(' · ') + (changes.length > 2 ? ` 외 ${changes.length - 2}곳` : '')
+  );
+}
 
 function loadEngine(load: () => Promise<{ default: Engine; basicDrumCandidates?: Engine }>) {
   return lazy(async () => {
@@ -100,6 +140,7 @@ function Choices({
   guided,
   generate,
   presets,
+  comparison,
 }: Props & { generate?: Engine; presets?: Engine }) {
   const { song, idx, bar, offset, playing, play, part, edit, notify, transport } = editor;
   const partName = measureLabel(element);
@@ -136,7 +177,7 @@ function Choices({
     return Object.fromEntries(
       Array.from({ length: 4 }, (_, i) => {
         const item = list[startIndex + i];
-        if (guided || i >= pageSize || !item) return [prefix + i, null];
+        if (guided || comparison || i >= pageSize || !item) return [prefix + i, null];
         const { draft, start, end } = audition(context, item, scope);
         return [prefix + i, { score: draft, range: { start, end, audition: true, loop: false } }];
       }),
@@ -144,6 +185,7 @@ function Choices({
   }, [context, element, guided, list, pageSize, scope, startIndex]);
   const preview = useLivePreview(transport, previews);
   function choose(name: string, nextPage = 0) {
+    comparison?.change(null);
     setGroup(name);
     setPage(nextPage);
   }
@@ -155,6 +197,13 @@ function Choices({
           bar,
           element === '화음' ? 'chords' : element === '베이스' ? 'bass' : 'melody',
         ) === 'off';
+  const selectedIndex = comparison?.active;
+  const choice = cards[selectedIndex ?? -1];
+  const letter = (index: number) => String.fromCharCode(66 + index);
+  function listen(index: number, range = scope) {
+    const { draft, start, end } = audition(context, cards[Math.max(0, index)], range, index === -1);
+    comparison?.change({ score: draft, start, end, index });
+  }
   return (
     <section
       id="measure-ideas"
@@ -184,6 +233,7 @@ function Choices({
               value={scope}
               onChange={(e) => {
                 setScope(e.target.value as Scope);
+                if (selectedIndex !== undefined) listen(selectedIndex, e.target.value as Scope);
               }}
             >
               <option value="solo">후보만 듣기</option>
@@ -193,13 +243,76 @@ function Choices({
           </>
         )}
       </div>
-      {!guided && (
-        <div className="ideas-tabs" role="group" aria-label={partName + ' 후보 유형'}>
+      {comparison ? (
+        <select
+          className="ideas-filter"
+          aria-label={partName + ' 후보 유형'}
+          value={current}
+          onChange={(e) => choose(e.target.value)}
+        >
           {['', ...groups].map((name) => (
-            <button key={name} aria-pressed={current === name} onClick={() => choose(name)}>
-              {name || '추천'}
+            <option value={name} key={name}>
+              {name || '추천'} · {name === '기본' ? '드럼 패턴' : '후보 유형'}
+            </option>
+          ))}
+        </select>
+      ) : (
+        !guided && (
+          <div className="ideas-tabs" role="group" aria-label={partName + ' 후보 유형'}>
+            {['', ...groups].map((name) => (
+              <button key={name} aria-pressed={current === name} onClick={() => choose(name)}>
+                {name || '추천'}
+              </button>
+            ))}
+          </div>
+        )
+      )}
+      {comparison && (
+        <div className="ideas-compare">
+          <button
+            aria-pressed={selectedIndex === -1}
+            disabled={!cards.length}
+            onClick={() => listen(-1)}
+          >
+            <b>A</b>
+            <span>현재 {partName}</span>
+            <Play size={14} />
+          </button>
+          {cards.map((item, index) => (
+            <button
+              key={index}
+              aria-pressed={selectedIndex === index}
+              onClick={() => listen(index)}
+            >
+              <b>{letter(index)}</b>
+              <span>{item.title}</span>
+              <Pattern item={item} steps={context.grid.steps} />
             </button>
           ))}
+          {choice && (
+            <small role="status">
+              {choice.reason}
+              <strong>{describeChanges(context, choice)}</strong>
+            </small>
+          )}
+          {!cards.length && <small>다른 유형을 선택해 보세요.</small>}
+          <div className="ideas-decide">
+            <button className="mc-btn" onClick={comparison.close}>
+              취소
+            </button>
+            <button
+              className="mc-primary"
+              disabled={!choice || isCurrent(context, choice)}
+              onClick={() => {
+                comparison.close();
+                edit((p) => applyMeasureCandidate(p, bar, choice, context.grid));
+                notify(number + '마디에 ' + choice.title + ' 적용');
+              }}
+            >
+              <Check size={14} />
+              {choice ? letter(selectedIndex!) + ' 적용' : '후보 적용'}
+            </button>
+          </div>
         </div>
       )}
       {element === '리듬' ? (
@@ -217,69 +330,72 @@ function Choices({
           들려요.
         </small>
       )}
-      <div className="mc-measure-candidates" data-presets={basic}>
-        {cards.map((item, i) => {
-          const selected = basic && isCurrent(context, item);
-          const id = (guided ? 'measure-candidate-' : 'compare-idea-') + element + '-' + i;
-          const active = playing === id;
-          const label = active
-            ? '정지'
-            : scope === 'solo'
-              ? '후보 듣기'
-              : scope === 'around'
-                ? '앞뒤 듣기'
-                : '함께 듣기';
-          return (
-            <div
-              className="mc-measure-candidate"
-              key={item.title}
-              data-playing={active}
-              data-selected={selected}
-            >
-              {!guided && (
-                <span className="ideas-group">
-                  {selected ? '현재 패턴' : list[startIndex + i].group}
-                </span>
-              )}
-              <b>{item.title}</b>
-              {!guided && <Pattern item={item} steps={context.grid.steps} />}
-              <small>{item.reason}</small>
-              <div className="mc-line">
-                <button
-                  className="mc-btn"
-                  aria-label={item.title + ' ' + label}
-                  aria-pressed={active}
-                  onClick={() => {
-                    if (!guided) return preview(id);
-                    if (active) {
-                      transport.stop();
-                      return;
+      {!comparison && (
+        <div className="mc-measure-candidates" data-presets={basic}>
+          {cards.map((item, i) => {
+            const selected = basic && isCurrent(context, item);
+            const id = (guided ? 'measure-candidate-' : 'compare-idea-') + element + '-' + i;
+            const active = playing === id;
+            const label = active
+              ? '정지'
+              : scope === 'solo'
+                ? '후보 듣기'
+                : scope === 'around'
+                  ? '앞뒤 듣기'
+                  : '함께 듣기';
+            return (
+              <div
+                className="mc-measure-candidate"
+                key={item.title}
+                data-playing={active}
+                data-selected={selected}
+              >
+                {!guided && (
+                  <span className="ideas-group">
+                    {selected ? '현재 패턴' : list[startIndex + i].group}
+                  </span>
+                )}
+                <b>{item.title}</b>
+                {!guided && <Pattern item={item} steps={context.grid.steps} />}
+                <small>{item.reason}</small>
+                <div className="mc-line">
+                  <button
+                    className="mc-btn"
+                    aria-label={item.title + ' ' + label}
+                    aria-pressed={active}
+                    onClick={() => {
+                      if (!guided) return preview(id);
+                      if (active) {
+                        transport.stop();
+                        return;
+                      }
+                      const { draft, start, end } = audition(context, item, scope);
+                      play(id, draft, start, end);
+                    }}
+                  >
+                    {active ? <Square size={13} /> : <Play size={13} />}
+                    {label}
+                  </button>
+                  <button
+                    className="mc-link"
+                    aria-label={item.title + ' 적용'}
+                    disabled={
+                      selected ||
+                      (item.element === '화음' && item.chord === part.harmony.chords[bar])
                     }
-                    const { draft, start, end } = audition(context, item, scope);
-                    play(id, draft, start, end);
-                  }}
-                >
-                  {active ? <Square size={13} /> : <Play size={13} />}
-                  {label}
-                </button>
-                <button
-                  className="mc-link"
-                  aria-label={item.title + ' 적용'}
-                  disabled={
-                    selected || (item.element === '화음' && item.chord === part.harmony.chords[bar])
-                  }
-                  onClick={() => {
-                    edit((p) => applyMeasureCandidate(p, bar, item, context.grid));
-                    notify(number + '마디에 ' + item.title + ' 적용');
-                  }}
-                >
-                  <Check size={14} /> 적용
-                </button>
+                    onClick={() => {
+                      edit((p) => applyMeasureCandidate(p, bar, item, context.grid));
+                      notify(number + '마디에 ' + item.title + ' 적용');
+                    }}
+                  >
+                    <Check size={14} /> 적용
+                  </button>
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
       {!guided && pages > 1 && (
         <div className="ideas-paging">
           <button

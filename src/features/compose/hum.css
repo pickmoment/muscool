@@ -1,9 +1,4 @@
 .modal.hum-dialog {
-  --paper: #fffefa;
-  --sage: #e6efdb;
-  --ink: #203f33;
-  --soft: #617064;
-  --accent: #24543f;
   max-width: 590px;
   color: var(--ink);
   word-break: keep-all;
@@ -17,8 +12,8 @@
 .hum-range {
   padding: 12px;
   margin: 0;
-  background: #eef3e8;
-  border-radius: 10px;
+  background: var(--raised);
+  border-radius: 8px;
 }
 .hum-actions,
 .hum-actions label {
@@ -31,15 +26,15 @@
 .hum-dialog small {
   font-size: 13px;
   line-height: 1.55;
-  color: #47604f;
+  color: var(--soft);
 }
 .hum-actions select {
   min-height: 40px;
   padding: 6px;
   font: inherit;
   color: inherit;
-  background: white;
-  border: 1px solid #bdceb2;
+  background: var(--paper);
+  border: 1px solid var(--edge);
   border-radius: 8px;
 }
 .hum-dialog .mc-chips {

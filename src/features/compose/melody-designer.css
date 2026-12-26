@@ -30,8 +30,8 @@
 }
 .md-motif {
   padding: 10px;
-  border-radius: 10px;
-  background: #f1f5ec;
+  border-radius: 8px;
+  background: var(--raised);
 }
 .md-motif label {
   display: grid;
@@ -55,24 +55,24 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .md-choices button {
-  border-radius: 20px;
-  background: white;
-  border: 1px solid #d6dfd3;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 1px solid var(--line);
   padding: 7px 13px;
   min-height: 34px;
   font-size: 13px;
   font-weight: 600;
 }
 .md-choices button:hover {
-  border-color: #457157;
+  border-color: var(--teal);
 }
 .md-choices button[aria-pressed='true'] {
-  background: #214b39;
-  color: white;
+  background: var(--teal-bg);
+  color: var(--ink);
 }
 .md-choices small {
   margin-left: auto;
-  color: #526c5e;
+  color: var(--soft);
   font-size: 12px;
 }
 .melody-modal .rg-checks select {
@@ -86,7 +86,7 @@
   margin-top: 10px;
 }
 .melody-modal label:has(input:disabled) {
-  color: #66746e;
+  color: var(--soft);
   cursor: default;
 }
 @media (max-width: 640px) {

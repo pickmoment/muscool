@@ -25,7 +25,7 @@
   color: var(--accent);
   padding: 7px 10px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--paper);
   border-radius: 9px;
 }
 .ideas-tabs {
@@ -34,21 +34,21 @@
 .ideas-tabs button {
   font-size: 13px;
   font-weight: 550;
-  color: #436452;
-  background: #f2f5ee;
+  color: var(--soft);
+  background: var(--raised);
   border: 1px solid transparent;
-  border-radius: 20px;
+  border-radius: 8px;
   padding: 7px 11px;
 }
 .ideas-tabs button:hover {
-  border-color: #92ac73;
+  border-color: var(--accent);
 }
 .ideas-tabs button[aria-pressed='true'] {
-  background: #214b39;
-  color: white;
+  background: var(--teal-bg);
+  color: var(--ink);
 }
 .ideas-group {
-  color: #52715e;
+  color: var(--soft);
   font-weight: 600;
   font-size: 12px;
 }
@@ -56,7 +56,7 @@
 .ideas-tones {
   width: 100%;
   height: 36px;
-  color: #36664b;
+  color: var(--teal);
 }
 .ideas-tones {
   gap: 3px;
@@ -64,7 +64,7 @@
   min-height: 36px;
 }
 .ideas-tones span {
-  background: #e2edcc;
+  background: var(--sage);
   font-size: 12px;
   font-weight: 650;
   border-radius: 6px;
@@ -100,8 +100,8 @@
   font-weight: 750;
 }
 .mc-measure-candidate[data-playing='true'] {
-  background: #f2f8dd;
-  border-color: #85a760;
+  background: var(--sage);
+  border-color: var(--accent);
 }
 .ideas-paging {
   margin-top: 12px;

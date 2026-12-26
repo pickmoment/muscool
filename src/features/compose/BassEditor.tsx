@@ -9,12 +9,13 @@ import type { Editor } from './Composer';
 import { BarGridHeader, GridScroll } from './GridScroll';
 import './bass-editor.css';
 
-export function BassEditor({ editor }: { editor: Editor }) {
+export function BassEditor({ editor, original }: { editor: Editor; original?: Editor['part'] }) {
   const { song, part, bar, offset, edit, transport, play, playing } = editor;
   const grid = barGrid(song.meter);
   const start = bar * grid.steps;
   const row = part.bassline ?? autoBassline(part, grid);
   const notes = row.slice(start, start + grid.steps);
+  const previous = original && (original.bassline ?? autoBassline(original, grid));
   const [pitch, setPitch] = useState(() => notes.find((n) => n !== null) ?? 36 + (song.tonic ?? 0));
   const active = transport.step - offset - start;
   const hasBass = notes.some(Boolean);
@@ -84,7 +85,7 @@ export function BassEditor({ editor }: { editor: Editor }) {
           );
         })}
       </div>
-      <GridScroll fine steps={grid.steps}>
+      <GridScroll fine steps={grid.steps} meter={song.meter}>
         <div
           className="mc-grid fine mc-backing-grid bass-line"
           role="group"
@@ -95,6 +96,8 @@ export function BassEditor({ editor }: { editor: Editor }) {
           {notes.map((n, i) => (
             <button
               key={i}
+              data-changed={previous && n !== previous[start + i]}
+              tabIndex={i === 0 ? 0 : -1}
               className={'mc-cell' + (active === i ? ' now' : '')}
               aria-label={'베이스 ' + (i + 1) + '칸 ' + (n === null ? '쉼' : bassName(n))}
               aria-pressed={n !== null}

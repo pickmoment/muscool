@@ -71,9 +71,11 @@ export default function MelodyStart({ transport, start }: StartProps) {
           </select>
         </label>
       </div>
-      <div className="seed-keys" role="group" aria-label="멜로디 건반">
-        {white.map((n, i) => key(n, i))}
-        {white.map((n, i) => [0, 2, 5, 7, 9].includes(n) && key(n + 1, i + 1, true))}
+      <div className="seed-keyboard" role="group" aria-label="멜로디 건반">
+        <div className="seed-keys">
+          {white.map((n, i) => key(n, i))}
+          {white.map((n, i) => [0, 2, 5, 7, 9].includes(n) && key(n + 1, i + 1, true))}
+        </div>
       </div>
       <div className="seed-track" aria-label="입력한 음">
         {Array.from({ length: 16 }, (_, i) => (

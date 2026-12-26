@@ -10,22 +10,22 @@
 .bd-presets button,
 .bd-choices button,
 .bd-unlock {
-  border: 1px solid #d6dfd3;
-  color: #27513d;
+  border: 1px solid var(--line);
+  color: var(--teal);
   font-size: 13px;
-  background: white;
-  border-radius: 18px;
+  background: var(--paper);
+  border-radius: 8px;
   min-height: 33px;
   padding: 6px 12px;
 }
 .bd-presets button[aria-pressed='true'] {
-  color: white;
-  background: #214b39;
+  color: var(--ink);
+  background: var(--teal-bg);
 }
 .bd-presets button:enabled:hover,
 .bd-choices button:hover,
 .bd-unlock:hover {
-  border-color: #426443;
+  border-color: var(--accent);
 }
 .bass-modal .bd-fields {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -44,7 +44,7 @@
 }
 .bass-modal .rg-checks label:has(input:disabled) {
   cursor: default;
-  color: #63716b;
+  color: var(--soft);
 }
 .bd-choices {
   margin-top: 12px;
@@ -53,19 +53,19 @@
   display: flex;
   align-items: center;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: 8px;
   gap: 2px 9px;
   flex: 1;
   flex-wrap: wrap;
   text-align: left;
 }
 .bd-choices button[aria-pressed='true'] {
-  background: #e4f3be;
-  border-color: #90b46d;
+  background: var(--sage);
+  border-color: var(--accent);
 }
 .bd-choices small {
   flex-basis: 100%;
-  font-size: 11px;
+  font-size: 12px;
 }
 .bd-choices span {
   font-size: 12px;
@@ -79,10 +79,10 @@
   margin: 0 0 7px;
   font-size: 12px;
   line-height: 1.5;
-  color: #3a6149;
+  color: var(--accent);
 }
 .bd-status strong {
-  color: #904e17;
+  color: var(--danger);
   font-weight: 600;
 }
 .bass-modal .rg-footer select {
@@ -108,7 +108,7 @@
   }
   .bd-choices span,
   .bd-choices small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .bd-presets button {
     font-size: 12px;

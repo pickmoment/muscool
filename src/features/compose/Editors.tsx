@@ -1,6 +1,8 @@
 import type { BarSpan } from '../../music/editorPlayback';
-import { barGrid, isDefaultMeter } from '../../music/meter';
-import { useEffect, useRef, useState } from 'react';
+import { barGrid, defaultMeter, isDefaultMeter } from '../../music/meter';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { type BarLibrary, matchingVersion } from './BarVersions';
+import { MelodyBarNotes } from './CompositionListening';
 import { Check, Play, Square, ChevronDown } from 'lucide-react';
 import { NOTE_NAMES, NOTE_ROWS } from '../../music/model';
 import {
@@ -27,13 +29,28 @@ export function BarPicker({
   moveBar,
   song,
   part,
-}: { loopSpan?: BarSpan; moveBar?: (from: number, to: number) => void } & Pick<
-  Editor,
-  'bar' | 'selectBar'
-> &
+  library,
+  step,
+}: {
+  loopSpan?: BarSpan;
+  moveBar?: (from: number, to: number) => void;
+  library?: BarLibrary;
+  step?: number;
+} & Pick<Editor, 'bar' | 'selectBar'> &
   Partial<Pick<Editor, 'offset' | 'playingBar' | 'song' | 'part'>>) {
   const size = barGrid(song?.meter).steps;
   const count = part ? partBars(part) : 4;
+  const versions = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => {
+        const saved =
+          library?.versionsAt?.(offset / size + i) ?? (i === bar ? library?.versions : []);
+        return part && saved?.length
+          ? matchingVersion(part, i, song?.meter ?? defaultMeter, saved)?.number
+          : undefined;
+      }),
+    [count, part, size, offset, bar, song?.meter, library?.versions],
+  );
   const picker = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ from: number; over?: number }>();
   useEffect(() => {
@@ -49,6 +66,19 @@ export function BarPicker({
     <div ref={picker} className="mc-chips mc-bar-picker" role="group" aria-label="편집할 마디">
       {Array.from({ length: count }, (_, i) => {
         const number = offset / size + i + 1;
+        const chord = part?.harmony.chords[i];
+        const later = part?.harmony.secondChords?.[i];
+        const version = versions[i];
+        const sounding = playingBar === number - 1;
+        const detail = [
+          chord,
+          later,
+          version && '버전 ' + version,
+          sounding && '재생 중',
+          loopSpan && number - 1 >= loopSpan.first && number - 1 <= loopSpan.last && '반복 범위',
+        ]
+          .filter(Boolean)
+          .join(' · ');
         return (
           <button
             key={i}
@@ -91,9 +121,34 @@ export function BarPicker({
             onDragEnd={() => setDrag(undefined)}
             aria-pressed={bar === i}
             data-loop={loopSpan && number - 1 >= loopSpan.first && number - 1 <= loopSpan.last}
-            aria-current={playingBar === number - 1 ? 'step' : undefined}
+            aria-label={library ? number + '마디 편집' : undefined}
+            aria-description={detail || undefined}
+            aria-current={sounding ? 'step' : undefined}
           >
-            {number}마디
+            {library && part ? (
+              <>
+                <span className="strip-caption">
+                  <b>{String(number).padStart(2, '0')}</b>
+                  <span>
+                    {chord}
+                    {later && ' → ' + later}
+                  </span>
+                  {version && <small>v{version}</small>}
+                </span>
+                <span className="strip-melody">
+                  <MelodyBarNotes part={part} bar={i} />
+                </span>
+                {sounding && step !== undefined && step >= 0 && (
+                  <span
+                    className="strip-playhead"
+                    style={{ left: ((step % size) * 100) / size + '%' }}
+                    aria-hidden="true"
+                  />
+                )}
+              </>
+            ) : (
+              <>{number}마디</>
+            )}
           </button>
         );
       })}
@@ -301,18 +356,20 @@ export function Melody(props: NoteEditor & { guided?: boolean }) {
   );
 }
 export function DrumGrid({
+  original,
   part,
   bar,
   offset,
   edit,
   transport,
   song,
-}: Pick<Editor, 'part' | 'bar' | 'offset' | 'edit' | 'transport'> & Partial<Pick<Editor, 'song'>>) {
+}: Pick<Editor, 'part' | 'bar' | 'offset' | 'edit' | 'transport'> &
+  Partial<Pick<Editor, 'song'>> & { original?: Editor['part'] }) {
   const grid = barGrid(song?.meter);
   const size = grid.steps;
   const active = transport.step - offset - bar * size;
   return (
-    <GridScroll fine steps={size}>
+    <GridScroll fine steps={size} meter={song?.meter}>
       <div className="mc-grid fine drum" role="group" aria-label="드럼 편집">
         <BarGridHeader active={active} meter={song?.meter} />
         {drumOrder.map((id) => (
@@ -325,6 +382,8 @@ export function DrumGrid({
                 key={i}
                 className={'mc-cell ' + (active === i ? 'now' : '')}
                 aria-pressed={on}
+                tabIndex={id === drumOrder[0] && i === 0 ? 0 : -1}
+                data-changed={original && original.drums[id][bar * size + i] !== on}
                 aria-label={drumNames[id] + ' ' + (i + 1) + '칸'}
                 onClick={() => {
                   edit((p) => (p.drums[id][bar * size + i] = !on));

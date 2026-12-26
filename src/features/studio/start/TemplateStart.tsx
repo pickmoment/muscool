@@ -81,10 +81,7 @@ export default function TemplateStart({ start, transport }: StartProps) {
           </span>
         </div>
         <div className="sk-cover">
-          <div className="sk-disc" aria-hidden="true">
-            <i />
-          </div>
-          <h2>{backingStyles[style.id].genre}</h2>
+          <b>{backingStyles[style.id].genre}</b>
           <p>{forms[form].sequence}</p>
         </div>
         <div className="sk-strip">
@@ -92,7 +89,7 @@ export default function TemplateStart({ start, transport }: StartProps) {
             <div
               key={i}
               data-active={playing && Math.floor(transport.step / 64) === i}
-              style={{ background: ['#d7ed98', '#b5dfd1', '#ffc79c'][p.theme! - 1] }}
+              data-theme={p.theme}
             >
               <Notes part={p} />
               <b>{p.label}</b>

@@ -27,7 +27,7 @@ export function BackingGrid({ editor, pattern }: { editor: Editor; pattern: Back
           기본 화음 연주로
         </button>
       </div>
-      <GridScroll fine steps={size}>
+      <GridScroll fine steps={size} meter={song.meter}>
         <div className="mc-grid fine mc-backing-grid" role="group" aria-label="화음과 베이스 배치">
           <BarGridHeader active={active} meter={song.meter} />
           {rows

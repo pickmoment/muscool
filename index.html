@@ -3,7 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f7f8f2" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#121617" />
+    <script>
+      // Apply the saved appearance before the stylesheet and the first paint.
+      {
+        const html = document.documentElement;
+        try {
+          const mode = localStorage.getItem('muscool-theme');
+          if (mode === 'light' || mode === 'dark') html.dataset.appearance = mode;
+        } catch {
+          // Private browsing can disable storage.
+        }
+        html.dataset.theme =
+          html.dataset.appearance ||
+          (window.matchMedia?.('(prefers-color-scheme: light)')?.matches ? 'light' : 'dark');
+        html.style.colorScheme = html.dataset.theme;
+      }
+    </script>
     <meta
       name="description"
       content="주제에서 변주와 편곡까지, 나만의 곡을 설계하는 작곡 작업실 muscool."
