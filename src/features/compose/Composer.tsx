@@ -872,6 +872,11 @@ export default function Composer({
         </div>
       </header>
       {guide && <ToolGuide id={guide} />}
+      {work.theoryId && (
+        <a className="mc-btn" href={'#theory/' + work.theoryId}>
+          <BookOpen size={15} /> 음악 이론 {work.theoryId} 돌아가기
+        </a>
+      )}
       {study ? (
         <Studio
           study={study}

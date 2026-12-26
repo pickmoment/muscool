@@ -142,7 +142,11 @@ export default function Lessons({
         <nav aria-label="배우기 메뉴">
           <a href="#lessons" aria-current="page">
             <BookOpen size={17} />
-            이론과 실습
+            작곡 수업
+          </a>
+          <a href="#theory">
+            <Piano size={17} />
+            음악 이론
           </a>
           <a href="#lessons/projects">
             <Layers3 size={17} />

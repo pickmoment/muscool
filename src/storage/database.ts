@@ -7,6 +7,7 @@ import { parseSong } from '../music/song';
 import type { Song } from '../music/song';
 import { parsePlaybackLevels, type PlaybackLevels } from '../audio/playbackLevels';
 export type Work = {
+  theoryId?: string;
   study?: Study;
   course?: Record<string, { bar: number; heard: boolean }>;
   song: Song;
@@ -20,6 +21,7 @@ export type Work = {
   free: boolean;
 };
 export type Progress = {
+  theory?: import('../features/theory/progress').TheoryProgress;
   checked?: string[];
   notes?: Record<string, string>;
   lessons: string[];
@@ -109,6 +111,7 @@ export const storage = {
     if (!value || !Array.isArray(value.lessons) || !Array.isArray(value.dailyDates))
       return { lessons: [], dailyDates: [] };
     return {
+      ...(value.theory && typeof value.theory === 'object' && { theory: value.theory }),
       focus:
         typeof value.focus?.id === 'string' && Number.isInteger(value.focus.stage)
           ? { id: value.focus.id, stage: value.focus.stage }

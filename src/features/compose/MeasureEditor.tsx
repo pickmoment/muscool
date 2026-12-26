@@ -55,6 +55,17 @@ import './measure-studio.css';
 
 const NewBarCreator = lazy(() => import('./NewBarCreator'));
 
+function chordLesson(chord: string | null | undefined) {
+  if (!chord) return '04-01';
+  if (/sus|add/.test(chord)) return '05-03';
+  if (/9|11|13/.test(chord)) return '05-07';
+  if (/dim7/.test(chord)) return '10-05';
+  if (/7/.test(chord)) return '05-02';
+  if (/dim|aug/.test(chord)) return '04-03';
+  if (/6/.test(chord)) return '04-04';
+  return '04-02';
+}
+
 type Props = {
   previewBar: (score: Editor['song'] | null) => void;
   editor: Editor;
@@ -495,6 +506,9 @@ export default function MeasureEditor({
                     />
                   </label>
                   {displayChord && <small>{CHORDS[displayChord].tones.join(' · ')}</small>}
+                  <a className="mc-link" href={'#theory/' + chordLesson(displayChord)}>
+                    화음 원리 배우기
+                  </a>
                 </div>
                 {(!guided || contents.secondChord) && (
                   <div className="mc-line">

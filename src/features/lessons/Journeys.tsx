@@ -181,7 +181,10 @@ export default function Journeys({ works, transport, save }: Props) {
         <div className="mc-line">
           <a className="mc-btn" href="#lessons">
             <BookOpen size={16} />
-            이론과 실습
+            작곡 수업
+          </a>
+          <a className="mc-btn" href="#theory">
+            음악 이론
           </a>
           <Theory transport={transport} />
         </div>

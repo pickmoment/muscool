@@ -28,6 +28,7 @@ const Collection = lazy(() =>
 );
 const Journeys = lazy(() => import('../features/lessons/Journeys'));
 const Lessons = lazy(() => import('../features/lessons/Lessons'));
+const Theory = lazy(() => import('../features/theory/Theory'));
 const Daily = lazy(() => import('../features/lessons/Daily'));
 const Composer = lazy(() => import('../features/compose/Composer'));
 const PlaybackSettings = lazy(() => import('./PlaybackSettings'));
@@ -61,7 +62,7 @@ export default function App() {
     [failed, setFailed] = useState(false);
   const openingCourse = path === 'edit' && work && isCourseWork(work) ? work : undefined;
   const current =
-    path === 'daily' || path === 'lessons' || openingCourse
+    path === 'daily' || path === 'lessons' || path === 'theory' || openingCourse
       ? 'lessons'
       : path === 'library'
         ? 'library'
@@ -240,7 +241,27 @@ export default function App() {
             />
           ) : current === 'lessons' ? (
             <>
-              {path === 'daily' ? (
+              {path === 'theory' ? (
+                <Theory
+                  key={id}
+                  id={id}
+                  transport={transport}
+                  progress={progress.theory ?? {}}
+                  update={(theory) => record({ ...progress, theory })}
+                  compose={(song, theoryId) => {
+                    save({
+                      song,
+                      theoryId,
+                      part: 0,
+                      stage: 0,
+                      editorTab: '멜로디',
+                      free: true,
+                      versions: [],
+                    });
+                    location.hash = 'edit/' + song.id;
+                  }}
+                />
+              ) : path === 'daily' ? (
                 <Daily
                   key={id}
                   lessonId={id}
@@ -318,6 +339,10 @@ export default function App() {
       {help && (
         <Modal title="작곡 작업실 사용법" onClose={() => setHelp(false)}>
           <ol className="help-list">
+            <li>
+              배우기 → 음악 이론에서 예시 두 가지를 듣고 음을 직접 바꿔 보세요. 실험한 악보를 새
+              작품으로 열 수 있어요.
+            </li>
             <li>
               배우기에서 8마디를 분해하거나 내 곡 미션을 골라 보세요. 반복 재생 중에 한 곳을 바꾸고
               수정 전과 번갈아 들을 수 있어요.

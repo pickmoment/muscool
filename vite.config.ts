@@ -11,6 +11,7 @@ function sharedChunk(id: string) {
     path.includes('commonjsHelpers')
   )
     return 'react';
+  if (path.includes('/src/content/theory/')) return 'theory-content';
   if (path.includes('/src/content/')) return 'curriculum';
   if (
     /\/src\/music\/(arrangement|backing|bassline|chords|instruments|meter|model|orchestra|orchestraNotes|pitches|rhythmPractice|song|texture)\.ts$/.test(

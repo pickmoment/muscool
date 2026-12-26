@@ -1,0 +1,597 @@
+.theory {
+  max-width: 1080px;
+  margin: auto;
+  padding-block: 20px;
+  line-height: 1.65;
+}
+.theory :is(button, a, select) {
+  font-weight: 600;
+}
+.theory :where(button, select, .th-solid) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 39px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 13px;
+  background: var(--raised);
+  font-size: 13px;
+}
+.theory button:hover:not(:disabled),
+.theory select:hover {
+  border-color: var(--edge);
+  background: var(--surface);
+}
+.theory button[aria-pressed='true'],
+.theory [aria-current='step'] {
+  color: var(--accent);
+  background: var(--sage);
+  border-color: var(--accent);
+}
+.theory .th-solid {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+.theory .th-solid:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.theory :is(small, p) {
+  color: var(--soft);
+}
+.theory small {
+  font-size: 12px;
+  font-weight: 550;
+}
+.theory h1 {
+  font-size: clamp(23px, 3vw, 33px);
+  line-height: 1.35;
+  letter-spacing: -0.045em;
+}
+.theory h2 {
+  font-size: 20px;
+  line-height: 1.55;
+  letter-spacing: -0.032em;
+}
+.th-nav,
+.th-nav a,
+.th-flex,
+.th-tabs,
+.th-heading,
+.th-footer,
+.th-row span,
+.th-examples span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.th-nav {
+  font-size: 13px;
+  color: var(--soft);
+  margin-bottom: 20px;
+}
+.th-nav a:hover,
+.th-nav a[aria-current],
+.th-footer a:not(.th-solid):hover {
+  color: var(--accent);
+}
+.th-nav span {
+  flex: 1;
+}
+.th-hero,
+.th-heading,
+.th-footer {
+  justify-content: space-between;
+}
+.th-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: linear-gradient(110deg, var(--sage), var(--paper) 76%);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 25px 32px;
+}
+.th-hero h1 {
+  margin: 4px 0 8px;
+}
+.th-hero > div:first-child small,
+.th-heading small {
+  color: var(--accent);
+  font-weight: 700;
+}
+.th-resume {
+  display: grid;
+  gap: 9px;
+  min-width: 235px;
+}
+.th-resume progress {
+  flex: 1;
+  width: 100px;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.th-tabs {
+  margin: 24px 0 16px;
+  gap: 5px;
+}
+.th-tabs button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--soft);
+}
+.th-tabs label {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 6px;
+  margin-left: auto;
+  background: var(--deep);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--soft);
+}
+.th-tabs input[type='search'] {
+  height: 39px;
+  background: transparent;
+  border: none;
+  min-width: 0;
+  flex: 1;
+}
+.th-layout {
+  display: grid;
+  grid-template-columns: 246px 1fr;
+  gap: 24px;
+}
+.th-layout aside {
+  display: grid;
+  align-content: start;
+  gap: 15px;
+}
+.th-layout aside select {
+  display: none;
+}
+.th-placement {
+  margin-bottom: 16px;
+}
+.th-placement summary {
+  font-weight: 650;
+  color: var(--teal);
+}
+.th-placement p {
+  margin: 16px 0;
+}
+.th-layout aside button {
+  background: transparent;
+  border-color: transparent;
+  display: flex;
+  width: 100%;
+  justify-content: start;
+  gap: 12px;
+  padding: 7px 10px;
+}
+.th-layout aside small {
+  margin-left: auto;
+}
+.th-layout aside div > small {
+  display: block;
+  margin: 0 0 6px 10px;
+  color: var(--soft);
+}
+.th-layout aside button span {
+  color: var(--teal);
+  font-variant-numeric: tabular-nums;
+}
+.th-panel {
+  border-radius: 15px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 22px 26px;
+  min-width: 0;
+}
+.th-panel > h2 + p {
+  margin: 5px 0 20px;
+}
+.th-panel > h2 {
+  margin-bottom: 14px;
+}
+.th-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 46px 1fr auto 18px;
+  gap: 12px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+.th-row:hover strong,
+.th-row span {
+  color: var(--accent);
+}
+.th-row > svg,
+.th-row > small {
+  color: var(--soft);
+}
+.th-row p,
+.th-row span {
+  font-size: 13px;
+  font-weight: 450;
+}
+.th-row p {
+  margin-top: 3px;
+}
+.th-paths {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.th-paths h2 {
+  font-size: 17px;
+}
+.th-empty {
+  text-align: center;
+  padding: 45px 0;
+}
+.th-heading {
+  flex-wrap: nowrap;
+  margin: 25px 0 22px;
+}
+.th-heading h1 {
+  margin-top: 6px;
+  outline: none;
+}
+.th-steps {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  margin-bottom: 18px;
+}
+.th-steps button {
+  padding: 12px 3px;
+  background: var(--paper);
+  color: var(--soft);
+}
+.th-steps span {
+  font-size: 12px;
+}
+.th-reader {
+  padding: clamp(16px, 3vw, 35px);
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.th-reader > h2,
+.th-reader > h2 + p {
+  margin: 0;
+}
+.th-reader hr {
+  border: 0;
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+.th-reader > .th-prose {
+  font-size: 16px;
+  line-height: 1.95;
+  max-width: 75ch;
+  color: var(--ink);
+}
+.th-reader > button {
+  justify-self: start;
+}
+.th-examples,
+.th-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.th-examples button {
+  display: grid;
+  justify-content: stretch;
+  gap: 16px;
+  padding: 18px 21px;
+  text-align: left;
+  background: var(--deep);
+}
+.th-examples span {
+  flex-wrap: nowrap;
+  font-size: 15px;
+}
+.th-examples span svg {
+  margin-left: auto;
+}
+.th-examples b {
+  color: var(--teal);
+  font-size: 18px;
+}
+.th-examples button:last-child b,
+.th-examples button:last-child .th-roll {
+  color: var(--accent);
+}
+.th-roll {
+  display: block;
+  width: 100%;
+  height: 78px;
+  color: var(--teal);
+}
+.th-choices button {
+  padding: 14px;
+  font-size: 14px;
+}
+.th-controls {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--paper);
+  padding-block: 7px;
+  box-shadow: 0 1px var(--line);
+}
+.th-lab,
+.th-note {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.th-lab label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.th-lab input {
+  max-width: 110px;
+}
+.th-track {
+  display: grid;
+  gap: 9px;
+  padding: 14px;
+  background: var(--deep);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.th-track .th-flex b {
+  margin-right: 6px;
+  color: var(--teal);
+  font-size: 13px;
+}
+.th-cells {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.th-cells button {
+  display: grid;
+  gap: 1px;
+  min-width: 61px;
+  padding: 6px 9px;
+  flex: 1;
+  max-width: 165px;
+  font-size: 13px;
+}
+.th-cells button.playing {
+  box-shadow: inset 0 -4px var(--teal);
+}
+.th-tone {
+  display: flex;
+  align-items: center;
+}
+.th-tone button {
+  border-radius: 0;
+  padding: 4px 9px;
+}
+.th-tone button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.th-tone button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.th-keys {
+  display: flex;
+  gap: 6px;
+}
+.th-keys > div {
+  position: relative;
+  flex: 1;
+  height: 115px;
+  isolation: isolate;
+}
+.th-keys button {
+  padding: 0 8px;
+}
+.th-keys div button {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 6.66667%;
+  background: #eff4f5;
+  color: #172729;
+  border: 1px solid #65767a;
+  border-radius: 0 0 6px 6px;
+  align-items: end;
+  padding: 0 0 8px;
+  font-size: 12px;
+}
+.th-keys div button.black {
+  width: 4.55%;
+  height: 58%;
+  background: #192428;
+  color: white;
+  z-index: 1;
+}
+.th-keys div button[aria-pressed='true'],
+.th-keys div button:hover:not(:disabled) {
+  background: #97e5cc;
+  color: #152723;
+}
+.th-keys div button.black[aria-pressed='true'] {
+  background: #24735b;
+}
+.th-staff {
+  overflow: auto;
+  color: var(--ink);
+  text-align: center;
+  background: var(--deep);
+  border-radius: 10px;
+}
+.th-staff svg {
+  max-width: 100%;
+  vertical-align: middle;
+}
+.th-note textarea {
+  width: 100%;
+  padding: 12px;
+  resize: vertical;
+  font-weight: 400;
+}
+.th-footer {
+  margin-top: 18px;
+  font-size: 13px;
+}
+.th-explore {
+  border: 1px solid var(--line);
+  background: var(--deep);
+  padding: 14px 18px;
+  border-radius: 12px;
+}
+.th-explore summary {
+  color: var(--teal);
+  font-weight: 650;
+}
+.th-explorer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 22px;
+  padding-block: 16px 0;
+}
+.th-explorer > div:last-child {
+  flex: 1;
+  min-width: min(245px, 100%);
+}
+.th-explorer h3 {
+  margin: 10px 0;
+  word-spacing: 5px;
+}
+.th-circle {
+  width: min(270px, 100%);
+  aspect-ratio: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  margin: auto;
+}
+.th-circle b {
+  font-size: 26px;
+}
+.th-circle small {
+  display: block;
+}
+.th-circle button {
+  width: 16%;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+@media (max-width: 850px) {
+  .th-layout {
+    grid-template-columns: 190px 1fr;
+    gap: 14px;
+  }
+  .th-tabs label {
+    width: 100%;
+  }
+  .th-paths {
+    grid-template-columns: 1fr;
+  }
+  .th-steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .theory {
+    padding-block: 12px;
+  }
+  .th-hero,
+  .th-panel {
+    padding: 17px;
+  }
+  .th-hero {
+    display: grid;
+  }
+  .th-layout,
+  .th-examples,
+  .th-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .th-layout aside div {
+    display: none;
+  }
+  .th-layout aside select {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+  }
+  .th-tabs button,
+  .th-lab button,
+  .th-reader .th-flex button {
+    font-size: 12px;
+    padding: 8px;
+    min-height: 42px;
+  }
+  .th-tabs {
+    margin-top: 14px;
+  }
+  .th-row {
+    grid-template-columns: 35px 1fr auto;
+    gap: 7px;
+  }
+  .th-row > svg {
+    display: none;
+  }
+  .th-row span {
+    gap: 2px;
+    font-size: 11px;
+  }
+  .th-examples button {
+    padding: 12px;
+    gap: 6px;
+  }
+  .th-roll {
+    height: 48px;
+  }
+  .th-reader {
+    gap: 14px;
+  }
+  .th-reader h2 {
+    font-size: 17px;
+  }
+  .th-steps button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .th-track {
+    padding: 9px;
+  }
+  .th-keys > div {
+    height: 94px;
+  }
+  .th-lab .th-keys div button {
+    padding: 0 0 5px;
+    font-size: 10px;
+  }
+  .th-keys {
+    gap: 3px;
+  }
+  .th-nav {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .th-reader > .th-prose {
+    font-size: 15px;
+  }
+}
