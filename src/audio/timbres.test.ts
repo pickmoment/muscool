@@ -30,6 +30,14 @@ function synth() {
 const out = {} as AudioNode;
 
 describe('합성 악기', () => {
+  it('명상 반주의 패드는 천천히 시작하고 다음 마디까지 부드럽게 이어진다', () => {
+    const { ctx, createGain, createOscillator } = synth();
+    note(ctx, out, 60, 0, 0.2, 'pad', 3.75, 70, 'meditation');
+    const gain = createGain.mock.results[0].value.gain;
+    expect(gain.linearRampToValueAtTime.mock.calls[0][1]).toBeGreaterThan(0.4);
+    expect(createOscillator.mock.results[0].value.stop.mock.calls[0][0]).toBeGreaterThan(4.5);
+    expect(gain.linearRampToValueAtTime.mock.lastCall![0]).toBe(0);
+  });
   it('모든 음색의 배음 에너지와 발음 시작·종료를 일정한 범위로 유지한다', () => {
     const { ctx, createGain, createOscillator, createPeriodicWave } = synth();
     for (const id of instrumentIds) {

@@ -60,6 +60,7 @@ for (const name of [
   'BeatStart',
   'PlanStart',
   'EnsembleStart',
+  'MeditationStart',
   'InstrumentBrowser',
   'TemplateStart',
   'OtherStarts',

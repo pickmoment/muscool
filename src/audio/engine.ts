@@ -1,5 +1,6 @@
 import { defaultChords, defaultBass } from '../music/instruments';
 import { note } from './timbres';
+import { meditationBus } from './meditation';
 import { sounds, scoreLength, stepSeconds } from './score';
 import type { Score, Sound } from './score';
 import { playbackCursor, type PlaybackRange } from './playbackCursor';
@@ -333,7 +334,8 @@ function scheduleStep(
         sound.instrument,
         Math.min(sound.duration, (slice?.end ?? Infinity) - step) * stepSeconds(project),
         sound.velocity ?? (part === 'chords' ? 70 : 80),
-        part === 'chords' || part === 'bass',
+        (part === 'chords' || part === 'bass') &&
+          ('parts' in project && project.meditation ? 'meditation' : true),
       );
   }
 }
@@ -355,6 +357,7 @@ function fadeOutput(context: AudioContext, out: GainNode, fade = 0.03) {
 }
 
 export class AudioEngine {
+  private ambience?: ReturnType<typeof meditationBus>;
   private context?: AudioContext;
   private output?: GainNode;
   private mix?: ReturnType<typeof createMix> & { limiter: DynamicsCompressorNode };
@@ -416,7 +419,11 @@ export class AudioEngine {
     if (generation !== this.generation) return false;
     const { input, output, limiter } = createOutput(context, this.levels);
     this.output = output;
-    const mix = { ...createMix(context, input, this.levels, range), limiter };
+    const initial = getProject();
+    const ambience =
+      'parts' in initial && initial.meditation ? meditationBus(context, input) : undefined;
+    this.ambience = ambience;
+    const mix = { ...createMix(context, ambience?.input ?? input, this.levels, range), limiter };
     this.mix = mix;
     this.sections = range?.liveMix ? [] : undefined;
     const cursor = playbackCursor(getProject, range);
@@ -448,6 +455,10 @@ export class AudioEngine {
         const bar = Math.floor(step / bounds.size);
         const changed = previousScore !== project;
         if (changed || bar !== previousBar || bounds.solo !== mix.solo || repeat) {
+          ambience?.update(
+            !bounds.solo && 'parts' in project ? project.meditation : undefined,
+            time,
+          );
           mix.solo = bounds.solo;
           if (range?.liveMix) {
             // Let the last hit of A ring out while B is being scheduled.
@@ -496,6 +507,8 @@ export class AudioEngine {
   }
   stop() {
     this.generation++;
+    if (this.context) this.ambience?.stop(this.context.currentTime);
+    this.ambience = undefined;
     if (this.timer) clearInterval(this.timer);
     if (this.frame) cancelAnimationFrame(this.frame);
     this.queue = [];
@@ -618,36 +631,125 @@ async function renderOffline(
   levels: PlaybackLevels,
   include?: SoundFilter,
 ) {
+  return encodeWav(await renderBuffer(project, arranged, levels, include));
+}
+
+async function renderBuffer(
+  project: Score,
+  arranged: boolean,
+  levels: PlaybackLevels,
+  include?: SoundFilter,
+  repeat = false,
+) {
   const length = scoreLength(project, arranged);
   const secondsPerStep = stepSeconds(project);
   const context = new OfflineAudioContext(2, wavFrames(project, arranged), wavSampleRate);
-  const mix = createMix(context, createOutput(context, levels).input, levels, {}, include);
+  const { input, output } = createOutput(context, levels);
+  let master = input;
+  if (!include && 'parts' in project && project.meditation) {
+    const ambience = meditationBus(context, input);
+    ambience.update(project.meditation, 0);
+    master = ambience.input;
+    if (!repeat) {
+      output.gain.setValueAtTime(outputGain, length * secondsPerStep);
+      output.gain.linearRampToValueAtTime(0, context.length / wavSampleRate);
+    }
+  }
+  const mix = createMix(context, master, levels, {}, include);
   for (let step = 0; step < length; step++)
     scheduleStep(context, mix, project, step, step * secondsPerStep, arranged);
-  return encodeWav(await context.startRendering());
+  if (repeat) {
+    // Crossfade two takes of the opening so its attacks survive the overlap.
+    const period = (context.length - wavSampleRate) / wavSampleRate;
+    for (let step = 0; step < length && step * secondsPerStep < 1; step++)
+      scheduleStep(context, mix, project, step, period + step * secondsPerStep, arranged);
+  }
+  return context.startRendering();
 }
-export function encodeWav(
-  buffer: Pick<AudioBuffer, 'numberOfChannels' | 'length' | 'sampleRate' | 'getChannelData'>,
-) {
-  const channels = buffer.numberOfChannels;
-  const data = new ArrayBuffer(44 + buffer.length * channels * 2);
-  const view = new DataView(data);
+
+export async function renderMeditationWav(song: Song, minutes: number, levels: PlaybackLevels) {
+  if (!song.meditation || !Number.isInteger(minutes) || minutes < 1 || minutes > 60)
+    throw new RangeError('명상 음악과 재생 시간을 확인해 주세요.');
+  const buffer = await renderBuffer(song, false, levels, undefined, true);
+  return repeatWav(buffer, buffer.length - wavSampleRate, minutes * 60);
+}
+
+function writeHeader(view: DataView, channels: number, sampleRate: number, frames: number) {
+  const bytes = frames * channels * 2;
   const write = (offset: number, text: string) => {
     for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
   };
   write(0, 'RIFF');
-  view.setUint32(4, data.byteLength - 8, true);
+  view.setUint32(4, bytes + 36, true);
   write(8, 'WAVE');
   write(12, 'fmt ');
   view.setUint32(16, 16, true);
   view.setUint16(20, 1, true);
   view.setUint16(22, channels, true);
-  view.setUint32(24, buffer.sampleRate, true);
-  view.setUint32(28, buffer.sampleRate * channels * 2, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * channels * 2, true);
   view.setUint16(32, channels * 2, true);
   view.setUint16(34, 16, true);
   write(36, 'data');
-  view.setUint32(40, data.byteLength - 44, true);
+  view.setUint32(40, bytes, true);
+}
+
+type Samples = Pick<AudioBuffer, 'numberOfChannels' | 'length' | 'sampleRate' | 'getChannelData'>;
+
+// Reuse one PCM cycle as Blob slices, even for an hour-long recording.
+export function repeatWav(buffer: Samples, period: number, seconds: number) {
+  const { numberOfChannels: channels, sampleRate } = buffer;
+  const frames = Math.round(seconds * sampleRate);
+  const stride = channels * 2;
+  const header = new DataView(new ArrayBuffer(44));
+  writeHeader(header, channels, sampleRate, frames);
+  const overlap = Math.min(period, buffer.length - period);
+  const samples = Array.from({ length: channels }, (_, i) => buffer.getChannelData(i));
+  function pcm(start: number, length: number, fade = false) {
+    const view = new DataView(new ArrayBuffer(length * stride));
+    for (let i = 0; i < length; i++) {
+      const position = start + i;
+      const frame = position % period;
+      const gain = fade
+        ? Math.min(1, position / (3 * sampleRate), (frames - 1 - position) / (8 * sampleRate))
+        : 1;
+      for (let c = 0; c < channels; c++) {
+        const row = samples[c];
+        let value = row[frame];
+        if (frame < overlap) {
+          const amount = frame / overlap;
+          value = row[period + frame] * (1 - amount) + value * amount;
+        }
+        view.setInt16(
+          i * stride + c * 2,
+          Math.round(Math.max(-1, Math.min(1, value * gain)) * 32767),
+          true,
+        );
+      }
+    }
+    return new Blob([view]);
+  }
+  const intro = Math.min(frames, 3 * sampleRate);
+  const end = Math.max(intro, frames - 8 * sampleRate);
+  const parts: BlobPart[] = [header, pcm(0, intro, true)];
+  if (end > intro) {
+    const cycle = pcm(0, Math.min(period, end));
+    for (let i = intro; i < end;) {
+      const offset = i % period;
+      const length = Math.min(end - i, period - offset);
+      parts.push(cycle.slice(offset * stride, (offset + length) * stride));
+      i += length;
+    }
+  }
+  parts.push(pcm(end, frames - end, true));
+  return new Blob(parts, { type: 'audio/wav' });
+}
+
+export function encodeWav(buffer: Samples) {
+  const channels = buffer.numberOfChannels;
+  const data = new ArrayBuffer(44 + buffer.length * channels * 2);
+  const view = new DataView(data);
+  writeHeader(view, channels, buffer.sampleRate, buffer.length);
   const samples = Array.from({ length: channels }, (_, c) => buffer.getChannelData(c));
   let offset = 44;
   for (let i = 0; i < buffer.length; i++)

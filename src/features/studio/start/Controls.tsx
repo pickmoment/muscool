@@ -7,7 +7,15 @@ export type StartProps = {
   transport: Transport;
   start: (s: Song, editorTab?: Work['editorTab']) => void;
 };
-export function Tempo({ value, set }: { value: number; set: (v: number) => void }) {
+export function Tempo({
+  value,
+  set,
+  max = 220,
+}: {
+  value: number;
+  set: (v: number) => void;
+  max?: number;
+}) {
   return (
     <label className="seed-tempo">
       <span>빠르기</span>
@@ -15,7 +23,7 @@ export function Tempo({ value, set }: { value: number; set: (v: number) => void 
         type="range"
         aria-label="빠르기"
         min="50"
-        max="220"
+        max={max}
         value={value}
         onChange={(e) => set(+e.target.value)}
       />

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { drum, encodeWav } from './engine';
+import { drum, encodeWav, repeatWav } from './engine';
 
 describe('드럼 재생 시작과 끝', () => {
   it.each(['snare', 'hat', 'kick'] as const)(
@@ -43,6 +43,34 @@ describe('드럼 재생 시작과 끝', () => {
 });
 
 describe('WAV 파일 출력', () => {
+  it('명상용 WAV는 반복 경계를 겹치고 지정한 길이 양 끝에서 무음으로 이어진다', async () => {
+    const rate = 10;
+    const period = 47;
+    const left = new Float32Array(period + rate).fill(0.25);
+    left.fill(0.75, period);
+    const right = new Float32Array(period + rate).fill(-0.5);
+    const wav = repeatWav(
+      {
+        sampleRate: rate,
+        numberOfChannels: 2,
+        length: left.length,
+        getChannelData: (c) => (c ? right : left),
+      },
+      period,
+      30,
+    );
+    const view = new DataView(await wav.arrayBuffer());
+    expect(wav.size).toBe(44 + 300 * 4);
+    expect(view.getUint32(40, true)).toBe(wav.size - 44);
+    const sample = (i: number, c = 0) => view.getInt16(44 + i * 4 + c * 2, true) / 32767;
+    expect(sample(0)).toBe(0);
+    expect(sample(15, 1)).toBeCloseTo(-0.25);
+    expect(sample(period)).toBeCloseTo(0.75);
+    expect(sample(period + 5)).toBeCloseTo(0.5);
+    expect(sample(period * 2 + 10)).toBeCloseTo(0.25);
+    expect(sample(259, 1)).toBeCloseTo(-0.25);
+    expect(sample(299)).toBe(0);
+  });
   it('정확한 헤더와 인터리브된 16비트 PCM을 생성하며 피크를 제한한다', async () => {
     const samples = [new Float32Array([0, 1, -2]), new Float32Array([0.5, -0.5, 2])];
     const blob = encodeWav({

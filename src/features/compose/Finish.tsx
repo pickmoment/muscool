@@ -11,7 +11,8 @@ import {
 import { partLabel, partRange, songDuration, type Part } from '../../music/song';
 import { renderMidi, renderMultitrackMidi } from '../../audio/midi';
 import OrchestraButton from './OrchestraButton';
-import { renderWav } from '../../audio/engine';
+import { renderWav, renderMeditationWav } from '../../audio/engine';
+import { MeditationControls } from '../studio/MeditationControls';
 import { backup, download } from '../../shared/files';
 import { Modal } from '../../shared/Modal';
 import Cover from './Cover';
@@ -60,17 +61,24 @@ export default function Finish(
     });
     notify(count + '개 구간의 기본 파트 음색과 음량을 바꿨어요.');
   }
-  const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState<'session' | 'song' | null>(null);
+  const busy = exporting !== null;
+  const [minutes, setMinutes] = useState(10);
   const [stems, setStems] = useState(false);
   const closeStems = () => setStems(false);
-  const wav = async () => {
-    setBusy(true);
+  const wav = async (repeat = false) => {
+    setExporting(repeat ? 'session' : 'song');
     try {
-      download(await renderWav(song, false, transport.levels), song.name + '.wav');
+      if (repeat) {
+        download(
+          await renderMeditationWav(song, minutes, transport.levels),
+          song.name + '-' + minutes + '분.wav',
+        );
+      } else download(await renderWav(song, false, transport.levels), song.name + '.wav');
     } catch {
       notify('WAV를 만들지 못했어요. 브라우저 메모리를 확인해 주세요.');
     } finally {
-      setBusy(false);
+      setExporting(null);
     }
   };
   return (
@@ -123,6 +131,12 @@ export default function Finish(
             />
           )}
         />
+        {song.meditation && (
+          <MeditationControls
+            mix={song.meditation}
+            change={(meditation) => change({ ...song, meditation })}
+          />
+        )}
         <div className="mix-actions">
           <Dynamics editor={editor} />
           <OrchestraButton editor={editor} arranged />
@@ -163,11 +177,36 @@ export default function Finish(
             </small>
           </div>
         </div>
+        {song.meditation && (
+          <div className="mix-meditation">
+            <label>
+              명상 시간
+              <select value={minutes} disabled={busy} onChange={(e) => setMinutes(+e.target.value)}>
+                {[5, 10, 15, 20, 30, 60].map((n) => (
+                  <option key={n} value={n}>
+                    {n}분 · 약 {Math.round((n * 60 * 44100 * 4) / 1e6)} MB
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>
+              선택한 시간에 맞춰 곡을 반복하거나 자르고, 처음 3초와 마지막 8초에 음량을 부드럽게
+              조절해요.
+            </p>
+            <button onClick={() => void wav(true)} disabled={busy || stems} aria-live="polite">
+              <Download size={16} />
+              {exporting === 'session' ? '명상용 WAV 만드는 중…' : minutes + '분 명상용 WAV'}
+            </button>
+            <p>자연음과 잔향은 명상용·감상용 WAV에만 담겨요.</p>
+          </div>
+        )}
         <div className="mix-formats">
           <div>
             <button onClick={() => void wav()} disabled={busy || stems}>
               <AudioLines size={17} />
-              <span role="status">{busy ? 'WAV 만드는 중…' : '감상용 WAV'}</span>
+              <span aria-live="polite">
+                {exporting === 'song' ? 'WAV 만드는 중…' : '감상용 WAV'}
+              </span>
               <Download size={15} />
             </button>
             <button

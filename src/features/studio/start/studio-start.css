@@ -90,6 +90,9 @@
 .sk-home .seed-menu button svg {
   color: var(--soft);
 }
+.seed-quick button:last-child {
+  grid-column: 1 / -1;
+}
 .sk-home .seed-menu button:hover {
   border-color: var(--soft);
 }

@@ -8,6 +8,7 @@ import {
   Drum,
   FileMusic,
   FilePlus2,
+  Flower2,
   Guitar,
   Layers3,
   LayoutPanelTop,
@@ -31,6 +32,7 @@ const HarmonyStart = lazy(() => import('./start/HarmonyStart'));
 const BeatStart = lazy(() => import('./start/BeatStart'));
 const PlanStart = lazy(() => import('./start/PlanStart'));
 const EnsembleStart = lazy(() => import('./start/EnsembleStart'));
+const MeditationStart = lazy(() => import('./start/MeditationStart'));
 const TemplateStart = lazy(() => import('./start/TemplateStart'));
 const OtherStarts = lazy(() => import('./start/OtherStarts'));
 
@@ -44,12 +46,13 @@ const methods = {
   form: ['곡 형식', LayoutPanelTop, '구간의 순서와 길이를 먼저 정하세요.'],
   energy: ['에너지 곡선', ChartSpline, '점을 위아래로 움직여 구간마다 힘을 줄 곳을 정하세요.'],
   ensemble: ['악기 편성', AudioLines, '파트별 소리를 고르고 어울림을 들어 보세요.'],
+  meditation: ['명상 음악', Flower2, '느린 화음 위에 가락과 자연음을 얹어 보세요.'],
   random: ['무작위 생성', Dices, '여러 가락을 비교하고 마음에 드는 곡을 고르세요.'],
   free: ['자유 작곡', FilePlus2, '빈 마디에서 원하는 요소부터 편집하세요.'],
   template: ['템플릿', Shapes, '예시 주제에 장르와 형식을 조합해 보세요.'],
 } as const;
 type Method = keyof typeof methods;
-const quick: Method[] = ['melody', 'hum', 'rhythm', 'template'];
+const quick: Method[] = ['melody', 'hum', 'rhythm', 'template', 'meditation'];
 const groups: { title: string; ids: Method[] }[] = [
   { title: '음과 리듬', ids: ['motif', 'chords', 'bass'] },
   { title: '구성과 소리', ids: ['form', 'energy', 'ensemble'] },
@@ -73,6 +76,8 @@ const Panel = memo(
         return <PlanStart {...props} energy={id === 'energy'} />;
       case 'ensemble':
         return <EnsembleStart {...props} />;
+      case 'meditation':
+        return <MeditationStart {...props} />;
       case 'template':
         return <TemplateStart {...props} />;
       default:

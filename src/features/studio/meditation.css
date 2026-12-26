@@ -1,0 +1,97 @@
+.meditation-scenes,
+.meditation-mix {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+}
+.meditation-scenes button,
+.meditation-variation button,
+.meditation-mix span,
+.meditation-score > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.meditation-scenes button,
+.meditation-variation button {
+  color: var(--ink);
+}
+.meditation-score {
+  display: grid;
+  gap: 10px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.meditation-score > div {
+  justify-content: space-between;
+}
+.meditation-score b {
+  flex: 1;
+  text-align: center;
+  color: var(--accent);
+  background: var(--sage);
+  border-radius: 5px;
+  padding: 10px 0;
+}
+.meditation-score b[data-active='true'] {
+  background: var(--accent);
+  color: var(--bg);
+}
+.meditation-mix label,
+.meditation-score small,
+.meditation-variation small,
+.meditation-score span {
+  color: var(--soft);
+  font-size: 13px;
+}
+.meditation-mix label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.meditation-mix input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.meditation-mix b {
+  color: var(--ink);
+  min-width: 3em;
+  text-align: right;
+}
+.meditation-mix span {
+  min-height: 36px;
+}
+.meditation-variation small {
+  flex: 1;
+  min-width: 135px;
+}
+.meditation-variation span {
+  font-size: 13px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.meditation-mix input {
+  height: 36px;
+  cursor: pointer;
+}
+.meditation-mix input:disabled {
+  cursor: default;
+}
+.mix-section .meditation-mix {
+  margin: 14px 0;
+}
+@media (max-width: 400px) {
+  .meditation-scenes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .sk-home .meditation-scenes button {
+    padding-inline: 3px;
+  }
+}

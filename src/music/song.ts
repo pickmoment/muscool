@@ -11,6 +11,11 @@ import { parseOrchestra, type Voice } from './orchestra';
 
 export const roles = ['도입', '주제', '응답', '후렴', '마무리'] as const;
 export type Role = (typeof roles)[number];
+export type MeditationMix = {
+  nature: 'none' | 'rain' | 'waves';
+  level: number;
+  reverb: number;
+};
 export type Part = MusicSection & {
   role: Role;
   chordInstrument?: Instrument;
@@ -37,6 +42,7 @@ export type Song = {
   tonic?: number;
   minor?: boolean;
   mood: number;
+  meditation?: MeditationMix;
   parts: Part[];
   themes?: Part[];
   updatedAt: number;
@@ -463,6 +469,14 @@ export function parseSong(raw: unknown): Song {
   )
     throw Error('muscool 작품 파일을 확인해 주세요.');
   const meter = s.meter === undefined ? undefined : parseMeter(s.meter);
+  const mix = s.meditation;
+  if (
+    mix !== undefined &&
+    (!mix ||
+      !['none', 'rain', 'waves'].includes(mix.nature) ||
+      ![mix.level, mix.reverb].every((n) => Number.isInteger(n) && n >= 0 && n <= 100))
+  )
+    throw Error('명상 음악의 배경음과 잔향을 확인해 주세요.');
   const size = barGrid(meter).steps;
   function values(a: number[], max: number, length: number) {
     if (
@@ -543,6 +557,7 @@ export function parseSong(raw: unknown): Song {
     name: s.name.trim(),
     mood: s.mood,
     bpm: s.bpm,
+    ...(mix && { meditation: { nature: mix.nature, level: mix.level, reverb: mix.reverb } }),
     ...(meter && { meter }),
     ...(s.tonic !== undefined && { tonic: s.tonic }),
     ...(s.minor !== undefined && { minor: s.minor }),

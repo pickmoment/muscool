@@ -254,15 +254,16 @@ export function note(
   id: Instrument,
   duration = 0.35,
   velocity = 80,
-  accompaniment = false,
+  accompaniment: boolean | 'meditation' = false,
 ) {
   if (volume <= 0) return;
   const patch = patches[id];
   const frequency = 440 * 2 ** ((midi - 69) / 12);
   const length = Math.max(0.02, duration);
-  const attack = Math.min(patch.attack, length * 0.45);
+  const swell = accompaniment === 'meditation' && id === 'pad';
+  const attack = Math.min(swell ? 0.48 : patch.attack, length * 0.45);
   const peak = volume * patch.level;
-  const release = Math.min(patch.release, length * 0.65);
+  const release = Math.min(swell ? 0.98 : patch.release, length * 0.65);
   const end = time + length;
   const stop = end + release;
   const level = ctx.createGain();
@@ -283,7 +284,8 @@ export function note(
   }
   // Anchor the release to note-off even if the decay finished earlier.
   gain.setValueAtTime(held, end);
-  gain.exponentialRampToValueAtTime(held * 0.01, end + release * 0.86);
+  // Let long pads overlap the following chord instead of dipping between bars.
+  if (!swell) gain.exponentialRampToValueAtTime(held * 0.01, end + release * 0.86);
   gain.linearRampToValueAtTime(0, stop);
 
   const wave = waveFor(ctx, id, velocity);

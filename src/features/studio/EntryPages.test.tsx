@@ -79,6 +79,30 @@ it('시작 방법을 오가도 멜로디를 유지하고 접은 방법의 이름
   expect(create.mock.calls[0][0].parts[0].melody[0]).toBe(60);
 });
 
+it('명상 음악은 재생 중에 바꾼 가락과 배경음으로 편집을 시작한다', async () => {
+  const transport = mockTransport();
+  const create = vi.fn();
+  await act(async () => root.render(<Launcher create={create} transport={transport} />));
+  await click('명상 음악');
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  await click('미리 듣기');
+  const current = transport.start.mock.calls[0][0];
+  if (typeof current !== 'function') throw Error('미리 듣기 악보가 없어요.');
+  await click('바다 호흡');
+  const original = current() as Work['song'];
+  await click('다른 가락');
+  expect((current() as Work['song']).parts[0].melody).not.toEqual(original.parts[0].melody);
+  await click('이 곡으로 시작');
+  expect(create.mock.calls[0][0]).toMatchObject({
+    name: '바다 호흡',
+    bpm: 56,
+    meditation: { nature: 'waves' },
+    parts: (current() as Work['song']).parts,
+  });
+});
+
 it('보관함은 검색과 상태를 함께 적용하고 재생과 편집을 분리한다', async () => {
   const transport = mockTransport();
   const older = work('저녁 산책', 10);
