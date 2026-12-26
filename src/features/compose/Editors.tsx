@@ -1,3 +1,6 @@
+import { setHat, drumTiming } from '../../music/hiphop';
+import { stepSeconds } from '../../audio/score';
+import { DrumMachine } from './HipHop';
 import type { BarSpan } from '../../music/editorPlayback';
 import { barGrid, defaultMeter, isDefaultMeter } from '../../music/meter';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -364,6 +367,7 @@ export function Melody(props: NoteEditor & { guided?: boolean }) {
   );
 }
 export function DrumGrid({
+  machine,
   original,
   part,
   bar,
@@ -372,38 +376,72 @@ export function DrumGrid({
   transport,
   song,
 }: Pick<Editor, 'part' | 'bar' | 'offset' | 'edit' | 'transport'> &
-  Partial<Pick<Editor, 'song'>> & { original?: Editor['part'] }) {
+  Partial<Pick<Editor, 'song'>> & { original?: Editor['part']; machine?: boolean }) {
+  const [roll, select] = useState(1);
   const grid = barGrid(song?.meter);
   const size = grid.steps;
   const active = transport.step - offset - bar * size;
   return (
-    <GridScroll fine steps={size} meter={song?.meter}>
-      <div className="mc-grid fine drum" role="group" aria-label="드럼 편집">
-        <BarGridHeader active={active} meter={song?.meter} />
-        {drumOrder.map((id) => (
-          <div key={id} className="mc-row">
-            <button className="mc-key" onClick={() => transport.preview(id)}>
-              {drumNames[id]}
-            </button>
-            {part.drums[id].slice(bar * size, (bar + 1) * size).map((on, i) => (
+    <>
+      {machine && <DrumMachine {...{ part, bar, edit, grid, roll, select }} />}
+      <GridScroll fine steps={size} meter={song?.meter}>
+        <div className="mc-grid fine drum" role="group" aria-label="드럼 편집">
+          <BarGridHeader active={active} meter={song?.meter} />
+          {drumOrder.map((id) => (
+            <div key={id} className="mc-row">
               <button
-                key={i}
-                className={'mc-cell ' + (active === i ? 'now' : '')}
-                aria-pressed={on}
-                tabIndex={id === drumOrder[0] && i === 0 ? 0 : -1}
-                data-changed={original && original.drums[id][bar * size + i] !== on}
-                aria-label={drumNames[id] + ' ' + (i + 1) + '칸'}
-                onClick={() => {
-                  edit((p) => (p.drums[id][bar * size + i] = !on));
-                  if (!on && !transport.playing) transport.preview(id);
-                }}
+                className="mc-key"
+                onClick={() => transport.preview(id, undefined, undefined, { kit: part.drumKit })}
               >
-                {on && <i />}
+                {drumNames[id]}
               </button>
-            ))}
-          </div>
-        ))}
-      </div>
-    </GridScroll>
+              {part.drums[id].slice(bar * size, (bar + 1) * size).map((on, i) => {
+                const index = bar * size + i;
+                const count = id === 'hat' ? (part.hatRolls?.[index] ?? 1) : 1;
+                const hits = id === 'hat' ? roll : 1;
+                return (
+                  <button
+                    key={i}
+                    className={'mc-cell ' + (active === i ? 'now' : '')}
+                    aria-pressed={on}
+                    tabIndex={id === drumOrder[0] && i === 0 ? 0 : -1}
+                    data-changed={
+                      original &&
+                      (original.drums[id][index] !== on ||
+                        (id === 'hat' && on && (original.hatRolls?.[index] ?? 1) !== count))
+                    }
+                    aria-label={
+                      drumNames[id] +
+                      ' ' +
+                      (i + 1) +
+                      '칸' +
+                      (on && count > 1 ? ' ' + count + '타' : '')
+                    }
+                    onClick={() => {
+                      const remove = on && count === hits;
+                      edit((p) => {
+                        if (id === 'hat') setHat(p, index, remove ? 0 : hits);
+                        else p.drums[id][index] = !on;
+                      });
+                      if (!remove && !transport.playing)
+                        transport.preview(id, undefined, undefined, {
+                          kit: part.drumKit,
+                          hits,
+                          interval: song
+                            ? stepSeconds(song) *
+                              drumTiming(grid, i, part.swing ?? 0, hits).duration
+                            : 0,
+                        });
+                    }}
+                  >
+                    {on && (count > 1 ? <span className="hat-count">×{count}</span> : <i />)}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </GridScroll>
+    </>
   );
 }

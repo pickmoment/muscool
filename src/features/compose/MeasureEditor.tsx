@@ -475,7 +475,7 @@ export default function MeasureEditor({
                     쿵은 킥, 짝은 스네어, 칫은 하이햇이에요. 왼쪽 이름을 눌러 소리를 들어보세요.
                   </small>
                 )}
-                <DrumGrid {...view} original={original} />
+                <DrumGrid {...view} original={original} machine />
               </>
             )}
             {element === '화음' && (
@@ -621,6 +621,7 @@ export default function MeasureEditor({
                   disabled={!contents.rhythm}
                   onClick={() =>
                     edit((p) => {
+                      p.hatRolls?.fill(1, bar * size, (bar + 1) * size);
                       for (const row of Object.values(p.drums))
                         row.fill(false, bar * size, (bar + 1) * size);
                     })
@@ -646,6 +647,7 @@ export default function MeasureEditor({
                     disabled={!Object.values(part.drums).some((row) => row.some(Boolean))}
                     onClick={() => {
                       edit((p) => {
+                        delete p.hatRolls;
                         for (const row of Object.values(p.drums)) row.fill(false);
                       });
                       notify(`이 구간 전체(${count}마디)의 드럼을 비웠어요.`);

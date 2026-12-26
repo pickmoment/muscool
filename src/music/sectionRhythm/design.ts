@@ -122,6 +122,7 @@ export function design(
     if (active('drums')) {
       for (const id of drumOrder) {
         if (same(row[id], hits[id])) continue;
+        if (id === 'hat') part.hatRolls?.fill(1, start, start + grid.steps);
         part.drums[id].fill(false, start, start + grid.steps);
         for (const step of hits[id]) part.drums[id][start + step] = true;
         modified = true;

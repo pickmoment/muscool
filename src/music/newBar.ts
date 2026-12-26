@@ -116,7 +116,10 @@ export function newBarCandidates(
       measure.lengths = [...source.lengths];
       measure.strengths = [...source.strengths];
     }
-    if (retain.includes('drums')) measure.drums = structuredClone(source.drums);
+    if (retain.includes('drums')) {
+      measure.drums = structuredClone(source.drums);
+      if (source.hatRolls) measure.hatRolls = [...source.hatRolls];
+    }
     if (retain.includes('chords')) measure.harmony = structuredClone(source.harmony);
     // A written rest suppresses automatic bass when copying only the chords.
     // Conversely a locked bass must survive changes to both chord slots.

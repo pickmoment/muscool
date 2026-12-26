@@ -55,6 +55,7 @@ export function barContent(measure: Part, meter: Meter) {
     drums.kick,
     drums.snare,
     drums.hat,
+    drums.hat.map((hit, i) => (hit ? (measure.hatRolls?.[i] ?? 1) : 0)),
     harmony.chords[0],
     harmony.secondChords?.[0],
     harmony.patterns?.[0],

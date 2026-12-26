@@ -98,6 +98,7 @@ function repeatTo(part: Part, bars: number, division: number) {
   part.melody = cycle(part.melody, steps);
   part.lengths = cycle(part.lengths, steps);
   part.strengths = cycle(part.strengths, steps);
+  if (part.hatRolls) part.hatRolls = cycle(part.hatRolls, steps);
   if (part.bassline) part.bassline = cycle(part.bassline, steps);
   for (const id of drumOrder) part.drums[id] = cycle(part.drums[id], steps);
   part.harmony.chords = cycle(part.harmony.chords, bars);

@@ -57,6 +57,10 @@ export function insertBar(song: Song, idx: number, bar: number, measure: Part): 
   for (const field of ['melody', 'lengths', 'strengths'] as const) {
     target[field].splice(step, 0, ...incoming[field]);
   }
+  if (target.hatRolls || incoming.hatRolls) {
+    target.hatRolls ??= Array(bars * grid.steps).fill(1);
+    target.hatRolls.splice(step, 0, ...(incoming.hatRolls ?? Array(grid.steps).fill(1)));
+  }
   for (const id of drumOrder) target.drums[id].splice(step, 0, ...incoming.drums[id]);
   target.harmony.chords.splice(at, 0, incoming.harmony.chords[0]);
   const secondChords = insertBarEntry(

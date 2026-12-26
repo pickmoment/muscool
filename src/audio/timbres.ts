@@ -1,3 +1,4 @@
+import { default808 } from '../music/hiphop';
 import type { Instrument } from '../music/instruments';
 
 type Patch = {
@@ -164,6 +165,13 @@ const patches: Record<Instrument, Patch> = {
     level: 0.26,
     strike: [2.01, 0.19, 0.12],
   },
+  bass808: {
+    partials: [1, 0.05],
+    attack: 0.005,
+    decay: 1.3,
+    release: 0.022,
+    level: 0.31,
+  },
   synthBass: {
     partials: [1, 0.28, 0.18, 0.095, 0.053, 0.03],
     attack: 0.013,
@@ -224,17 +232,33 @@ const patches: Record<Instrument, Patch> = {
 
 const tables = new WeakMap<BaseAudioContext, Map<string, PeriodicWave>>();
 
-function waveFor(ctx: BaseAudioContext, id: Instrument, velocity: number) {
+function waveFor(ctx: BaseAudioContext, id: Instrument, velocity: number, drive: number) {
   // Fader moves must never change brightness. Quantize only the spectrum,
   // keeping the cache bounded and the actual volume continuous.
   const layer = Math.max(0, Math.min(7, Math.floor(velocity / 16)));
-  const key = id + layer;
+  // Odd harmonics approach a clipped sine at high drive. Build them in the
+  // band-limited wavetable so the sub stays in tune without aliasing.
+  const saturation = id === 'bass808' ? drive / 100 : 0;
+  const key = id + ':' + layer + ':' + saturation;
   const cache = tables.get(ctx) ?? new Map<string, PeriodicWave>();
   tables.set(ctx, cache);
   const cached = cache.get(key);
   if (cached) return cached;
 
-  const spectrum = patches[id].partials.map((amp, i) => amp * (0.77 + layer * 0.035) ** i);
+  const partials = saturation
+    ? [
+        1,
+        0.05,
+        saturation / 3,
+        0,
+        saturation ** 2 / 5,
+        0,
+        saturation ** 3 / 7,
+        0,
+        saturation ** 4 / 9,
+      ]
+    : patches[id].partials;
+  const spectrum = partials.map((amp, i) => amp * (0.77 + layer * 0.035) ** i);
   // Equalize RMS across harmonic mixes before applying the per-voice trim.
   const norm = Math.hypot(...spectrum);
   const imag = Float32Array.from([0, ...spectrum.map((a) => a / norm)]);
@@ -255,6 +279,7 @@ export function note(
   duration = 0.35,
   velocity = 80,
   accompaniment: boolean | 'meditation' = false,
+  sub: typeof default808 & { from?: number } = default808,
 ) {
   if (volume <= 0) return;
   const patch = patches[id];
@@ -274,7 +299,7 @@ export function note(
   gain.linearRampToValueAtTime(peak, time + attack);
   let held: number;
   if ('decay' in patch) {
-    const decay = patch.decay * 2 ** ((60 - midi) / 72);
+    const decay = id === 'bass808' ? sub.decay / 1000 : patch.decay * 2 ** ((60 - midi) / 72);
     const elapsed = Math.min(length - attack, decay * 3);
     held = peak * 10 ** (-elapsed / decay);
     gain.exponentialRampToValueAtTime(held, Math.min(end, time + attack + elapsed));
@@ -288,10 +313,19 @@ export function note(
   if (!swell) gain.exponentialRampToValueAtTime(held * 0.01, end + release * 0.86);
   gain.linearRampToValueAtTime(0, stop);
 
-  const wave = waveFor(ctx, id, velocity);
+  const wave = waveFor(ctx, id, velocity, sub.drive);
   const main = ctx.createOscillator();
   main.setPeriodicWave(wave);
   main.frequency.value = frequency;
+  if (id === 'bass808') {
+    const slide = sub.glide > 0 && sub.from !== undefined && sub.from !== midi;
+    const from = slide ? 440 * 2 ** ((sub.from! - 69) / 12) : frequency * 1.85;
+    main.frequency.setValueAtTime(from, time);
+    main.frequency.exponentialRampToValueAtTime(
+      frequency,
+      time + Math.min(length * 0.75, slide ? sub.glide / 1000 : 0.034),
+    );
+  }
   main.connect(level);
   main.start(time);
   main.stop(stop);

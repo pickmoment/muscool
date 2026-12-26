@@ -66,6 +66,7 @@ export function useTransport(
       value: Parameters<AudioEngine['preview']>[0],
       instrument?: Parameters<AudioEngine['preview']>[1],
       melody?: Parameters<AudioEngine['preview']>[2],
+      percussion?: Parameters<AudioEngine['preview']>[3],
     ) => {
       const score = projectRef.current;
       void engine.current
@@ -73,6 +74,7 @@ export function useTransport(
           value,
           instrument ?? ('parts' in score ? score.parts[0].instrument : score.instrument),
           melody,
+          percussion,
         )
         .catch(() => onError('소리를 재생하지 못했어요. 다시 시도해 주세요.'));
     },

@@ -1,0 +1,115 @@
+.beat-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.bass-editor .beat-panel {
+  margin: 0;
+}
+.beat-row,
+.beat-row strong,
+.beat-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.beat-row {
+  gap: 10px 20px;
+}
+.beat-row strong {
+  font-size: 14px;
+  color: var(--accent);
+}
+.beat-row .mc-link {
+  margin-left: auto;
+}
+.beat-panel small {
+  color: var(--soft);
+  line-height: 1.5;
+}
+.beat-picker .mc-chips {
+  gap: 4px;
+  margin: 0;
+}
+.beat-picker .mc-chips button {
+  font-size: 13px;
+  min-width: 36px;
+  min-height: 34px;
+  padding: 4px 9px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.beat-picker .mc-chips button[aria-pressed='true'] {
+  color: var(--paper);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.beat-picker .mc-chips button:hover {
+  border-color: var(--accent);
+}
+.beat-knobs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px 20px;
+}
+.beat-panel .beat-dial {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+  min-width: 0;
+  font-size: 13px;
+}
+.beat-row .beat-dial {
+  flex: 1 1 145px;
+  max-width: 280px;
+}
+.beat-dial output {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-weight: 700;
+}
+.beat-panel .beat-dial input[type='range'] {
+  grid-column: 1/-1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--accent);
+  height: 20px;
+  cursor: pointer;
+}
+.mc-grid.drum .mc-cell .hat-count {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+@media (max-width: 560px) {
+  .beat-row {
+    gap: 10px;
+  }
+  .beat-panel {
+    padding: 10px;
+  }
+  .beat-picker .mc-chips button {
+    min-height: 38px;
+  }
+  .beat-knobs .beat-dial {
+    grid-template-columns: 70px 1fr 56px;
+  }
+  .beat-knobs .beat-dial input[type='range'] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .beat-knobs output {
+    text-align: right;
+  }
+  .beat-knobs {
+    grid-template-columns: 1fr;
+  }
+}

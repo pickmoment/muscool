@@ -1,3 +1,4 @@
+import type { Kit } from '../music/hiphop';
 import { defaultChords, defaultBass } from '../music/instruments';
 import { note } from './timbres';
 import { meditationBus } from './meditation';
@@ -124,24 +125,41 @@ export function drum(
   volume: number,
   kickGain = defaultKickGain,
   kickVolume = volume,
+  kit: Kit = 'classic',
 ) {
   if (volume <= 0) return;
+  const punch = kit === 'punch';
+  const tape = kit === 'tape';
   if (id === 'kick') {
     const kick = connectGain(context, out, Math.min(kickGain, maxKickLevel / kickVolume));
     const osc = context.createOscillator();
     // The first render block can otherwise start at the oscillator default (440 Hz).
-    osc.frequency.value = 145;
+    osc.frequency.value = punch ? 188 : tape ? 115 : 145;
     osc.frequency.setValueAtTime(osc.frequency.value, time);
-    osc.frequency.exponentialRampToValueAtTime(45, time + 0.13);
-    osc.connect(envelope(context, kick, time, volume * 0.65, 0.22));
+    osc.frequency.exponentialRampToValueAtTime(
+      punch ? 52 : tape ? 41 : 45,
+      time + (punch ? 0.065 : 0.13),
+    );
+    osc.connect(
+      envelope(
+        context,
+        kick,
+        time,
+        volume * 0.65,
+        punch ? 0.18 : tape ? 0.24 : 0.22,
+        punch ? 0.003 : 0.006,
+      ),
+    );
     osc.start(time);
     osc.stop(time + 0.25);
   } else {
     const source = context.createBufferSource();
     source.buffer = noise(context);
+    if (tape) source.playbackRate.value = 0.75;
     const filter = context.createBiquadFilter();
     filter.type = 'highpass';
-    filter.frequency.value = id === 'hat' ? 7500 : 1300;
+    filter.frequency.value =
+      id === 'hat' ? (tape ? 5400 : punch ? 8300 : 7500) : tape ? 950 : punch ? 1800 : 1300;
     source.connect(filter);
     filter.connect(
       envelope(
@@ -149,7 +167,8 @@ export function drum(
         out,
         time,
         volume * (id === 'hat' ? 0.23 : 0.42),
-        id === 'hat' ? 0.045 : 0.13,
+        id === 'hat' ? (punch ? 0.032 : tape ? 0.067 : 0.045) : punch ? 0.17 : tape ? 0.105 : 0.13,
+        punch ? 0.002 : 0.006,
       ),
     );
     source.start(time);
@@ -157,7 +176,7 @@ export function drum(
     if (id === 'snare') {
       const osc = context.createOscillator();
       osc.type = 'triangle';
-      osc.frequency.value = 175;
+      osc.frequency.value = punch ? 212 : tape ? 152 : 175;
       osc.connect(envelope(context, out, time, volume * 0.16, 0.09));
       osc.start(time);
       osc.stop(time + 0.12);
@@ -288,7 +307,7 @@ function scheduleStep(
   { backing, accompaniment, parts, levels, kickGain, solo, include }: ReturnType<typeof createMix>,
   project: Score,
   step: number,
-  time: number,
+  stepTime: number,
   arranged = false,
   section?: SectionMix,
   slice?: Pick<PlaybackRange, 'start' | 'end'>,
@@ -301,6 +320,7 @@ function scheduleStep(
     section && unityVolumes,
     slice?.start === step,
   )) {
+    const time = stepTime + (sound.offset ?? 0) * stepSeconds(project);
     const part = playbackLayer(sound);
     if (solo && solo !== part) continue;
     // The kick still drives gain automation in the other stems, even though
@@ -313,15 +333,25 @@ function scheduleStep(
       const requestedGain = kickGain * levels.kick;
       const kickLevel = Math.min(maxKickLevel, volume * requestedGain);
       if (kickLevel > 0) {
-        const span = stepSeconds(project);
+        const span = sound.duration * stepSeconds(project);
         duck(backing.gain, time, span, 1, 1 - kickLevel * 0.32, 0.024, 0.065);
         const accompanimentLevel = accompanimentGain * (1 - kickLevel * 0.4);
         duck(accompaniment.gain, time, span, accompanimentGain, accompanimentLevel, 0.012, 0.048);
       }
       if (!selected) continue;
       const gain = volume ? kickLevel / (volume * levels.kick) : kickGain;
-      drum(context, outputs.kick, sound.drum, time, sound.volume, gain, volume);
-    } else if (sound.drum) drum(context, outputs[sound.drum], sound.drum, time, sound.volume);
+      drum(context, outputs.kick, sound.drum, time, sound.volume, gain, volume, sound.kit);
+    } else if (sound.drum)
+      drum(
+        context,
+        outputs[sound.drum],
+        sound.drum,
+        time,
+        sound.volume,
+        undefined,
+        undefined,
+        sound.kit,
+      );
     else
       note(
         context,
@@ -336,6 +366,7 @@ function scheduleStep(
         sound.velocity ?? (part === 'chords' ? 70 : 80),
         (part === 'chords' || part === 'bass') &&
           ('parts' in project && project.meditation ? 'meditation' : true),
+        ...(sound.sub ? [sound.sub] : []),
       );
   }
 }
@@ -526,7 +557,8 @@ export class AudioEngine {
   async preview(
     midiOrDrum: number | DrumId,
     instrument: Instrument = 'soft',
-    melody?: { volume: number; seconds: number; velocity?: number },
+    melody?: { volume: number; seconds: number; velocity?: number; sub?: Sound['sub'] },
+    percussion?: { kit?: Kit; hits?: number; interval?: number },
   ) {
     const generation = this.generation;
     const context = await this.ready();
@@ -546,10 +578,12 @@ export class AudioEngine {
         input,
         midiOrDrum,
         time,
-        melody.volume * this.levels.melody,
+        melody.volume * (melody.sub ? this.levels.bass : this.levels.melody),
         instrument,
         melody.seconds,
         melody.velocity,
+        false,
+        melody.sub,
       );
     } else if (midiOrDrum === 'kick') {
       if (this.levels.kick === 0) return;
@@ -562,8 +596,29 @@ export class AudioEngine {
       }
       const out = connectGain(context, destination, playbackVolume);
       this.previewOutput = out;
-      drum(context, out, midiOrDrum, time, 0.75, isolatedKickGain * this.levels.kick);
-    } else drum(context, destination, midiOrDrum, time, 0.7 * this.levels[midiOrDrum]);
+      drum(
+        context,
+        out,
+        midiOrDrum,
+        time,
+        0.75,
+        isolatedKickGain * this.levels.kick,
+        undefined,
+        percussion?.kit,
+      );
+    } else {
+      for (let i = 0; i < (percussion?.hits ?? 1); i++)
+        drum(
+          context,
+          destination,
+          midiOrDrum,
+          time + i * (percussion?.interval ?? 0),
+          0.7 * this.levels[midiOrDrum] * (1 - i * 0.12),
+          undefined,
+          undefined,
+          percussion?.kit,
+        );
+    }
   }
   async previewChord(id: ChordId, kind: ChordPreview = 'chord') {
     const generation = this.generation;

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setHat } from '../music/hiphop';
 import { changeMeter, newSong } from '../music/song';
 import { renderStem, renderWav, stemId, wavFrames, type StemId } from './engine';
 import { defaultPlaybackLevels as levels } from './playbackLevels';
@@ -34,6 +35,7 @@ class Offline {
   createBiquadFilter = () => ({ frequency: {}, gain: {}, connect: vi.fn() });
   createBuffer = (_: number, size: number) => ({ getChannelData: () => new Float32Array(size) });
   createBufferSource = () => ({
+    playbackRate: { value: 1 },
     start: (time: number) => starts('noise', time),
     stop: vi.fn(),
     connect: vi.fn(),
@@ -62,6 +64,29 @@ afterEach(() => {
 });
 
 describe('파트별 WAV', () => {
+  it('808 설정과 스윙한 하이햇 롤을 전체 WAV와 개별 파트에 같은 시간으로 전달한다', async () => {
+    const song = newSong(-1, 1);
+    song.bpm = 120;
+    const p = song.parts[0];
+    p.drumKit = 'tape';
+    p.swing = 75;
+    p.bassInstrument = 'bass808';
+    p.bass808 = { drive: 80, glide: 120, decay: 1400 };
+    p.bassline = Array(16).fill(null);
+    p.bassline![0] = 33;
+    p.bassline![6] = 40;
+    setHat(p, 2, 3);
+    await renderWav(song);
+    const hatTimes = () =>
+      starts.mock.calls.filter(([voice]) => voice === 'noise').map(([, time]) => time);
+    const expected = [2.5, 2.75, 3].map((n) => n / 8);
+    expect(hatTimes()).toEqual(expected);
+    expect(vi.mocked(note).mock.calls[1][9]).toEqual({ ...p.bass808, from: 33 });
+    starts.mockClear();
+    await renderStem(song, 'hat', levels);
+    expect(hatTimes()).toEqual(expected);
+    expect(starts).toHaveBeenCalledTimes(3);
+  });
   it('촘촘한 킥 사이에서 반주 음량을 복구하고 화음과 베이스에만 반주 음색을 쓴다', async () => {
     const song = changeMeter(newSong(-1, 1), { signature: '6/8', division: 8 })!;
     song.bpm = 220;

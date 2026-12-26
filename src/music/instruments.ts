@@ -35,6 +35,7 @@ export const catalog = {
   doubleBass: voice('bass', '콘트라베이스', 32, '묵직하게 뜯는 저음'),
   fingerBass: voice('bass', '일렉트릭 베이스', 33, '탄력 있는 저음'),
   synthBass: voice('bass', '신스 베이스', 38, '매끈하게 이어지는 저음'),
+  bass808: voice('bass', '808 베이스', 39, '깊은 서브 저음과 미끄러지는 음정'),
   bell: voice('percussion', '맑은 종', 10, '청명하게 남는 여운'),
   marimba: voice('percussion', '마림바', 12, '통통 튀는 나무 소리'),
   vibraphone: voice('percussion', '비브라폰', 11, '살랑이는 금속 울림'),

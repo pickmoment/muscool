@@ -1,3 +1,4 @@
+import { parseHipHop, type HipHop } from './hiphop';
 import { isInstrument, instrumentIds } from './instruments';
 import { inMajor, isPitch, relativeMajor, roots, shiftPitch } from './pitches';
 import type { PlaybackLevels } from '../audio/playbackLevels';
@@ -13,23 +14,24 @@ export type { MeditationMix } from './nature';
 
 export const roles = ['도입', '주제', '응답', '후렴', '마무리'] as const;
 export type Role = (typeof roles)[number];
-export type Part = MusicSection & {
-  role: Role;
-  chordInstrument?: Instrument;
-  bassInstrument?: Instrument;
-  label?: string;
-  energy?: number;
-  texture?: (BarTexture | null)[];
-  dynamics?: (number | null)[];
-  orchestra?: Voice[];
-  dropout?: boolean;
-  variations?: string[];
-  theme?: number;
-  themeName?: string;
-  repeat?: true;
-  lengths: number[];
-  strengths: number[];
-};
+export type Part = MusicSection &
+  HipHop & {
+    role: Role;
+    chordInstrument?: Instrument;
+    bassInstrument?: Instrument;
+    label?: string;
+    energy?: number;
+    texture?: (BarTexture | null)[];
+    dynamics?: (number | null)[];
+    orchestra?: Voice[];
+    dropout?: boolean;
+    variations?: string[];
+    theme?: number;
+    themeName?: string;
+    repeat?: true;
+    lengths: number[];
+    strengths: number[];
+  };
 export type Song = {
   format: 'muscool-song';
   id: string;
@@ -162,6 +164,7 @@ export function resizePart(part: Part, bars: number, division: number): Part {
   const target = partBarSteps(part) * bars;
   const resize = <T>(row: T[], length: number, empty: T): T[] =>
     Array.from({ length }, (_, i) => (i < row.length ? row[i] : empty));
+  if (part.hatRolls) next.hatRolls = resize(part.hatRolls, target, 1);
   next.melody = resize(next.melody, target, null);
   if (part.bassline) next.bassline = resize(part.bassline, target, null);
   next.lengths = resize(next.lengths, target, division);
@@ -198,6 +201,7 @@ export function emptyPart(source: Part, bars: number, division: number, keepBack
   part.strengths.fill(80);
   if (!keepBacking) {
     delete part.orchestra;
+    delete part.hatRolls;
     delete part.bassline;
     for (const row of Object.values(part.drums)) row.fill(false);
     part.harmony = { chords: Array<ChordId | null>(bars).fill(null), bass: false };
@@ -206,6 +210,12 @@ export function emptyPart(source: Part, bars: number, division: number, keepBack
     const size = partBarSteps(source);
     for (let bar = originalBars; bar < bars; bar++) {
       const from = bar % originalBars;
+      if (source.hatRolls)
+        part.hatRolls?.splice(
+          bar * size,
+          size,
+          ...source.hatRolls.slice(from * size, (from + 1) * size),
+        );
       for (const voice of part.orchestra ?? []) {
         voice.bars[bar] = voice.bars[from];
         if (voice.answers) voice.answers[bar] = structuredClone(voice.answers[from]);
@@ -390,6 +400,7 @@ export function hasBeat(part: Part, pattern: number) {
   });
 }
 export function setBeat(part: Part, beat: number) {
+  delete part.hatRolls;
   const size = partBarSteps(part);
   drumOrder.forEach((id, i) => {
     const steps = grooveSteps(beat, i, size);
@@ -513,6 +524,7 @@ export function parseSong(raw: unknown): Song {
     const orchestra = p.orchestra === undefined ? [] : parseOrchestra(p.orchestra, bars, size);
     return {
       ...parseMusicSection(p, false, length, bars, true),
+      ...parseHipHop(p, length),
       ...(p.label && { label: p.label.trim() }),
       ...(p.chordInstrument && { chordInstrument: p.chordInstrument }),
       ...(p.bassInstrument && { bassInstrument: p.bassInstrument }),
@@ -765,6 +777,7 @@ export function changeMeter(song: Song, meter: Meter): Song | null {
   for (const [index, part] of [...song.parts, ...(song.themes ?? [])].entries()) {
     const target = targets[index];
     const bars = partBars(part);
+    if (part.hatRolls) target.hatRolls = Array(after * bars).fill(1);
     target.melody = Array(after * bars).fill(null);
     if (part.bassline) target.bassline = Array(after * bars).fill(null);
     target.lengths = Array(after * bars).fill(Math.min(after, meter.division));
@@ -802,7 +815,11 @@ export function changeMeter(song: Song, meter: Meter): Song | null {
       for (const id of drumOrder) {
         const hits = positions(part.drums[id], bar, Boolean);
         if (!hits) return null;
-        for (const { to } of hits) target.drums[id][to] = true;
+        for (const { from, to } of hits) {
+          target.drums[id][to] = true;
+          if (id === 'hat' && target.hatRolls && part.hatRolls)
+            target.hatRolls[to] = part.hatRolls[from];
+        }
       }
       const pattern = target.harmony.patterns?.[bar];
       if (pattern) {

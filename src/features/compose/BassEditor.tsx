@@ -1,3 +1,5 @@
+import { default808 } from '../../music/hiphop';
+import { SubControls } from './HipHop';
 import { defaultBass } from '../../music/instruments';
 import { useState } from 'react';
 import { Copy, Headphones, RotateCcw, Square } from 'lucide-react';
@@ -23,9 +25,18 @@ export function BassEditor({ editor, original }: { editor: Editor; original?: Ed
   const later = part.harmony.secondChords?.[bar];
   const octaveBase = Math.min(48, 12 * Math.floor(pitch / 12));
   const selected = playing === 'bass-solo';
+  function preview(n: number) {
+    if (part.bassInstrument === 'bass808')
+      transport.preview(n, 'bass808', {
+        volume: 0.6,
+        seconds: 0.8,
+        sub: part.bass808 ?? default808,
+      });
+    else transport.preview(n, part.bassInstrument ?? defaultBass);
+  }
   const choose = (n: number) => {
     setPitch(n);
-    transport.preview(n, part.bassInstrument ?? defaultBass);
+    preview(n);
   };
   const write = (next: (number | null)[]) => {
     edit((p) => {
@@ -45,6 +56,24 @@ export function BassEditor({ editor, original }: { editor: Editor; original?: Ed
           {selected ? '정지' : '베이스만 듣기'}
         </button>
       </div>
+      <SubControls
+        {...editor}
+        follow={
+          part.drums.kick.slice(start, start + grid.steps).some(Boolean)
+            ? () =>
+                edit((p) => {
+                  p.bassline ??= [...row];
+                  p.bassline.splice(
+                    start,
+                    grid.steps,
+                    ...p.drums.kick
+                      .slice(start, start + grid.steps)
+                      .map((hit) => (hit ? pitch : null)),
+                  );
+                }, bar)
+            : undefined
+        }
+      />
       <p className="mc-hint">
         음을 고르고 아래 칸에 놓으세요. 같은 음을 다시 누르면 지워져요. 직접 편집하면 이 구간은
         코드와 별개로 연주돼요.
@@ -104,8 +133,7 @@ export function BassEditor({ editor, original }: { editor: Editor; original?: Ed
               onClick={() => {
                 const next = n === pitch ? null : pitch;
                 write(notes.map((v, j) => (i === j ? next : v)));
-                if (next !== null && !transport.playing)
-                  transport.preview(next, part.bassInstrument ?? defaultBass);
+                if (next !== null && !transport.playing) preview(next);
               }}
             >
               {n !== null && bassName(n)}

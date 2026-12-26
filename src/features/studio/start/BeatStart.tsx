@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { setHat } from '../../../music/hiphop';
+import { barGrid } from '../../../music/meter';
+import { patterns as grooves, patternHits } from '../../../music/sectionRhythm/patterns';
 import { bassStart, rhythmStart } from '../../../music/starts';
 import { drumOrder, hasBeat, newSong, rhythms, setBeat, type Part } from '../../../music/song';
 import { pitchName } from '../../../music/pitches';
@@ -10,6 +13,16 @@ function beat(i: number) {
   if (i >= 0) setBeat(p, i);
   return p.drums;
 }
+const trap = patternHits(
+  grooves.find((p) => p.id === 'hiphop-trap')!,
+  barGrid(),
+);
+function trapDrums() {
+  const drums = beat(-1);
+  for (const id of drumOrder) for (const step of trap[id]) drums[id][step] = true;
+  return drums;
+}
+
 const patterns = [
   { name: '첫 박과 셋째 박', notes: [36, null, null, null, 43, null, null, null] },
   { name: '걸어가기', notes: [36, null, 38, null, 40, null, 43, null] },
@@ -25,10 +38,27 @@ export default function BeatStart({
   const [bars, setBars] = useState(2);
   const [drums, setDrums] = useState<Part['drums']>(() => beat(1));
   const [notes, setNotes] = useState(patterns[0].notes);
-  const song = useMemo(
-    () => (bass ? bassStart(notes, bars, bpm) : rhythmStart(drums, bars, bpm)),
-    [bass, notes, drums, bars, bpm],
-  );
+  const [with808, set808] = useState(false);
+  const song = useMemo(() => {
+    const next = bass ? bassStart(notes, bars, bpm) : rhythmStart(drums, bars, bpm);
+    if (!with808) return next;
+    const part = next.parts[0];
+    part.bassInstrument = 'bass808';
+    if (!bass) {
+      next.name = '트랩 + 808';
+      part.drumKit = 'punch';
+      // Keep the bass attached to the edited kick pattern during setup.
+      const line = [36, 36, 31, 39];
+      let hit = 0;
+      part.bassline = part.drums.kick.map((on, i) => {
+        if (i % 16 === 0) hit = 0;
+        return on ? line[hit++ % line.length] : null;
+      });
+      for (let i = trap.hat.at(-1)!; i < part.melody.length; i += 16)
+        if (part.drums.hat[i]) setHat(part, i, 3);
+    }
+    return next;
+  }, [bass, notes, drums, bars, bpm, with808]);
   const audible = bass
     ? notes.some(Boolean)
     : Object.values(drums).some((row) => row.some(Boolean));
@@ -49,13 +79,36 @@ export default function BeatStart({
           : [...rhythms, '비우기'].map((name, i) => (
               <button
                 key={name}
-                aria-pressed={i === rhythms.length ? !audible : hasBeat(song.parts[0], i)}
-                onClick={() => setDrums(beat(i === rhythms.length ? -1 : i))}
+                aria-pressed={
+                  !with808 && (i === rhythms.length ? !audible : hasBeat(song.parts[0], i))
+                }
+                onClick={() => {
+                  set808(false);
+                  setDrums(beat(i === rhythms.length ? -1 : i));
+                }}
               >
                 {name}
               </button>
             ))}
+        {bass ? (
+          <button aria-pressed={with808} onClick={() => set808(!with808)}>
+            808 베이스
+          </button>
+        ) : (
+          <button
+            aria-pressed={with808}
+            onClick={() => {
+              setDrums(trapDrums());
+              set808(true);
+            }}
+          >
+            트랩 + 808
+          </button>
+        )}
       </div>
+      {!bass && with808 && (
+        <small>킥에 맞춰 808 베이스가 움직여요. 마지막 칸에 하이햇을 넣으면 세 번 울려요.</small>
+      )}
       {bass ? (
         <div className="seed-bass">
           {notes.map((n, i) => (
@@ -69,6 +122,7 @@ export default function BeatStart({
                   setNotes(notes.map((v, j) => (i === j ? pitch : v)));
                   if (pitch !== null && transport.playingId !== 'seed') {
                     const one = bassStart([pitch], 1, bpm);
+                    if (with808) one.parts[0].bassInstrument = 'bass808';
                     void transport.start(
                       one,
                       { start: 0, end: 4, loop: false },
@@ -107,7 +161,14 @@ export default function BeatStart({
                   data-now={i === active}
                   onClick={() => {
                     setDrums({ ...drums, [id]: drums[id].map((v, j) => (j === i ? !v : v)) });
-                    if (!on && !transport.playing) transport.preview(id);
+                    if (!on && !transport.playing) {
+                      const hits = with808 && id === 'hat' && i === trap.hat.at(-1) ? 3 : 1;
+                      transport.preview(id, undefined, undefined, {
+                        kit: song.parts[0].drumKit,
+                        hits,
+                        interval: 15 / bpm / hits,
+                      });
+                    }
                   }}
                 />
               ))}

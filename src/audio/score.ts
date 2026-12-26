@@ -1,3 +1,4 @@
+import { default808, drumTiming, type Kit } from '../music/hiphop';
 import { defaultChords, defaultBass } from '../music/instruments';
 import { texture } from '../music/texture';
 import { orchestraNotes } from '../music/orchestraNotes';
@@ -27,6 +28,10 @@ export type Sound = {
   duration: number;
   instrument: Instrument;
   drum?: DrumId;
+  kit?: Kit;
+  /** Fraction of a grid step after the written onset. */
+  offset?: number;
+  sub?: typeof default808 & { from?: number };
 };
 const drums = { kick: 36, snare: 38, hat: 42 };
 
@@ -123,15 +128,23 @@ export function sounds(
     events: Sound[] = [];
   const withinBar = i % grid.steps;
   for (const drum of Object.keys(drums) as DrumId[]) {
-    if (p.drums[drum][i])
+    if (!p.drums[drum][i]) continue;
+    const count = drum === 'hat' ? (part?.hatRolls?.[i] ?? 1) : 1;
+    const { offset, duration } = drumTiming(grid, withinBar, part?.swing ?? 0, count);
+    const level = volumes.drums * (drum === 'hat' && !grid.starts.includes(withinBar) ? 0.72 : 1);
+    for (let hit = 0; hit < count; hit++) {
+      const delay = offset + duration * hit;
       events.push({
         channel: 9,
         midi: drums[drum],
-        duration: 1,
-        volume: volumes.drums * (drum === 'hat' && !grid.starts.includes(withinBar) ? 0.72 : 1),
+        duration,
+        ...(delay && { offset: delay }),
+        ...(part?.drumKit && { kit: part.drumKit }),
+        volume: level * (1 - hit * 0.12),
         drum,
         instrument: 'soft',
       });
+    }
   }
   const second = secondBackingStep(grid);
   const bar = Math.floor(i / grid.steps);
@@ -184,6 +197,31 @@ export function sounds(
       instrument: part?.bassInstrument ?? defaultBass,
       duration: bassDuration(p.bassline, i, grid.steps, grid.steps / grid.numerator),
     });
+  }
+  if (part?.bassInstrument === 'bass808') {
+    const bass = events.find((event) => event.channel === 2);
+    if (bass) {
+      const settings = part.bass808 ?? default808;
+      const hits = pattern?.bass ?? (part.harmony.bass ? [0, second] : []);
+      const pitchAt = (step: number) => {
+        if (part.bassline) return part.bassline[i - withinBar + step];
+        const chord = chordAt(part.harmony, bar, step >= second);
+        return chord && hits.includes(step) ? CHORDS[chord].root : null;
+      };
+      // One 808 voice per bar. Stop at the next onset, even on a manual line.
+      let next = withinBar + 1;
+      while (next < grid.steps && pitchAt(next) === null) next++;
+      // Shift both ends so short notes stay connected to the swung kick.
+      const shift = (step: number) =>
+        part.swing && step < grid.steps ? drumTiming(grid, step, part.swing, 1).offset : 0;
+      const delay = shift(withinBar);
+      if (delay) bass.offset = delay;
+      bass.duration = next - withinBar + shift(next) - delay;
+      let prev = withinBar - 1;
+      while (prev >= 0 && pitchAt(prev) === null) prev--;
+      const from = prev >= 0 ? pitchAt(prev) : null;
+      bass.sub = from === null ? settings : { ...settings, from };
+    }
   }
   const previous = carryMelody && part && withinBar === 0 && bar > 0 ? lastNote(part, bar - 1) : -1;
   const noteIndex =

@@ -54,15 +54,20 @@ function channelEvents(s: Song) {
   const end = songLength(s);
   for (let step = 0; step < end; step++) {
     for (const e of sounds(s, step)) {
+      const at = step + (e.offset ?? 0);
       events.push(
         {
-          at: step,
+          at,
           bytes: [144 + e.channel, e.midi, Math.min(127, Math.max(1, Math.round(e.volume * 127)))],
         },
-        { at: step + e.duration, bytes: [128 + e.channel, e.midi, 0] },
+        { at: at + e.duration, bytes: [128 + e.channel, e.midi, 0] },
       );
     }
   }
+  // Round absolute times before sorting so successive roll hits sharing a tick
+  // always release the previous note first, even with fractional swing.
+  const ticks = 480 * quartersPerStep(s.meter);
+  for (const event of events) event.at = Math.round(event.at * ticks);
   // At section boundaries release the old voice before its program changes.
   // Stable sorting leaves program changes ahead of new attacks at that tick.
   const release = (event: MidiEvent) => Number((event.bytes[0] & 240) === 128);
@@ -73,10 +78,10 @@ function trackChunk(s: Song, events: MidiEvent[], track: number[]) {
   const ticks = 480 * quartersPerStep(s.meter);
   let last = 0;
   for (const { at, bytes } of events) {
-    track.push(...variable((at - last) * ticks), ...bytes);
+    track.push(...variable(at - last), ...bytes);
     last = at;
   }
-  track.push(...variable(Math.max(0, songLength(s) - last) * ticks), 255, 47, 0);
+  track.push(...variable(Math.max(0, songLength(s) * ticks - last)), 255, 47, 0);
   const size = track.length;
   const chunk = new Uint8Array(size + 8);
   chunk.set([77, 84, 114, 107]); // MTrk

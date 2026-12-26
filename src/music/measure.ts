@@ -14,6 +14,10 @@ export function measureLabel(element: MeasureElement | '베이스') {
 
 export function repeatDrumBar(part: Part, bar: number) {
   const size = partBarSteps(part);
+  if (part.hatRolls) {
+    const rolls = part.hatRolls.slice(bar * size, (bar + 1) * size);
+    part.hatRolls = part.hatRolls.map((_, i) => rolls[i % size]);
+  }
   for (const id of drumOrder) {
     const row = part.drums[id];
     const pattern = row.slice(bar * size, (bar + 1) * size);
@@ -51,6 +55,14 @@ export function copyMeasure(
   grid?: ReturnType<typeof barGrid>,
 ) {
   const size = partBarSteps(source);
+  if (source.hatRolls || target.hatRolls) {
+    target.hatRolls ??= Array(target.melody.length).fill(1);
+    target.hatRolls.splice(
+      to * size,
+      size,
+      ...(source.hatRolls?.slice(from * size, (from + 1) * size) ?? Array(size).fill(1)),
+    );
+  }
   if (source.bassline || target.bassline) {
     const bass = source.bassline ?? autoBassline(source, grid);
     target.bassline ??= autoBassline(target, grid);
@@ -103,6 +115,7 @@ export function applyMeasureCandidate(
   } else if (candidate.element === '화음') {
     part.harmony.chords[bar] = candidate.chord;
   } else if (candidate.element === '리듬') {
+    part.hatRolls?.fill(1, start, start + size);
     for (const id of drumOrder) {
       part.drums[id].fill(false, start, start + size);
       for (const step of candidate.hits[id]) part.drums[id][start + step] = true;

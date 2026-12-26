@@ -154,6 +154,10 @@ function expand(part: Part) {
       structuredClone(pattern),
     ]);
   for (const id of ['kick', 'hat', 'snare'] as const) {
+    if (id === 'hat' && part.hatRolls)
+      p.hatRolls = p.drums.hat.map(
+        (_, i) => part.hatRolls![Math.floor(i / size / 2) * size + (i % size)],
+      );
     p.drums[id] = p.drums[id].map(
       (_, i) => part.drums[id][Math.floor(i / size / 2) * size + (i % size)],
     );

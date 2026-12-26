@@ -18,6 +18,7 @@ export function moveBar(part: Part, from: number, to: number): Part {
   move(next.lengths, steps);
   move(next.strengths, steps);
   move(next.bassline, steps);
+  move(next.hatRolls, steps);
   for (const id of drumOrder) move(next.drums[id], steps);
   move(next.harmony.chords);
   move(next.harmony.secondChords);

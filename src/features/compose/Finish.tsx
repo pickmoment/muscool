@@ -30,6 +30,10 @@ function sameMix(a: Part, b: Part) {
     a.instrument === b.instrument &&
     a.chordInstrument === b.chordInstrument &&
     a.bassInstrument === b.bassInstrument &&
+    a.drumKit === b.drumKit &&
+    a.bass808?.drive === b.bass808?.drive &&
+    a.bass808?.glide === b.bass808?.glide &&
+    a.bass808?.decay === b.bass808?.decay &&
     channels.every((id) => a.volumes[id] === b.volumes[id])
   );
 }
@@ -56,6 +60,8 @@ export default function Finish(
               instrument: part.instrument,
               chordInstrument: part.chordInstrument,
               bassInstrument: part.bassInstrument,
+              drumKit: part.drumKit,
+              bass808: part.bass808 && { ...part.bass808 },
               volumes: { ...part.volumes },
             },
       ),

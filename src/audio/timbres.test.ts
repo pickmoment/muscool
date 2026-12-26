@@ -30,6 +30,22 @@ function synth() {
 const out = {} as AudioNode;
 
 describe('합성 악기', () => {
+  it('808은 앞 음에서 글라이드하고 드라이브에 따라 홀수 배음이 커진다', () => {
+    const { ctx, createOscillator, createPeriodicWave } = synth();
+    for (const drive of [0, 100])
+      note(ctx, out, 45, 1, 0.6, 'bass808', 0.8, 80, true, {
+        drive,
+        glide: 120,
+        decay: 1200,
+        from: 33,
+      });
+    const pitch = createOscillator.mock.results[0].value.frequency;
+    expect(pitch.setValueAtTime).toHaveBeenCalledWith(55, 1);
+    expect(pitch.exponentialRampToValueAtTime).toHaveBeenCalledWith(110, 1.12);
+    const [[, clean], [, driven]] = createPeriodicWave.mock.calls;
+    expect(clean[3] ?? 0).toBe(0);
+    expect(driven[3]).toBeGreaterThan(0.2);
+  });
   it('명상 반주의 패드는 천천히 시작하고 다음 마디까지 부드럽게 이어진다', () => {
     const { ctx, createGain, createOscillator } = synth();
     note(ctx, out, 60, 0, 0.2, 'pad', 3.75, 70, 'meditation');
